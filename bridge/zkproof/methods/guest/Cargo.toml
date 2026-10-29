@@ -1,0 +1,31 @@
+[package]
+name = "bridge-guest"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace]
+# vendor/ holds relative symlinks to the two path dependencies. Cargo hashes a path dependency into symbol
+# names relative to the workspace root only when it lies inside it, so this keeps the image ID independent
+# of where the repo and the risc0 checkout sit.
+exclude = ["vendor"]
+
+[[bin]]
+name = "bridge_transition"
+path = "src/bin/bridge_transition.rs"
+
+[dependencies]
+# RISC Zero v3.0.6 with only risc0-succinct/risc0-v3.0.6.patch (stock allowed control root a54dc85a…1f56).
+risc0-zkvm = { path = "vendor/risc0-stock/risc0/zkvm", default-features = false, features = ["std", "unstable"] }
+bridge-core = { path = "vendor/bridge-core" }
+
+[profile.release]
+lto = true
+opt-level = 3
+
+# RISC Zero's accelerated SHA-256 and secp256k1 (bigint2) forks, as in risc0/examples/ecdsa/k256 at v3.0.6;
+# sha2 at the revision privacy-rollup's guests use.
+[patch.crates-io]
+sha2 = { git = "https://github.com/risc0/RustCrypto-hashes", rev = "8631fabdea7bdffa97b11868e04e73491d8e5bcf" }
+k256 = { git = "https://github.com/risc0/RustCrypto-elliptic-curves", tag = "k256/v0.13.3-risczero.1" }
+crypto-bigint = { git = "https://github.com/risc0/RustCrypto-crypto-bigint", tag = "v0.5.2-risczero.0" }

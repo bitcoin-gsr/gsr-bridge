@@ -1,0 +1,510 @@
+{
+ "settle_vs_deposits": [
+  {
+   "d": 0,
+   "da_bytes": 4,
+   "weight": 4454,
+   "vsize": 1114,
+   "n_in": 3,
+   "n_out": 2,
+   "varops": 9998102,
+   "budget": 41240000,
+   "error": null
+  },
+  {
+   "d": 1,
+   "da_bytes": 52,
+   "weight": 5254,
+   "vsize": 1314,
+   "n_in": 4,
+   "n_out": 2,
+   "varops": 12821309,
+   "budget": 48740000,
+   "error": null
+  },
+  {
+   "d": 2,
+   "da_bytes": 100,
+   "weight": 6054,
+   "vsize": 1514,
+   "n_in": 5,
+   "n_out": 2,
+   "varops": 15643124,
+   "budget": 56240000,
+   "error": null
+  },
+  {
+   "d": 4,
+   "da_bytes": 196,
+   "weight": 7656,
+   "vsize": 1914,
+   "n_in": 7,
+   "n_out": 2,
+   "varops": 21296650,
+   "budget": 71260000,
+   "error": null
+  },
+  {
+   "d": 8,
+   "da_bytes": 388,
+   "weight": 10858,
+   "vsize": 2715,
+   "n_in": 11,
+   "n_out": 2,
+   "varops": 32627478,
+   "budget": 101280000,
+   "error": null
+  },
+  {
+   "d": 16,
+   "da_bytes": 772,
+   "weight": 17258,
+   "vsize": 4315,
+   "n_in": 19,
+   "n_out": 2,
+   "varops": 55404718,
+   "budget": 161280000,
+   "error": null
+  },
+  {
+   "d": 32,
+   "da_bytes": 1540,
+   "weight": 30058,
+   "vsize": 7515,
+   "n_in": 35,
+   "n_out": 2,
+   "varops": 101421534,
+   "budget": 281280000,
+   "error": null
+  }
+ ],
+ "settle_vs_requests": [
+  {
+   "r": 1,
+   "da_bytes": 144,
+   "weight": 6095,
+   "vsize": 1524,
+   "n_in": 4,
+   "n_out": 3,
+   "varops": 15175336,
+   "budget": 57150000,
+   "error": null
+  },
+  {
+   "r": 2,
+   "da_bytes": 235,
+   "weight": 7062,
+   "vsize": 1766,
+   "n_in": 5,
+   "n_out": 3,
+   "varops": 17991206,
+   "budget": 66320000,
+   "error": null
+  },
+  {
+   "r": 4,
+   "da_bytes": 417,
+   "weight": 8994,
+   "vsize": 2249,
+   "n_in": 7,
+   "n_out": 3,
+   "varops": 23640106,
+   "budget": 84640000,
+   "error": null
+  },
+  {
+   "r": 8,
+   "da_bytes": 589,
+   "weight": 12662,
+   "vsize": 3166,
+   "n_in": 11,
+   "n_out": 3,
+   "varops": 34977602,
+   "budget": 119320000,
+   "error": null
+  },
+  {
+   "r": 16,
+   "da_bytes": 1021,
+   "weight": 20086,
+   "vsize": 5022,
+   "n_in": 19,
+   "n_out": 3,
+   "varops": 57844114,
+   "budget": 189560000,
+   "error": null
+  },
+  {
+   "r": 32,
+   "da_bytes": 1797,
+   "weight": 34846,
+   "vsize": 8712,
+   "n_in": 35,
+   "n_out": 3,
+   "varops": 104339314,
+   "budget": 329160000,
+   "error": null
+  }
+ ],
+ "settle_vs_transfers": [
+  {
+   "transfers_to_new_accounts": 1,
+   "da_bytes": 100,
+   "weight": 5003,
+   "vsize": 1251,
+   "n_in": 3,
+   "n_out": 2,
+   "varops": 11293156,
+   "budget": 46730000,
+   "error": null
+  },
+  {
+   "transfers_to_new_accounts": 10,
+   "da_bytes": 676,
+   "weight": 5581,
+   "vsize": 1396,
+   "n_in": 3,
+   "n_out": 2,
+   "varops": 11316196,
+   "budget": 52510000,
+   "error": null
+  },
+  {
+   "transfers_to_new_accounts": 50,
+   "da_bytes": 2596,
+   "weight": 7501,
+   "vsize": 1876,
+   "n_in": 3,
+   "n_out": 2,
+   "varops": 11392996,
+   "budget": 71710000,
+   "error": null
+  },
+  {
+   "transfers_to_new_accounts": 100,
+   "da_bytes": 4996,
+   "weight": 9901,
+   "vsize": 2476,
+   "n_in": 3,
+   "n_out": 2,
+   "varops": 11490276,
+   "budget": 95710000,
+   "error": null
+  }
+ ],
+ "settle_vs_withdrawals": [
+  {
+   "withdrawals": 1,
+   "da_bytes": 96,
+   "weight": 5173,
+   "vsize": 1294,
+   "n_in": 3,
+   "n_out": 3,
+   "varops": 12358986,
+   "budget": 48430000,
+   "error": null
+  },
+  {
+   "withdrawals": 8,
+   "da_bytes": 541,
+   "weight": 5620,
+   "vsize": 1405,
+   "n_in": 3,
+   "n_out": 3,
+   "varops": 12376906,
+   "budget": 52900000,
+   "error": null
+  },
+  {
+   "withdrawals": 9,
+   "da_bytes": 672,
+   "weight": 5751,
+   "vsize": 1438,
+   "n_in": 3,
+   "n_out": 3,
+   "varops": 12382026,
+   "budget": 54210000,
+   "error": null
+  },
+  {
+   "withdrawals": 64,
+   "da_bytes": 3301,
+   "weight": 8380,
+   "vsize": 2095,
+   "n_in": 3,
+   "n_out": 3,
+   "varops": 12486986,
+   "budget": 80500000,
+   "error": null
+  }
+ ],
+ "exit_vs_depth": [
+  {
+   "D": 8,
+   "kind": "freeze_timeout",
+   "weight": 1432,
+   "vsize": 358,
+   "n_in": 2,
+   "n_out": 2,
+   "varops": 1693540,
+   "budget": 11520000,
+   "error": null
+  },
+  {
+   "D": 8,
+   "kind": "exit",
+   "weight": 2330,
+   "vsize": 583,
+   "n_in": 2,
+   "n_out": 3,
+   "varops": 4936671,
+   "budget": 20500000,
+   "error": null
+  },
+  {
+   "D": 8,
+   "kind": "split",
+   "weight": 1608,
+   "vsize": 402,
+   "n_in": 2,
+   "n_out": 3,
+   "varops": 2886589,
+   "budget": 13280000,
+   "error": null
+  },
+  {
+   "D": 8,
+   "kind": "exit_owner",
+   "weight": 2145,
+   "vsize": 537,
+   "n_in": 1,
+   "n_out": 2,
+   "varops": 5529986,
+   "budget": 20950000,
+   "error": null
+  },
+  {
+   "D": 16,
+   "kind": "freeze_timeout",
+   "weight": 1432,
+   "vsize": 358,
+   "n_in": 2,
+   "n_out": 2,
+   "varops": 1693540,
+   "budget": 11520000,
+   "error": null
+  },
+  {
+   "D": 16,
+   "kind": "exit",
+   "weight": 2650,
+   "vsize": 663,
+   "n_in": 2,
+   "n_out": 3,
+   "varops": 6309359,
+   "budget": 23700000,
+   "error": null
+  },
+  {
+   "D": 16,
+   "kind": "split",
+   "weight": 1608,
+   "vsize": 402,
+   "n_in": 2,
+   "n_out": 3,
+   "varops": 2886589,
+   "budget": 13280000,
+   "error": null
+  },
+  {
+   "D": 16,
+   "kind": "exit_owner",
+   "weight": 2465,
+   "vsize": 617,
+   "n_in": 1,
+   "n_out": 2,
+   "varops": 6902674,
+   "budget": 24150000,
+   "error": null
+  },
+  {
+   "D": 20,
+   "kind": "freeze_timeout",
+   "weight": 1432,
+   "vsize": 358,
+   "n_in": 2,
+   "n_out": 2,
+   "varops": 1693540,
+   "budget": 11520000,
+   "error": null
+  },
+  {
+   "D": 20,
+   "kind": "exit",
+   "weight": 2810,
+   "vsize": 703,
+   "n_in": 2,
+   "n_out": 3,
+   "varops": 7022583,
+   "budget": 25300000,
+   "error": null
+  },
+  {
+   "D": 20,
+   "kind": "split",
+   "weight": 1608,
+   "vsize": 402,
+   "n_in": 2,
+   "n_out": 3,
+   "varops": 2886589,
+   "budget": 13280000,
+   "error": null
+  },
+  {
+   "D": 20,
+   "kind": "exit_owner",
+   "weight": 2625,
+   "vsize": 657,
+   "n_in": 1,
+   "n_out": 2,
+   "varops": 7615898,
+   "budget": 25750000,
+   "error": null
+  },
+  {
+   "D": 24,
+   "kind": "freeze_timeout",
+   "weight": 1432,
+   "vsize": 358,
+   "n_in": 2,
+   "n_out": 2,
+   "varops": 1693540,
+   "budget": 11520000,
+   "error": null
+  },
+  {
+   "D": 24,
+   "kind": "exit",
+   "weight": 2970,
+   "vsize": 743,
+   "n_in": 2,
+   "n_out": 3,
+   "varops": 7753727,
+   "budget": 26900000,
+   "error": null
+  },
+  {
+   "D": 24,
+   "kind": "split",
+   "weight": 1608,
+   "vsize": 402,
+   "n_in": 2,
+   "n_out": 3,
+   "varops": 2886589,
+   "budget": 13280000,
+   "error": null
+  },
+  {
+   "D": 24,
+   "kind": "exit_owner",
+   "weight": 2785,
+   "vsize": 697,
+   "n_in": 1,
+   "n_out": 2,
+   "varops": 8347042,
+   "budget": 27350000,
+   "error": null
+  },
+  {
+   "D": 32,
+   "kind": "freeze_timeout",
+   "weight": 1432,
+   "vsize": 358,
+   "n_in": 2,
+   "n_out": 2,
+   "varops": 1693540,
+   "budget": 11520000,
+   "error": null
+  },
+  {
+   "D": 32,
+   "kind": "exit",
+   "weight": 3290,
+   "vsize": 823,
+   "n_in": 2,
+   "n_out": 3,
+   "varops": 9269775,
+   "budget": 30100000,
+   "error": null
+  },
+  {
+   "D": 32,
+   "kind": "split",
+   "weight": 1608,
+   "vsize": 402,
+   "n_in": 2,
+   "n_out": 3,
+   "varops": 2886589,
+   "budget": 13280000,
+   "error": null
+  },
+  {
+   "D": 32,
+   "kind": "exit_owner",
+   "weight": 3105,
+   "vsize": 777,
+   "n_in": 1,
+   "n_out": 2,
+   "varops": 9863090,
+   "budget": 30550000,
+   "error": null
+  }
+ ],
+ "w_expand_vs_k": [
+  {
+   "withdrawals": 1,
+   "root_k": 1,
+   "weight": 993,
+   "vsize": 249,
+   "n_in": 2,
+   "n_out": 2,
+   "varops": 595184,
+   "budget": 7130000,
+   "error": null
+  },
+  {
+   "withdrawals": 8,
+   "root_k": 8,
+   "weight": 2197,
+   "vsize": 550,
+   "n_in": 2,
+   "n_out": 9,
+   "varops": 623076,
+   "budget": 19170000,
+   "error": null
+  },
+  {
+   "withdrawals": 9,
+   "root_k": 2,
+   "weight": 1165,
+   "vsize": 292,
+   "n_in": 2,
+   "n_out": 3,
+   "varops": 599884,
+   "budget": 8850000,
+   "error": null
+  },
+  {
+   "withdrawals": 64,
+   "root_k": 8,
+   "weight": 2197,
+   "vsize": 550,
+   "n_in": 2,
+   "n_out": 9,
+   "varops": 623076,
+   "budget": 19170000,
+   "error": null
+  }
+ ],
+ "note": "Stand-in V; S weights exclude V. Measured with gsr test_bitcoin (consensus), offline."
+}

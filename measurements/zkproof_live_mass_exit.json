@@ -1,0 +1,756 @@
+{
+ "image_id": "1c456dc1f8e19e52b5636f49b3d84178a78db856c27d54f2a0f31a953348924b",
+ "verify_root": "3534f80e26b45dcf8f6694a337abdfc76b7d84aa186705e1cbd616c9f2d0ea48",
+ "inner_control_root": "a54dc85ac99f851c92d7c96d7318af41dbe7c0194edfcc37eb4d422a998c1f56",
+ "seconds_total": 611.1828339099884,
+ "log": [
+  {
+   "label": "M fan-out of sponsor coins",
+   "txid": "0fec94769ddfbace428def0580b74aa5890652e5e0814d08a95ce4a11f859712",
+   "weight": 26244,
+   "vsize": 6561,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 158
+  },
+  {
+   "label": "M genesis with 64 funded accounts",
+   "txid": "38209d80b8692f57a80ce7a1cf467e3e1aa844c8217b6dabb8dceb50537892b4",
+   "weight": 12980,
+   "vsize": 3245,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 159
+  },
+  {
+   "label": "M deposit alice 50k",
+   "txid": "d668d131e4f726417526e9afdef9362d2dc31bce30ee00cb14387e0cc1fa4fc6",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 160
+  },
+  {
+   "label": "M batch 1: G_v (VSPK funding)",
+   "txid": "ff2940706fa8794c7dfa86116f77c2030e4b14fdb98c015b863d75e725ea1d80",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest"
+  },
+  {
+   "label": "M batch 1: V verifier tx (real RISC Zero proof)",
+   "txid": "1ed59d99fedd5887c44545298d9b8f6f7ab48e72715eca8625cd44a01f56c5f5",
+   "weight": 331708,
+   "vsize": 82927,
+   "varops": 1796225415,
+   "varops_budget": 3316580000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 161
+  },
+  {
+   "label": "M S1 settlement (proven; 1 deposit, 1 transfer)",
+   "txid": "73bdd2dbb7be13689c1d09cc9923fc6356d8714dc22b489d88db7142f8c45dfa",
+   "weight": 8379,
+   "vsize": 2095,
+   "varops": 13011351,
+   "varops_budget": 79990000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "da_bytes": 148,
+   "height": 162
+  },
+  {
+   "label": "M freeze_timeout",
+   "txid": "8e21adffa3c57ecff5a0dc1b4125596215c13576334f2883036ebc05306f62b8",
+   "weight": 1432,
+   "vsize": 358,
+   "varops": 1693906,
+   "varops_budget": 11520000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 164
+  },
+  {
+   "label": "M split (8,0)",
+   "txid": "9555d95dd4c845d7ee741ef5bb54c05fce6f56f390a5403de39fb9763c7435de",
+   "weight": 1610,
+   "vsize": 403,
+   "varops": 2886955,
+   "varops_budget": 13300000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 165
+  },
+  {
+   "label": "M split (7,0)",
+   "txid": "68340c2dba2b9223b3b3d9480a278c2d65067a630d475028893b758c2ed09ed0",
+   "weight": 1610,
+   "vsize": 403,
+   "varops": 2886955,
+   "varops_budget": 13300000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest"
+  },
+  {
+   "label": "M split (7,1)",
+   "txid": "3e59eca7ef6a633c910dd6ea8782ca267bb8b8a9a75d8ebb6c88831ef0435c85",
+   "weight": 1610,
+   "vsize": 403,
+   "varops": 2886955,
+   "varops_budget": 13300000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 0",
+   "txid": "be051a248f54bd48a31a8e7d7f43e35eaf3f8557302a56dbfb02a94e3e0de2f7",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606681,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 1",
+   "txid": "3b5d8875f76566b91ba574770673eb108851ada4ded14250a6175ce161d0101e",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606265,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 4",
+   "txid": "dd48e6e8bf4565dbacc2fa742be4cf731b0d8e76c8dbf709cb8ea02d62ed5186",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606089,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 8",
+   "txid": "35e5cca4b5d024b2be4d283eebebe5d4c2e3c9f85fc994501d1a8aff3dcc5a1d",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606385,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 12",
+   "txid": "ec611b4d51c43b1fc7037f33990a35401e23f6446b05e53cbce01e7bad723be6",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4605937,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 16",
+   "txid": "649713adc5e10bb8890d6de0a8f9477afff3bd58cec0def3723accc1ebdc9a61",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606473,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 20",
+   "txid": "8e0123fc230e891f5637e0d72b9f149c9ab1f382ff5fe31d9b6f84a817c0bb71",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606233,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 24",
+   "txid": "bb93eb615db3a622533f3f4ac17e83371dfa75417712aba4ca6681c2013463ca",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606441,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 28",
+   "txid": "07e0d8b5179cf2bbca0a82daf847fb62641d8458a09d7c603bf8b37e9b13e754",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4605785,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 32",
+   "txid": "bf4f8d940a49fec5230bb4b72f1a0b8289b022d5150dac4437775f968876a20f",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606561,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 36",
+   "txid": "26b4a16725a0eaad5764350541f5aa9bd842235079455e7de18e4655f52fb792",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606321,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 40",
+   "txid": "c92d49abf72aa7ead0a359d39fba6ea2b2ea634e98c3a5588491409c00280510",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606529,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 44",
+   "txid": "71f53740277909be5c22fb0bd7f08aab3faa47d59f33621c5009ed5cbe7f0747",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606081,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 48",
+   "txid": "14c9639c0628ee439c2cf1f6fc8430b9e0034d6f9fa9a20c958b667005b1f945",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606529,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 52",
+   "txid": "a4040e45f13a9326cafb21922611d753b0490055a71cd0d5886135e0d91a5f13",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606289,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 56",
+   "txid": "ef5661a0b11fee5b317956a79d72ad16b7bd515d82c0556875cbb4993f46219f",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606497,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 60",
+   "txid": "57e842539b5bb019d1e388a240b9b6aeaf2a353f65110f3d887d56240bc7ae11",
+   "weight": 2077,
+   "vsize": 520,
+   "varops": 3519183,
+   "varops_budget": 17970000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 64",
+   "txid": "b77cf7c167bbcecdcbf499cb671a3d532035d10b014fa5faba3ce81ae05f3230",
+   "weight": 2248,
+   "vsize": 562,
+   "varops": 4605769,
+   "varops_budget": 19680000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 68",
+   "txid": "eecc6c3ee2b791c653ad609d9a49b9b45eec906f7bbfba1435f5a5828ffb6aae",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606089,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 72",
+   "txid": "949ff4e9e537ec3249a9cd9ad08758b4ae3ec90c99238b0855c06b51531170d6",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606385,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 76",
+   "txid": "843cb423fd4b09c1e4a9e35eedd46427ae7e73c6fe88f2dd35e8b16f1687b8a5",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4605937,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 80",
+   "txid": "2972221dce89879eb47ade97ff496eb630c7afe415573313118c341b2b889626",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606473,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 84",
+   "txid": "babbb78397c043ce377a0a9928c25fa58ac1dbd660913a41f897cb9c999afac8",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606233,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 88",
+   "txid": "4cfcd68b0fb2c059f10f07a93c6234ff27f1722c0e0697c3ec1163eb8af35183",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606441,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 92",
+   "txid": "054062f2e4f5af02cb522b76b434477c9ceab12553712063e67f686e501b308c",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4605785,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 96",
+   "txid": "f1384a4fe2d99a66fe289091cdcf09721e9029557a4317d1ce7820c2a58d4830",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606561,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 100",
+   "txid": "4ae55994eda31f1440486ee55631d02434762a672a363f270bd48136e6a2803d",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606321,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 104",
+   "txid": "bcfe421984189b05ea129f8e02feef3389ed1cf05c77ecc581bb81e1ce682f00",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606529,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 108",
+   "txid": "e005c4a0c8c97dcb65bbf978de278d12b6590ecf6926119c322c0df0145dd117",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606081,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 112",
+   "txid": "41931f94571ca6fb0e2dc57aa1e01a5856193a85b92729b505ee9c6455097e25",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606529,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 116",
+   "txid": "fd3b3ee5b679cb13ccda736b0dc0b3abfd1fac540932170432b20c5fc4ef9d28",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606289,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 120",
+   "txid": "1917566f11ac8be5cc16bf8ce00b855f93e522af977afb38beccff0421106a88",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606497,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 124",
+   "txid": "f30bbc56cb3068b429aaf609846d316a925d58f085e7904ad08a0411cff03498",
+   "weight": 2077,
+   "vsize": 520,
+   "varops": 3519183,
+   "varops_budget": 17970000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 128",
+   "txid": "3a74d09626b2ad93d6b36ca46436cf0192a8f4a5064c4ee630e125e1b6fbce12",
+   "weight": 2248,
+   "vsize": 562,
+   "varops": 4605769,
+   "varops_budget": 19680000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 132",
+   "txid": "15bd2a66d6d13366331c7599d44e9116c8d16264100741245bf9e069544c4fb4",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606089,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 136",
+   "txid": "e5b55b649578f9619ce57160eba5dce09406d31f285cca152168f42cfbe01149",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606385,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 140",
+   "txid": "473f29709ccad00d7ef7981257bf7587433d7b02e2c05094df94dfc4f9f9a4dc",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4605937,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 144",
+   "txid": "9f1a5aaa5fc8ec5e2e8a91d4d36c330d3d46cceb3475f9ad5181585a23356c9e",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606473,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 148",
+   "txid": "e9627da3f9145fdc11acc468d40f8221f0cebf5f116ebfb3c814f5ab485d7213",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606233,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 152",
+   "txid": "173e1083649f0534c2b137b8380cbed237fabfc1a77b29bc9a4bbc6c91a092aa",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606441,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 156",
+   "txid": "215d1ecde0ffbc262800d26c2310d253c4b7354a8ad7e930b777b918da3cf224",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4605785,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 160",
+   "txid": "3730b5732333a3ded6129b143c303fe8ca7300052629af7af1ff310988fd7133",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606561,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 164",
+   "txid": "a8a40931240d571e87acb72252d5d594ec73e02f676f8da81bbcbd0100f94c6e",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606321,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 168",
+   "txid": "f071e6e40faa9f6859e98033b5765b4e9212a40b2df35c0a618a19f17ec3dd2d",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606529,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 172",
+   "txid": "1fc297d1c9e2cbd68fe1c38a368814604ea0954accc938b827137c33f5b5dcb4",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606081,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 176",
+   "txid": "8e984b0aceb07fb3f09748d34e0a8584c332eef2dd0d4f614cbc5a703f646f2b",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606529,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 180",
+   "txid": "28c001c3c624f4d9f7d976baa676f084ebd8b054b742b8761c9ecc1be466427a",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4606289,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 184",
+   "txid": "ae451f03e9f46b047bb089564a1a0a3a48deadd584b05f56a85b2cf3836f04d3",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606497,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 188",
+   "txid": "e329288994fc7e1d4ac98487a4e19c4d8d3c25626e85efe2849984f45c858937",
+   "weight": 2078,
+   "vsize": 520,
+   "varops": 3519183,
+   "varops_budget": 17980000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 192",
+   "txid": "5f726c91f38941cf8d033f81c98143bf8ddbd533f84eeb381b1f610e5c8b932a",
+   "weight": 2249,
+   "vsize": 563,
+   "varops": 4605769,
+   "varops_budget": 19690000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 196",
+   "txid": "f4e5075af85f7752de12576e0ad02623e4fddd35b34ebd42a9ca079f1aa39039",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606089,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 200",
+   "txid": "834571f51c8d7b9a3c59beb78e1069dc61bb342c6fe73e64f061c2febbf9a7b7",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606385,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 204",
+   "txid": "efd6521fc3889e189b4fc72b1a13ed20632b814c6253be160a5145203f636b8d",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4605937,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 208",
+   "txid": "6985a859e830bf69a69d89491e658ab8df4999bbfa8072357db33ee05ee889b3",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606473,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 212",
+   "txid": "d721988b4ef7d0c5e89c267e9f72adb4adc50f25590b7661eed956cb27b28dd2",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606233,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 216",
+   "txid": "71e429dec92c233fe87813ede5158f936b9d27cf4a61928bb46e6cae92d6177f",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606441,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 220",
+   "txid": "52290f501f15dcc204c2b6b9904abc428a147f131b92c49dc0cbdf67353ae6c3",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4605785,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 224",
+   "txid": "c9e5ac4b6ce6cb0ada8312acf22b68e85ff1ee11dc37ac693b61992546cec6ab",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606561,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 228",
+   "txid": "dd385a76e8d6ba4442726addf3b2c535be4d9b8b62b9a07a70889a1e1bdbc4cc",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606321,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 232",
+   "txid": "15385945f9bad32c9e0116116b725f1c639ab1db02483ea01578c2e73053a5a9",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606529,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 236",
+   "txid": "4cf07a0be44676c619150a6287036ac18389597b2b4ea96423aa61f2a32be703",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606081,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 240",
+   "txid": "5baff5ce4f0a44f27ce9dda70a1e21eba52fad514fd3ed6ac05796fe8907decc",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606529,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 244",
+   "txid": "c90145555abf77be29c1979aaa7c561d3aa5e0a3ae8e3aea32587dc220d27897",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606289,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 248",
+   "txid": "1701f91624e0bfe8221836733c782978f75aca5cf3a6d1bfea342f3addd48891",
+   "weight": 2250,
+   "vsize": 563,
+   "varops": 4606497,
+   "varops_budget": 19700000,
+   "network": "regtest"
+  },
+  {
+   "label": "M exit 252",
+   "txid": "a4a3415f7ad6bba165d271dd819874a03b4a6b97be5f026139c3708bf0b05a9e",
+   "weight": 2078,
+   "vsize": 520,
+   "varops": 3519183,
+   "varops_budget": 17980000,
+   "network": "regtest"
+  }
+ ],
+ "proofs": [
+  {
+   "label": "M batch 1",
+   "proof_dir": "99cd9ed88221332b",
+   "cycles_total": 2097152,
+   "cycles_user": 1601561,
+   "identity_sha256_padded_seconds": 5.7022765,
+   "image_id": "1c456dc1f8e19e52b5636f49b3d84178a78db856c27d54f2a0f31a953348924b",
+   "lift_join_seconds": 28.122974208,
+   "seal_words": 55667,
+   "segment_proving_seconds": 159.454469958,
+   "segments": 2,
+   "wall_seconds": 193.32819294929504,
+   "peak_memory_bytes": 9814187400,
+   "seal_bytes": 222668,
+   "inner_control_root": "a54dc85ac99f851c92d7c96d7318af41dbe7c0194edfcc37eb4d422a998c1f56",
+   "v_txid": "1ed59d99fedd5887c44545298d9b8f6f7ab48e72715eca8625cd44a01f56c5f5",
+   "v_label": "M batch 1: V verifier tx (real RISC Zero proof)"
+  }
+ ],
+ "mass_exit": {
+  "accounts": 65,
+  "depth": 8,
+  "subtrees": 4,
+  "blocks": [
+   {
+    "exits_in_block": 65,
+    "weight_sum": 145512,
+    "refused_this_round": 0
+   }
+  ],
+  "da_replay_root_matches": true,
+  "exits_complete": true,
+  "avg_exit_weight": 2238.646153846154
+ }
+}

@@ -1,0 +1,18 @@
+diff --git a/risc0/build_kernel/src/lib.rs b/risc0/build_kernel/src/lib.rs
+index 0eca9771..7f5d3d6c 100644
+--- a/risc0/build_kernel/src/lib.rs
++++ b/risc0/build_kernel/src/lib.rs
+@@ -127,6 +127,13 @@ impl KernelBuild {
+         match &self.kernel_type {
+             KernelType::Cpp => self.compile_cpp(output),
+             KernelType::Cuda => self.compile_cuda(output),
++            // Local build switch: CPU kernels only, for hosts without Apple's Metal toolchain.
++            KernelType::Metal if env::var("RISC0_SKIP_METAL").is_ok() => {
++                let out_dir = env::var("OUT_DIR").map(PathBuf::from).unwrap();
++                let out_path = out_dir.join("skip-".to_string() + output).with_extension("metallib");
++                fs::write(&out_path, b"").unwrap();
++                println!("cargo:{}={}", output, out_path.display());
++            }
+             KernelType::Metal => self.compile_metal(output),
+         }
+     }

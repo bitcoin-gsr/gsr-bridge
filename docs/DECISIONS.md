@@ -1,0 +1,231 @@
+# Decisions
+
+Each entry: the choice, the reason, rejected alternatives, and the threats
+(`THREAT_MODEL.md` IDs) it addresses. Newest revisions are marked with the round.
+
+## D-1 STARK proofs only on the settlement path (P4, T21)
+STARK (hash-only, transparent) per the user's preference and brief §1. Groth16 /
+pairings appear only as reference points in `VERIFIER_SIZE.md`.
+Rejected: Groth16 wrap (≈100 kWU with field opcodes, cited) — trusted setup, not PQ.
+
+## D-2 State in the internal key, fixed script tree (T1, T2)
+`head spk = form(N_head, H(state), HEAD_ROOT)`; leaves never change, successors are
+built with `OP_TX CURRENT_TAPTREE_ROOT` + two OP_TWEAKADDs (extended-primitives
+"state-carrying output").
+Rejected: state in the leaf (Ekrem's rollup: re-splicing a 159 kB leaf and binding
+the verifier to the state leaf); caboose output (coins-gsr-v1: a dust UTXO per
+transition); OP_RETURN state (Weikeng: parse-dependent, the 253-byte bricking
+issue found in `docs/notes/weikeng-bitcoinl2-gsr.md`).
+
+## D-3 Two-transaction settlement: verifier tx V + small settlement S (B2, B3; L6, L7, M7)
+V runs the STARK verifier once and mints a certificate output per verified `pi`; S
+spends head + cert. S authenticates the cert by reflecting V and V's funding
+transaction (parent/grandparent).
+Why: the verifier alone is 364,611 WU (Stwo, measured on gsr-net); a single-tx
+settlement leaves ≈ 35 kWU for everything else and is ≈ 91 kvB, so no other
+head transaction can share its mempool cluster (101 kvB). With V separate, S is
+7–8 kWU (measured), carries the DA blob, deposits and requests, can be chained,
+and one V can serve several bridges (#21, verify2 leaf).
+Cost: ≈ 2.5 kWU per settlement for cert reflection and the cert input/output
+(measured, REPORT §6). Rejected: single-tx (above); hub input in the same tx
+(still 91 kvB); certs without reflection (T3: anyone can pay to cert form).
+
+## D-4 Lineage by parent/grandparent reflection; config in state (T2, T8, L9)
+Head leaves that output a head or consume foreign inputs reflect the parent and
+grandparent. The grandparent is parsed forward with an AND-mask proving every input
+has an empty scriptSig, so output 0's offset is unambiguous.
+Rejected: end-anchored parse (unsound: the tail of a large OP_RETURN can mimic
+`n_out ‖ out0 ‖ tail`); no lineage (covenant-copy theft T2, request destruction).
+Cycle breaking: DEP/REQ/CERT/VERIFY roots embed HEAD_ROOT, so the head reads their
+roots from the config committed in its state.
+
+## D-5 Deposits collected directly by the settlement (B4; T8, T9, L8)
+Identity-bound deposit UTXO (`bridge_id`, recipient, refund key, R) with
+`collect` (input 0 must be a head of that bridge) and `refund` (CSV R).
+The proof binds the deposit record, not any head outpoint.
+Rejected: proof-free folding into the head (Weikeng): every fold spends the head
+and makes in-flight proofs stale unless a lock or prefix-extension is added;
+per-deposit proofs (cost). Malformed deposits are uncollectable and refund.
+
+## D-6 Global freeze, Script-only exits (B5; L1, L2, P2)
+Any overdue request (bond ≥ `REQ_MIN`) or `T_freeze` blocks without settlement lets
+anyone move the head into a frozen pool; users exit with Merkle-sum proofs, no prover.
+Rejected: per-user escape from a live system (Script cannot see whether later
+settlements spent the user's balance; an exit against an old root is a double
+spend); BitVM-style challenge games (operator capital, not proof-based).
+Accepted cost: one censored user can halt the system for everyone (L2).
+
+## D-7 Request bond credited to the settlement's beneficiary (L4)
+Raises the cost of request spam and pays the operator for processing.
+
+## D-8 Operator priority, permissionless fallback, no mutex (B1, B3; L1, L3, L6)
+`settle_op` (operator CSFS over `pi`) any time; `settle_any` `T_op` blocks after
+the last settlement (CSV on the head input, D-18). No lock-and-bond mutex: in fallback mode first-to-confirm
+wins and losers waste a V. Griefing the fallback ends in a freeze, which is safe.
+Rejected: based sequencing (every L2 transaction an L1 UTXO); lock-and-bond
+(adds a griefing surface and a stateful phase for little safety gain).
+
+## D-9 DA in the settlement witness (B6; D1, D2, M8)
+One witness item, hashed in Script (≈40 varops/B against 10,000 funded per B).
+Rejected: annex (non-standard on gsr-net, `policy.cpp:327`); OP_RETURN (4 WU/B);
+separate DA transaction (its witness is not covered by its txid, so S cannot
+verify it was published).
+
+## D-10 Blast-radius controls are parameters (B7; T19, T20)
+Per-settlement withdrawal cap, dual certificates, sharding with distinct ids.
+Not enabled in the prototype; costed in REPORT.
+
+## D-11 Sponsor-input fee pattern (M5, M6, T4)
+Every covenant spend takes a fee input at the last index and returns change at
+the last output; its value never enters covenant accounting. Deposits and requests
+refuse the last index, so a victim's deposit cannot be passed as the sponsor.
+Rejected: 0-sat P2A anchors (ephemeral dust requires a 0-fee parent, which V cannot
+be); 240-sat anchors paid from covenant value (breaks `value = Σ balances`).
+
+## D-12 Signature-free exits to the leaf key (G2, G4)
+Revised round 2: `bal > 0` and canonical numbers are required (review L-1, L-3).
+`exit` pays `bal` to `0x5120 ‖ pk` and needs no signature, so a watcher can exit
+for an offline user and anyone can rebuild an exit against the newest frozen output.
+`exit_owner` (owner-chosen destination and fee) was implemented in round 2 (D-25).
+
+## D-13 Merkle-sum account tree with a split leaf (B5; M7)
+Sums make splitting a frozen output into child subtrees checkable in Script, so
+mass exit is parallel across subtrees instead of one 101 kvB cluster per block.
+
+## D-14 Prototype verifier: stand-in in V, real verifier measured in V's shape
+Round 2 note: the stand-in keys (`ORACLE_SK`, operator, prover) are derived from
+public label strings, so anyone with the repository can authorise a transition in
+the prototype (review I-1). That is acceptable only because the stand-in is the
+declared trusted element; a deployment has no such key (the real verifier).
+End-to-end runs use `CSFS(oracle_sig, PI, ORACLE_PK)` as `STARK_VERIFY(PI)` because
+producing new STARK proofs for our program needs a prover toolchain that is not
+installed (RISC Zero with Ekrem's padded-SHA suite, or Stwo with a custom AIR).
+The real verifiers (Ekrem's Stwo and RISC Zero) were ported to gsr-net and measured
+standalone and inside a V template (`bridge/stark_verifier/`).
+Update (2026-10-29, Q1): the regtest runs now prove each batch with RISC Zero
+(`bridge/zkproof/`) and verify the receipt in V; no oracle key is involved. The
+stand-in remains in the offline suite and in the gsr-net run, whose 3,200 WU blocks
+cannot hold a real V.
+
+## D-15 Networks
+Round 2: the private regtest node now runs with `-acceptnonstdtxn=0` (regtest
+otherwise accepts non-standard transactions), so every transaction accepted in
+the live regtest runs passed gsr-net's standardness policy.
+gsr-net mines at most 3,200 WU of transactions per block (`blockmaxweight=5200`
+in its config, which we may not change). Everything that fits runs on gsr-net
+(deposits, refunds, requests, freeze, exits, splits, small W expansions);
+settlements, verifier transactions, reorgs and the mass-exit run use a private
+regtest node started from the same gsr-net binary (`-vbparams=tapleaf_0xc2:-1:0`);
+large transactions are also checked with gsr-net's `testmempoolaccept`.
+
+## D-16 Varops measurement
+gsr-net's own `test_bitcoin` predates the vector suite, so varops come from the
+`gsr` worktree's `test_bitcoin` at 2154bf5514, which gsr-net extends with
+contrib and chainparams commits only (`git diff 2154bf5514 HEAD -- src` touches
+`src/kernel/chainparams.cpp` only).
+
+## D-17 Account-model side system
+Leaves are `(pk, balance, nonce)`, so a Script-only exit needs nothing but the
+user's key and a Merkle path. A shielded side system can reuse the bridge layer but
+then needs note-based exit leaves (open question Q7).
+
+## D-18 Relative timers on the head (round 2; review H-2; L1, L5)
+`settle_any` and `freeze_timeout` run `<T_op>` / `<T_freeze> OP_CHECKSEQUENCEVERIFY`
+on the head input; the state is `bridge_id ‖ root ‖ seq` (68 B), with no time field.
+The head is spent only by settlements and freezes, so the head UTXO's age is the
+time since the last settlement.
+Rejected: absolute `last_settle_height` taken from nLockTime (v1). nLockTime is
+ignored when all inputs are final and the operator's signature does not cover it,
+so anyone could set it to 0 (instant freeze) or ≥ 2^32 − T (timers disabled forever).
+Signing the locktime with `pi` would also work but needs CLTV in `settle_op` and a
+non-final input; CSV needs neither.
+
+## D-19 freeze_request checks version and bond (round 2; review H-1, M-2; L2, L4)
+BIP 68 applies only to version ≥ 2 transactions, so the leaf requires
+`TX_VERSION ≥ 2`; the request input's amount must be at least `REQ_MIN`. Junk
+requests below `REQ_MIN` can still be settled (their bond goes to the beneficiary)
+but cannot freeze. Capacity was raised from 8 to 32 requests per settlement (macro
+loop, D-21) and from 2 to 4 certificates per verifier transaction (`verify4`).
+Rejected: a per-request `freeze` leaf with `<K> CSV` (needs the config in the
+request leaf; the version check is one OP_TX call).
+
+## D-20 Certificates refuse the last input; requests can be refunded (round 2; review H-3, M-1; L9, L10)
+The cert leaf adds `index ≤ n_in − 2` (as deposits and requests), so no 2-input
+transaction can spend it. Requests get a `refund` leaf: after `2K` blocks the
+account key in `req` takes the bond back. `2K`: the operator has `K` blocks to
+settle the request; after that it can freeze the head, so a refund cannot make an
+in-flight settlement stale before the head was freezable anyway.
+
+## D-21 Settlement loops as macros (round 2)
+One deposit/request iteration is one OP_MACRO called DMAX/RMAX times. The leaf fell
+from 3,223 B (8 + 8 slots) to 1,990 B (32 + 32 slots), and the base settlement from
+5,634 to 4,417 WU (measured, `measurements/cost_model.json`).
+
+## D-22 Deposit refund delay floor; payout standardness (round 2; review M-3, M-4; L8, L11)
+`collect` requires `R_FLOOR ≤ R ≤ 0xffff` (block-based CSV, no flag bits). The
+program rejects withdrawals and requests to anything but P2WPKH/P2WSH/P2TR or below
+330 sat, so each withdrawal-tree expansion is standard.
+
+## D-23 Verifier script compression with macros (round 2; workstream C2)
+The ported verifiers' main scripts are straight-line. Extracting repeated
+instruction sequences into more OP_MACRO declarations keeps the unrolled script
+byte-identical (checked) and cuts the Stwo verifier from 364,611 to 269,125 WU
+and RISC Zero from 390,426 to 331,219 WU (measured, consensus pass,
+`bridge/stark_verifier/compress.py`). The cost is the unrolling charge
+(+300 varops per substituted instruction), which the budget covers. V uses the
+compressed Stwo verifier.
+
+## D-24 freeze_request returns the bond to the requester (round 2; review-2 H-1; L10, P1)
+Outputs `[F, (request amount, 0x5120 ‖ req.pk), change]`. Anyone can still freeze for
+a censored user, but the bond can only go to the requester's key. Demonstrated
+before the fix: a third party netted the full request UTXO through its change.
+Rejected: folding the bond into F (breaks `F.value = sum(node)`); requiring the
+requester's signature to freeze (a watcher could no longer act for an offline user).
+
+## D-25 exit_owner implemented (round 2; review-2 L-1; G5, P2)
+Fee drawn from `bal`, one input, owner CSFS over `(bridge_id, fee, dest)` (extended
+by D-29). A user with no L1 coin can exit; at depth 24 it is 697 vB versus 743 vB for
+a sponsored `exit` (measured, final code).
+
+## D-26 Withdrawal-tree expansion checks its value (round 2; review-2 I-1; T5)
+`OUT_TOTAL − amount(change) = own value` (27 bytes). Defence in depth against a
+program bug that mints an inconsistent tree. Relaxed to `≥` by D-30.
+
+## D-27 Program dust floor (round 2b; review-2b M-1; G3, P2)
+The side-system program keeps every balance at 0 or ≥ 330 sat after every batch
+(transfers, withdrawal and request debits, bond credits). A withdrawal or forced
+request whose remainder would be in (0, 330) pays out the whole balance to its signed
+destination; a transfer or new account that would create such a balance makes the batch
+invalid (transfers are optional, so the operator drops them). The first version rejected
+such a request instead; the fix review showed that a 1-sat credit from anyone then
+defeats a forced full-balance request (`docs/reviews/round2/REVIEW_ROUND2C.md`), so it sweeps. Users check the floor on the genesis tree. Then every
+non-empty subtree sums to ≥ 330, so no exit or split creates a dust output.
+Rejected: Script-side burning of a sub-dust remainder (`exit` omits F′ when
+`0 < rem < 330`): with the floor such a remainder cannot exist, and the burn would add
+bytes to the two largest exit leaves for a case only a program bug can create. The
+consensus layer cannot enforce the floor (it does not see transfers); it is a property
+of the proven program, like value conservation.
+
+## D-28 Empty lineage items in the genesis case (round 2b; review-2b L-1; L12, M6)
+When the spent head was created by genesis, the six grandparent items must be empty
+(`SIZE == 0` each). Before, a relayer could pad them (txid unchanged, wtxid changed)
+and pin S1 or a genesis-head `freeze_request` at a ~100× lower feerate. +37 WU on
+every settlement (measured: S base 4,418 → 4,455 WU).
+
+## D-29 exit_owner binds the leaf and the version (round 2b; I-1, I-2, I-3)
+Message `H(tag ‖ bridge_id ‖ fee u64 ‖ bal u64 ‖ nonce u32 ‖ dest)`: one signature
+can no longer exit two leaves of the same pk; it still survives splits and other
+users' exits, so watchers can rebuild it (G2). `TX_VERSION == 2` stops a v3 (TRUC)
+re-wrap. Both exit leaves require `idx == 0` after the path loop (no high bits).
+Cost: `exit_owner` 941 → 963 B leaf, +6 vB per exit at depth 24 (measured).
+
+## D-30 Withdrawal-tree sum check is `≥` (round 2b; I-4; T5)
+`OUT_TOTAL − amount(change) ≥ own value`. Outputs are pinned by `h_out`, so an
+over-funded node still cannot leak; an under-funded node (only possible after a
+program bug) can now be completed by anyone instead of being locked with every
+payout under it. Tested both ways.
+
+## D-31 Raw-key payouts and REQ_MIN floor (round 2b; I-5, I-6)
+`5120 ‖ pk` outputs (sponsored `exit`, returned bond) are spent with the untweaked L2
+key: wallets need a `rawtr(KEY)` descriptor (tested: a BIP 86-tweaked signature
+fails). `REQ_MIN ≥ 330` is asserted so the returned bond is never a dust output.

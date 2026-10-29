@@ -1,0 +1,395 @@
+# GSR trustless bridge: report
+
+Date: 2026-10-13; real proofs and the stock control root added 2026-10-29/30. Scope: `BRIEF.md`. Companion files (in `docs/` unless a path is given):
+- `SPEC.md`: byte-level design;
+- `THREAT_MODEL.md`: attack matrix;
+- `DECISIONS.md`;
+- `VERIFIER_SIZE.md`: workstream C;
+- `WG_SUMMARY.md`: the two working-group TODOs;
+- `OPEN_QUESTIONS.md`;
+- `docs/reviews/`: the adversarial reviews (rounds 1, 2, 2b and the fix verification) and the round-2c regression scripts;
+- `docs/notes/`: research notes on the GSR BIPs, Ekrem's verifiers and comparable systems;
+- `bridge/`: code (layout in the repository `README.md`);
+- `measurements/`: JSON.
+
+Labels: **measured** (run here; command in §12), **estimated** (our arithmetic, formula given), **cited** (source given).
+
+## 1. Answer
+
+**Yes, if** the following hold:
+1. The GSR soft fork activates as on gsr-net: BIP 440 varops, BIP 441 / Tapleaf 0xc2, OP_TX, OP_TWEAKADD, OP_CHECKSIGFROMSTACK, reusable macros.
+2. The STARK verifier script and the side-system program are correct.
+3. Users can reach one archival node that serves witness data.
+
+Under those conditions, and with the assumptions the brief allows (Bitcoin consensus, STARK soundness, SHA-256), the bridge has:
+- **no key that can move users' BTC**;
+- **no trusted setup**;
+- **unilateral exit within a stated time** (§4).
+
+Two residuals are outside the allowed assumption set and are stated, not removed:
+- secp256k1 discrete log (key paths, user keys): **not post-quantum**;
+- **no majority of miners censoring for `K` blocks**.
+
+**Evidence.**
+- A complete design (`SPEC.md`) with 31 recorded decisions.
+- Three independent adversarial reviews, each with regression tests for every fix:
+  - Round 1: 3 high (freeze/griefing), 4 medium and 4 low findings, all fixed.
+  - Round 2: 1 high (a third party could capture a request bond; demonstrated) and 2 low findings, all fixed.
+  - Round 2b (review of the round-2 fixes): 1 medium (a sub-dust leaf could trap its last co-tenant in a frozen output; demonstrated under standard policy), 1 low (witness padding in the genesis case) and 6 informational items, all fixed or documented. A fix-verification pass caught one regression in the dust fix, also fixed.
+- A prototype in which deposit, withdrawal, fallback settlement, censorship-forced freeze, operator-gone freeze and exits run:
+  - live on gsr-net, for everything that fits its 3,200 WU blocks;
+  - on a private regtest node from the same binary with **standard policy enforced**.
+- The real STARK verifiers (Ekrem's Stwo and RISC Zero), ported to gsr-net and measured inside the verifier transaction.
+
+**Real proofs (measured; `measurements/zkproof_regtest.json`, `measurements/zkproof_live_*.json`, `bridge/zkproof/README.md`).** The oracle stand-in is replaced in every regtest run.
+- The side-system program runs as a RISC Zero guest. It is byte-identical to `bridge/ledger.py` on 29 differential cases.
+- V derives the receipt claim from PI, so a receipt verifies only for its own certificates.
+- V pins RISC Zero's stock inner control root `a54dc85a…1f56` (v3.0.6 recursion programs only). A receipt made under the earlier root `5edc9538…5b01`, which includes privacy-rollup's unaudited `resolve_zk`, is rejected.
+- One batch was proven in 92.6 s (Apple M4 Pro, CPU only).
+- V with that receipt weighs 331,708 WU and used 1.80B of a 3.32B varops budget. It was mined on regtest under standard policy.
+- The settlement, withdrawal-tree expansion, `freeze_timeout` and all 4 exits followed, all mined.
+- The same receipt with another certificate, or in a 2-certificate V, was rejected.
+- The fallback, censorship-forced freeze, reorg and mass-exit runs of §5 were rerun with a real proof in every V: 7 proofs, all 7 V mined, every attack rejected as before.
+
+**What is not shown.**
+- **Block-level mining on gsr-net.** V and settlements were mined only on regtest from the same binary; gsr-net blocks hold 3,200 WU (Q6). A real V (331,708 WU) cannot be mined there, so the gsr-net run in §5 still uses the stand-in V.
+- **The Stwo path with a proof of our program.** The Stwo V in §6 verifies Ekrem's fixture proof.
+- **An audit of the guest and the verifiers (Q2).**
+
+## 2. What remains trusted
+
+| Assumption | Kind | What breaks if it fails | Bound / mitigation |
+|---|---|---|---|
+| GSR consensus rules as on gsr-net | consensus change | everything | — (proposal stage) |
+| STARK soundness (Stwo, 100-bit conjectured: 28 PoW bits + 9 × 8 queries; RISC Zero, about 97-bit conjectured, cited from risc0-succinct) | allowed | theft (T1, T20) | second proof system (two certs), withdrawal cap, sharding (SPEC §9) |
+| Verifier script + side-system program correct | **not in the allowed set** | theft (T19) | same as above; external review (Q2); the compressed verifier's unrolled script is byte-identical to the ported one |
+| SHA-256 | allowed | theft / DA | — |
+| secp256k1 DL (NUMS internal keys; users' keys) | **not in the allowed set** | a quantum adversary spends any covenant output by key path (R-PQ) | needs a script-only output type (Q7) |
+| Archival node with witness data | allowed relaxation (brief §2 P3) | users cannot rebuild exit proofs (D1, D3) | any one honest archive suffices; the data is hash-committed |
+| No majority censorship for `K` blocks | Bitcoin liveness | forced exit delayed (M1) | same as L1 itself |
+| Operator / sequencer | **liveness only** | can delay up to `K` blocks, then the bridge freezes; cannot steal or alter state | §4 |
+| Inner control root pinned in V: RISC Zero's stock `a54dc85a…1f56` (v3.0.6 recursion programs only) | part of RISC Zero's soundness (row 2) | theft, if a stock recursion program is unsound (T1) | pinned; a receipt made under the earlier root `5edc9538…5b01` (which includes privacy-rollup's `resolve_zk`) is rejected (measured; `measurements/zkproof_regtest.json`, `measurements/zkproof_old_root_check.json`) |
+| The gsr-net run only (§5): stand-in oracle key in V | trusted (labelled) | that run | every regtest run uses real RISC Zero receipts (measured; `measurements/zkproof_regtest.json`, `measurements/zkproof_live_*.json`); a real V does not fit gsr-net's 3,200 WU blocks (Q6) |
+
+No federation, no committee, no watchtower and no trusted setup are needed for safety. A watcher is optional: it can freeze and exit for offline users, because exits need no signature.
+
+## 3. Design in one paragraph
+
+All bridged BTC sits in one **head** UTXO. Its internal key commits to `bridge_id ‖ account root ‖ seq`, and its fixed script tree (leaf 0xc2) allows only two kinds of spend:
+- **settlements**: by the operator any time, by anyone `T_op` blocks after the last one;
+- **freezes**.
+
+A settlement spends a **certificate** minted by a separate **verifier transaction** V. V runs the STARK verifier once, for up to 4 public inputs. The settlement authenticates the certificate by reflecting V and V's parent, authenticates its own lineage back to the genesis outpoint (parent/grandparent reflection), collects identity-bound **deposits** and forced **requests**, and outputs:
+- the new head;
+- a CTV-like **withdrawal tree** (OP_TX COLLATE);
+- the DA blob, in its witness and hashed into the proof's public input.
+
+If a request with a sufficient bond stays unserved for `K` blocks, or nobody settles for `T_freeze` blocks, anyone freezes the head into a **frozen pool** (a Merkle-sum tree). From there every user exits with a Script-only proof:
+- no prover, no operator, no signature;
+- splits allow parallel exits.
+
+Details: `SPEC.md`. Choices: `DECISIONS.md`.
+
+## 4. The four properties
+
+**P1 Safety.**
+- No party can take user BTC:
+  - theft attacks T1–T10 are all mitigated (THREAT_MODEL §4.1);
+  - covenant copy, fake certificate, value leak, redirected exit, inflated balance and stale or rebased competing proofs are all rejected by consensus in tests (§5).
+- Freeze bound: at most `max(T_freeze, K + δ)` blocks after the operator stops serving. Defaults are `T_freeze = 1,008` (1 week) and `K = 144` (1 day); δ is the inclusion delay. The frozen pool has no expiry; users exit when they choose.
+- Timers are relative to the head UTXO (CSV), so nobody can set or extend them (review H-2).
+
+**P2 Unilateral exit.**
+- Path with the operator censoring or gone:
+  1. Post a request (616 WU, 154 vB).
+  2. After `K` blocks, `freeze_request` (3,187–3,703 WU, ≈ 800–930 vB; anyone can run it, and the bond returns to the requester; spending the returned bond needs a `rawtr` wallet, SPEC §7.3).
+  3. Exit: `exit_owner` takes the fee from the user's balance and needs no L1 coin (697 vB at depth 24, measured: 2,785 WU). A watcher can instead sponsor a signature-free `exit` (743 vB).
+- The program keeps every balance at 0 or ≥ 330 sat, so no exit or split ever has to create a dust output (review 2b M-1). Without that floor an attacker could park a 1-sat leaf next to a victim and make all of the victim's exits non-standard.
+- **Time bound**: `K + 3δ` blocks for the first user (about 1 day plus three inclusions), plus queueing in a mass exit (§7).
+- **Minimum economically exitable balance**: `exit_owner` vsize × fee rate, derived from the measured vsize.
+
+| Fee rate (sat/vB) | Depth 20 (657 vB) | Depth 24 (697 vB) | Depth 32 (777 vB) |
+|---:|---:|---:|---:|
+| 10 | 6,570 sat | 6,970 sat | 7,770 sat |
+| 100 | 65,700 sat | 69,700 sat | 77,700 sat |
+| 500 | 328,500 sat | **348,500 sat** | 388,500 sat |
+
+No deadline forces an exit during a fee spike: the frozen pool, request refunds and deposit refunds have no expiry.
+
+**P3 DA.** Exit data comes from Bitcoin plus the user's seed, plus an archival node:
+- every change to the account tree is in a settlement witness (48 B per changed account, measured);
+- the genesis leaves are in the genesis OP_RETURN.
+
+The regtest run rebuilt the frozen tree from chain data alone and matched the committed root (`A_da_replay_root_matches: true`, `B` likewise).
+
+**P4 No trusted setup.** STARK only (hash-based, transparent). Pairing verifiers appear only as reference points (VERIFIER_SIZE §C4).
+
+## 5. Prototype runs (measured)
+
+Networks:
+- **gsr-net** (shared signet, OP_TX = 0xbf verified live, `measurements/optx_opcode_check.json`) mines at most 3,200 WU of transactions per block. Everything that fits ran there.
+- Settlements (≥ 4.4 kWU) and verifier transactions (331,708 WU with the real RISC Zero verifier) ran on a **private regtest node from the gsr-net binary with `-acceptnonstdtxn=0`**, so every accepted transaction there passed gsr-net's standardness policy.
+- The large ones were also checked with gsr-net's `testmempoolaccept`.
+
+Varops come from gsr's consensus interpreter (vector runner).
+
+**Operator gone, on gsr-net** (`measurements/live_gsrnet.json`; final covenant code, all mined on gsr-net unless noted). This run uses the stand-in V, because a real V (331,708 WU) does not fit gsr-net's 3,200 WU blocks:
+
+| Step | txid | Weight | Height |
+|---|---|---:|---:|
+| Genesis, 3 funded accounts (120k sat; leaves in OP_RETURN) | `6bd42059…` | 1,256 WU | 4541 |
+| Alice deposits 20k; the operator never collects it | `c2f784e8…` | 616 WU | 4542 |
+| G_v, then V (stand-in verifier) | `f2285675…`, `f217a6b0…` | 616 / 1,111 WU | 4543, 4544 |
+| The settlement the operator would broadcast | `a02250c1…` | 5,352 WU | `testmempoolaccept` allowed; not minable in gsr-net's 3.2 kWU blocks |
+| Operator disappears; Alice refunds her deposit after R | `679b7601…` | 688 WU | 4547 |
+| A watcher runs `freeze_timeout` (CSV T_freeze after genesis) | `4d5f3dc5…` | 1,432 WU | 4548 |
+| Signature-free exits of all 3 accounts (30k, 40k, 50k) | `18c33520…`, `9b3a42b0…`, `51df3603…` | 2,330 / 2,331 / 2,159 WU | 4549, 4550, 4551 |
+
+This run started after the round-2b covenant fixes. The later program-only sweep fix (round 2c) does not touch this scenario, whose only batch is a deposit.
+
+The frozen pool is empty afterwards (`exits_complete: true`). No operator, prover or user signature was needed after the freeze.
+
+**Full lifecycle and attacks, regtest with standard policy, a real RISC Zero proof in every V** (`measurements/zkproof_live_regtest.json`; per run `zkproof_live_fallback.json`, `zkproof_live_freeze_request.json`, `zkproof_live_reorg.json`, `zkproof_live_mass_exit.json`). Command: `python3 bridge/zkproof/regtest_all_runs.py`, which runs `live_runs.py`'s regtest scenario with real proofs. Every non-V transaction has the same weight as in the earlier stand-in run (`measurements/live_regtest.json`):
+
+| Step | Weight | Result |
+|---|---:|---|
+| Genesis, 2 deposits, malformed deposit (wrong id) | 872 / 616 / 616 WU | mined |
+| Verifier tx V (real receipt, stock control root) | 331,708 WU; 1.796B of 3.317B varops | mined (all 7 V in the runs) |
+| S1: operator settlement, 2 deposits, 1 transfer, 1 withdrawal | 6,320 WU | mined (h 115) |
+| Withdrawal-tree expansion pays Bob | 993 WU | mined |
+| Refund of the malformed deposit before R | 688 WU | rejected `non-BIP68-final`; mined after R |
+| `settle_any` 2 blocks after S1 (< T_op) | 5,986 WU | rejected `non-BIP68-final` |
+| S2: fallback settlement by a third party, forced request honoured | 5,986 WU | mined |
+| `freeze_timeout` before T_freeze | 1,432 WU | rejected `non-BIP68-final` |
+| `freeze_timeout` by a watcher | 1,432 WU | mined |
+| 4 signature-free exits by the watcher; Alice exits with `exit_owner` (no L1 coin, fee from her balance) | 2,159–2,333 / 2,148 WU | mined; frozen pool empty |
+| Covenant copy (fake head, real config) collects a real deposit | 5,190 WU | its V, with a real proof of the fake transition, is mined; the settlement is rejected (lineage) |
+| Stale competing settlement / competing proof rebased on the new head | 5,254 / 5,016 WU | rejected (`missing-inputs` / old root and seq bound) |
+| Version-1 `freeze_request` (H-1) / dust-bond request freeze (M-2) / fake head destroys a certificate (H-3) | 3,601 / 3,601 / 1,642 WU | rejected by script |
+| Covenant copy consumes a real request | 3,123 WU | rejected (lineage) |
+| Censored request → `freeze_request` after K by a *watcher*; the bond returns to the requester's key | 3,601 WU | mined; user exits full balance |
+| Post-freeze request bond refund before / after 2K (M-1) | 989 WU | rejected `non-BIP68-final` / mined |
+| Reorg of S1 (`invalidateblock`), after a real-proof V | — | S1 back in mempool, reconfirmed at the next height |
+| Mass exit: 64 accounts, one proven settlement (1 deposit, 1 transfer), freeze, 3 splits, 65 exits submitted at once | 8,379 WU settlement; 1,610 WU per split; ≈ 2,239 WU per exit (average) | all 65 in one block (145,512 WU), none refused |
+
+Proofs in these runs (`bridge-host prove`, Apple M4 Pro, CPU only; 575 s of proving in a 611 s run):
+
+| Proof | Cycles (segments) | Wall clock | Peak memory |
+|---|---:|---:|---:|
+| A batch 1 (2 deposits, 1 transfer, 1 withdrawal) | 672,054 (1) | 92.6 s | 9.8 GB |
+| A batch 2 (the forced request, fallback settler) | 407,344 (1) | 51.6 s | 4.9 GB |
+| B batch 1 | 680,829 (1) | 93.4 s | 9.8 GB |
+| B covenant copy's batch (fake head) | 62,668 (1) | 24.1 s | 1.25 GB |
+| B competing batch | 62,793 (1) | 24.0 s | 1.24 GB |
+| R batch 1 | 680,592 (1) | 96.0 s | 9.7 GB |
+| M batch 1 (64-account tree) | 1,601,561 (2) | 193.3 s | 9.8 GB |
+
+The offline suite (`bridge/test_offline.py`) has 51 consensus cases and 5 side-system program checks, all as expected:
+- 22 positive, including 3 controls proving the negatives fail for the stated reason; every positive transaction is also checked for dust outputs (none);
+- 29 negative: every attack class and every finding from the three reviews;
+- program (5 checks): transfers that would leave a balance in (0, 330) are rejected; a withdrawal or forced request that would leave one pays out the whole balance, also after an attacker's 1-sat credit (fix-review case).
+
+## 6. Costs
+
+| Transaction | Weight | Label |
+|---|---:|---|
+| **Verifier tx V, real Stwo verifier, macro-compressed**, m = 1 / 4 certificates | **269,701 / 270,752 WU** (67.4–67.7 kvB) | measured; gsr-net `testmempoolaccept` allowed (funding `ab54c296…` h 4515, V not broadcast); mined on standard-policy regtest |
+| V, Stwo as ported | 365,179 WU | measured; gsr-net accept; mined on regtest |
+| V, RISC Zero as ported / compressed | 390,994 / 331,795 WU | measured |
+| Settlement S | 4,455 WU + 800 per deposit + 926 per request + 49 per new-account transfer + 50 per withdrawal | measured (fit over 0–32 deposits, 1–32 requests, 1–100 transfers, 1–64 withdrawals) |
+| Withdrawal-tree expansion (8 payouts) | 2,197 WU | measured |
+| `freeze_timeout` / `freeze_request` / split | 1,432 / 3,187–3,703 / 1,608–1,610 WU | measured |
+| Exit with sponsor, depth 8 / 20 / 24 / 32 | 2,330 / 2,810 / 2,970 / 3,290 WU | measured |
+| `exit_owner` (no sponsor), depth 8 / 20 / 24 / 32 | 2,145 / 2,625 / 2,785 / 3,105 WU | measured |
+| Deposit / request (user side) | 616 / 616 WU | measured |
+
+**Settlements are standard.**
+- S is 4–35 kWU.
+- V is 270 kWU, below the 400 kWU limit and accepted by gsr-net policy.
+- Neither shares a mempool cluster with the other's head spends, because V does not spend the head (D-3).
+
+**Per-transfer footprint at m = 4:**
+
+| Transfers per settlement | WU per transfer | vB per transfer |
+|---:|---:|---:|
+| 100 | 770 | 193 |
+| 1,000 | 121 | 30 |
+| 10,000 | 56 | 14 |
+
+Derivation: VERIFIER_SIZE §C5.
+
+## 7. Economics and limits
+
+**Request spam (L4).**
+- Per processed request the operator spends ≈ 800 vB (estimated): 926 WU in S, plus a share of V and the base S at 32 requests per settlement.
+- The bond (≥ `REQ_MIN`) of a *processed* request goes to the beneficiary.
+- With `REQ_MIN = 10,000 sat`, every processed spam request pays its processor up to ≈ 12.5 sat/vB.
+- **Attacker's cost of a successful forced freeze** = posting fees (154 vB × fee per request) plus the bonds of the requests the operator manages to process. Unprocessed bonds come back (refund after 2K, or the freeze output), so `REQ_MIN` deters only through the requests that do get processed (review-2 L-2).
+- Capacity is 32 requests per settlement. One V can certify 4 consecutive settlements of the same bridge, or of 4 bridges, so 128 requests per V. The operator can add more V's per block, at ≈ 68 kvB each.
+- A forced freeze is safe but costs every user an exit (Q9).
+
+**Mass exit (P2 at scale).**
+- An exit is ≈ 697 vB at depth 24 (`exit_owner`), so 1M accounts need ≈ 697 MvB, about 700 full blocks (≈ 5 days), if blocks were dedicated to it (estimated).
+- Splits make subtrees independent, so the 101 kvB cluster limit is not the bottleneck; block space is.
+- Measured: 64 exits from 4 subtrees in one block.
+- Batched multi-leaf exits are future work (Q11).
+
+**Fee spikes (dim 53).**
+- Smallest balance worth exiting at 500 sat/vB: 348,500 sat at depth 24 (`exit_owner`).
+- No deadline forces exits at high fees.
+
+## 8. Verifier size (summary of VERIFIER_SIZE.md)
+
+- Today's STARK verifiers on gsr-net are 364,611 WU (Stwo) and 390,426 WU (RISC Zero) (measured). Both are standard, and weight binds, not varops.
+- **Below that without touching the proof** (measured): macro compression of the main script gives:
+  - **269,125 WU** for Stwo (−26%);
+  - 331,219 WU for RISC Zero (−15%).
+  The unrolled script is byte-identical.
+- Proof-side levers (7 queries with 37 grinding bits, 26-byte digests) bring Stwo to ≈ 235k WU (estimated).
+- **Extension-field opcodes do not help** a weight-bound verifier: ≤ 2% (Stwo), ≤ 7% (RISC Zero).
+  - Packed Script kernels (BabyBear⁴ / KoalaBear⁴: 70,164 varops; QM31: 113,102 varops; measured) beat the generic `OP_FIELD_MUL` draft pricing by 5–6×.
+  - Dedicated small-field pricing would only matter near the ≈ 133k WU varops floor.
+- **Pairing opcodes** would cut V to ≈ 1.9k WU (cited Groth16), at the price of P4 (trusted setup) and post-quantum security.
+
+## 9. Threat model coverage
+
+THREAT_MODEL §4 lists 43 attacks: theft, liveness, data withholding, miners/relay, proof system, griefing. Each maps to a mitigation with a residual:
+- **accepted risks**: one censored user freezes everyone (L2); majority censorship (M1); fee-spike dust (M4); verifier/program bugs (T19, T20); quantum adversary (R-PQ); fallback proving cost (R-PROVE); pinning of the large verifier transaction (M6);
+- **none**: all other rows.
+
+22 of them have a consensus or program test, offline (51 cases + 5 program checks) or live (standard-policy regtest): T1–T5, T7–T9, L1, L2, L4–L6, L8–L10, L12, D1, M2, M7, G3, G5.
+
+## 10. Adversarial reviews
+
+- **Round 1** (`docs/reviews/round1/REVIEW_ROUND1.md`): 3 high findings, all freezes or griefing, no theft:
+  - H-1: version-1 `freeze_request` skipped BIP 68;
+  - H-2: `last_settle_height` came from an unbound nLockTime;
+  - H-3: a fake head could destroy certificates.
+
+  4 medium and 4 low findings. All were fixed (SPEC §11, D-18 to D-22), and each has a negative test that passes.
+- **Round 2** (`docs/reviews/round2/REVIEW_ROUND2.md`): the reviewer verified every round-1 fix against gsr-net's consensus source and found:
+  - **H-1 (demonstrated):** a third party running `freeze_request` captured the requester's bond through its change output. Theft of a user-chosen bond, not of L2 principal.
+  - **L-1:** every exit needed an L1 sponsor.
+  - **L-2:** the request-spam cost was overstated.
+  - Info items.
+
+  Fixes: the bond is returned to `0x5120 ‖ req.pk` in the freeze transaction, `exit_owner` is implemented, the economics are restated, and withdrawal-tree expansion gets a value check (D-24 to D-26). Each fix has a negative test and passes live.
+- **Round 2b** (`docs/reviews/round2/REVIEW_ROUND2B.md`): a fresh reviewer checked the round-2 fixes (all sound) and found:
+  - **M-1 (demonstrated):** a leaf of 1–329 sat makes every exit or split from the output it shares with a victim non-standard (a dust output with a non-zero fee). An attacker can park such a leaf next to a victim and split down to it; without an attacker, the last exiter from any output with a small remainder is stuck. Coins are not stolen; recovery needs a miner that accepts non-standard transactions. This contradicted the round-2 note that sub-dust balances were harmless.
+  - **L-1 (demonstrated):** in the genesis case the grandparent items were not read, so a relayer could pad them and pin S1 or a genesis-head `freeze_request`.
+  - **I-1 to I-6:** `exit_owner` signature not bound to the leaf, unsigned version (v3 re-wrap), ignored high index bits, `=` locking a mis-funded withdrawal node, raw-key payouts need `rawtr` wallets, `REQ_MIN ≥ 330`.
+
+  Fixes (D-27 to D-31): a dust floor in the program (every balance 0 or ≥ 330); empty lineage items in the genesis case; `exit_owner` signs `bal ‖ nonce` and pins version 2; `idx = 0` after the path loop; `≥` in the withdrawal-tree sum check; documentation and assertions for I-5/I-6. Each has a test (offline 51 cases + 5 program checks; live regtest and gsr-net rerun with the final code). Cost: +37 WU per settlement, +6 vB per `exit_owner`.
+- **Fix verification** (`docs/reviews/round2/REVIEW_ROUND2C.md`): a third reviewer checked the round-2b fixes. All sound except the first dust fix, which rejected a forced request whose remainder would be dust: a 1-sat credit from anyone then turned a forced full-balance request into "rejected" (demonstrated). Changed to paying out the whole balance; the reviewer's script now shows the request honoured.
+- No theft path of L2 principal was found in any round.
+
+## 11. Scorecard
+
+Qualitative 0–5 scores; our assessment from the cited facts (`docs/notes/comparison-systems.md`, `docs/notes/coins-gsr-v1-and-l2-ideas.md`, `docs/notes/ekrem-gsr-stark-verifier.md`, `docs/notes/weikeng-bitcoinl2-gsr.md`). Not averaged. Dimension names from `docs/notes/crsp-reports.md` §7.2.
+
+Columns:
+- **Ours**: gsr-bridge/v1 with the compressed Stwo verifier.
+- **BitVM2**: Citrea Clementine.
+- **coins**: coins-gsr-v1.
+- **Ekrem**: Ekrem's privacy rollup (PR #13).
+- **Weikeng**: Weikeng's vault, as implemented, i.e. with the franker key.
+
+| # | Dimension | Ours | Liquid | BitVM2 | coins | Ekrem | Weikeng |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1 | Theft resistance | 4 | 1 | 3 | 3 | 4 | 1 |
+| 2 | Unilateral liveness | 4 | 0 | 1 | 0 | 2 | 1 |
+| 3 | Offline safety | 5 | 3 | 3 | 3 | 4 | 2 |
+| 4 | Recoverability | 4 | 3 | 3 | 2 | 3 | 2 |
+| 5 | Data-availability independence | 4 | 1 | 3 | 1 | 3 | 2 |
+| 6 | Independent verification | 4 | 2 | 3 | 4 | 4 | 2 |
+| 7 | Permissionlessness | 4 | 2 | 3 | 3 | 4 | 3 |
+| 8 | Censorship resistance | 3 | 2 | 2 | 1 | 3 | 2 |
+| 9 | Failure degradation | 3 | 1 | 2 | 2 | 2 | 2 |
+| 10 | Sender privacy | 1 | 2 | 1 | 1 | 4 | 1 |
+| 11 | Receiver privacy | 1 | 2 | 1 | 1 | 4 | 1 |
+| 12 | Amount privacy | 1 | 4 | 1 | 1 | 4 | 1 |
+| 13 | Transaction unlinkability | 1 | 2 | 1 | 1 | 4 | 1 |
+| 14 | Balance privacy | 0 | 3 | 1 | 1 | 4 | 1 |
+| 15 | Privacy by default | 1 | 3 | 1 | 1 | 4 | 1 |
+| 16 | Payment cost | 3 | 4 | 4 | 1 | 2 | 2 |
+| 17 | L1 footprint/payment | 3 | 5 | 4 | 1 | 2 | 2 |
+| 18 | Persistent client storage | 4 | 4 | 4 | 4 | 3 | 4 |
+| 19 | Steady-state client bandwidth | 3 | 3 | 3 | 3 | 2 | 3 |
+| 20 | Catch-up bandwidth | 2 | 3 | 3 | 3 | 2 | 3 |
+| 21 | Recovery bandwidth | 2 | 3 | 3 | 2 | 2 | 2 |
+| 22 | Verification CPU | 3 | 4 | 3 | 3 | 3 | 3 |
+| 23 | Proving CPU | 1 | 5 | 1 | 1 | 1 | 1 |
+| 24 | Peak RAM | 1 | 5 | 1 | 1 | 1 | 1 |
+| 25 | Capital efficiency | 5 | 4 | 2 | 5 | 5 | 4 |
+| 26 | Throughput | 3 | 4 | 4 | 1 | 2 | 2 |
+| 27 | State locality | 2 | 3 | 2 | 2 | 2 | 2 |
+| 28 | Normal payment latency | 2 | 4 | 4 | 1 | 2 | 2 |
+| 29 | Worst-case unilateral exit cost | 3 | 0 | 0 | 0 | 1 | 1 |
+| 30 | Mass-exit scalability | 2 | 1 | 1 | 0 | 1 | 1 |
+| 31 | Finality latency | 2 | 3 | 2 | 1 | 2 | 2 |
+| 32 | Finality quality | 5 | 3 | 4 | 5 | 5 | 3 |
+| 33 | Atomicity | 4 | 4 | 4 | 2 | 4 | 3 |
+| 34 | Composability/interoperability | 2 | 3 | 4 | 1 | 2 | 2 |
+| 35 | Payment availability | 3 | 3 | 3 | 1 | 3 | 2 |
+| 36 | Liquidity management | 5 | 5 | 3 | 5 | 5 | 5 |
+| 37 | Maintenance burden | 4 | 5 | 4 | 4 | 4 | 4 |
+| 38 | Monitoring/watchtower burden | 4 | 5 | 3 | 5 | 4 | 4 |
+| 39 | Online-key requirement | 5 | 5 | 5 | 5 | 5 | 5 |
+| 40 | Backup burden | 5 | 5 | 5 | 5 | 4 | 5 |
+| 41 | Receive while offline | 5 | 5 | 5 | 5 | 4 | 5 |
+| 42 | User-visible complexity | 3 | 4 | 3 | 2 | 2 | 2 |
+| 51 | Soundness blast radius | 2 (3 with caps) | 1 | 3 | 2 | 2 | 1 |
+| 52 | Security-budget contribution | 3 | 1 | 2 | 4 | 4 | 3 |
+| 53 | Fee-spike robustness | 3 | 3 | 2 | 1 | 1 | 2 |
+
+**Gate** min(dims 1–5) ≥ 4:
+
+| System | min(1–5) | Gate |
+|---|---:|---|
+| Ours | 4 (dims 1, 2, 4, 5) | **passes** |
+| Liquid | 0 | fails |
+| BitVM2 | 1 | fails |
+| coins | 0 | fails |
+| Ekrem | 2 | fails |
+| Weikeng | 1 | fails |
+
+Reasons for ours:
+- **Dim 1 = 4, not 5**: it relies on verifier/program correctness and is not post-quantum.
+- **Dim 2 = 4**: bounded by `K` and miner non-censorship.
+- **Dim 5 = 4**: needs an archival node.
+- **Privacy is L1-like or worse.** Balances are public in the DA. A shielded side system is Q3.
+- **Dim 51 = 2.** One settlement can move the whole TVL under a verifier bug unless the optional cap or a second proof system is enabled.
+
+**Unscored assumption vector (ours):**
+- *Trusted parties*: none for safety; an operator for liveness (bounded).
+- *DA*: Bitcoin witness plus an archival node.
+- *Liveness*: miners include standard transactions within `K`.
+- *Ordering*: the operator orders within its window; anyone after `T_op`.
+- *Cryptographic*: SHA-256, STARK soundness (conjectured 100-bit), secp256k1 DL.
+- *Economic*: `REQ_MIN` versus fee rate; prover cost for fallback.
+- *Consensus changes*: GSR (BIP 440/441, OP_TX, OP_TWEAKADD, CSFS, macros).
+- *Complexity*: about 13 leaves, a 2,027-byte settlement leaf, and a 44 kB verifier.
+
+## 12. Disclosures and reproduction
+
+- **Stand-in keys.** In the prototype the oracle, operator and prover keys are derived from public strings (review I-1). The oracle stand-in is the declared trusted element of the gsr-net run; the regtest runs use real RISC Zero receipts instead.
+- **gsr-net side effects** (test coins only, no mainnet):
+  - funding outputs for the verifier-port spends: 2 × 0.001 BTC (h 4492);
+  - funding for real-V acceptance checks: `416989fe…` (h 4499), `34f52334…` (h 4512) and `ab54c296…` (h 4515), 0.0012 BTC each.
+
+  These stay locked, because their spending transactions (≈ 270–390 kWU) cannot be mined under gsr-net's `blockmaxweight=5200`. Two earlier operator-gone runs were stopped part-way so that the final evidence uses the final code (one on the pre-review design; one at h 4531–4534, before the round-2b fixes). A complete run on the round-2 code (h 4508–4519) was superseded. Their outputs are unspent or spent test coins.
+- **Read-only use of `core/gsr/`.** Binaries and sources there were only executed or read with absolute paths. Early in the session a few shell commands changed directory into the gsr-net worktree (read-only commands; nothing was modified).
+- **Networks.** No mainnet transactions; nothing posted anywhere.
+
+**Reproduce** (from `bridge/`):
+
+```
+python3 test_offline.py                      # 51 consensus cases + 5 program checks -> measurements/offline_lifecycle.json
+python3 live_runs.py regtest                  # standard-policy regtest lifecycle + attacks + reorg + mass exit
+python3 live_runs.py gsrnet                   # operator-gone path on gsr-net
+python3 measure_costs.py                     # cost model -> measurements/cost_model.json
+python3 amortize.py                          # derived per-transfer and min-exitable tables -> measurements/amortization.json
+python3 check_optx_opcode.py                       # OP_TX opcode byte check on gsr-net
+```
+
+Workstream C commands are listed in `VERIFIER_SIZE.md` §7.

@@ -1,0 +1,5 @@
+# build output and caches
+bridge/zkproof/target/
+bridge/zkproof/build/
+__pycache__/
+.DS_Store

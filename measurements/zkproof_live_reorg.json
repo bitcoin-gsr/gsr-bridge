@@ -1,0 +1,148 @@
+{
+ "image_id": "1c456dc1f8e19e52b5636f49b3d84178a78db856c27d54f2a0f31a953348924b",
+ "verify_root": "3534f80e26b45dcf8f6694a337abdfc76b7d84aa186705e1cbd616c9f2d0ea48",
+ "inner_control_root": "a54dc85ac99f851c92d7c96d7318af41dbe7c0194edfcc37eb4d422a998c1f56",
+ "seconds_total": 611.1828339099884,
+ "log": [
+  {
+   "label": "R genesis",
+   "txid": "f98396eda656e69f0627718587f8b941c8356f5e462e0b3b24459967d8d6b2fa",
+   "weight": 872,
+   "vsize": 218,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 152
+  },
+  {
+   "label": "R deposit alice 200k",
+   "txid": "d432de3ba40f74066f53b83868c6f39645df16048d287637fca569c8d3b945f7",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest"
+  },
+  {
+   "label": "R deposit bob 150k",
+   "txid": "0088fc888d6292819c5d2e999268211817a97444e7409dc5a4518daa963c2f12",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest"
+  },
+  {
+   "label": "R malformed deposit (wrong bridge id)",
+   "txid": "ab616353be1b2f54d5d945dfa4619d71f3f765e8f3ab3fa3c725ded403cfd43f",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 153
+  },
+  {
+   "label": "R batch 1: G_v (VSPK funding)",
+   "txid": "d2b27899d39f4fb5582b137e4ed9d9b089cca45a4041568b5d98503a1114f42c",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest"
+  },
+  {
+   "label": "R batch 1: V verifier tx (real RISC Zero proof)",
+   "txid": "8cf4286f1c763bc5f7d60ba0226547b5827e86369660f1e5888e8cd413f944d3",
+   "weight": 331708,
+   "vsize": 82927,
+   "varops": 1796285023,
+   "varops_budget": 3316580000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 154
+  },
+  {
+   "label": "R S1 settlement (operator; 2 deposits, 1 transfer, 1 withdrawal)",
+   "txid": "d2bd9363ec546ce12110c92d0f0265b35ce1c2c0c1639b9943e2f0c76d7d4cdd",
+   "weight": 6320,
+   "vsize": 1580,
+   "varops": 16715538,
+   "varops_budget": 58900000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "da_bytes": 192,
+   "height": 155
+  },
+  {
+   "label": "R withdrawal-tree expansion (pays bob 30k)",
+   "txid": "e6fc1decb7e5da79e71613cb55d2a132e1220b97bc15e7433c24ae26e3b203c4",
+   "weight": 993,
+   "vsize": 249,
+   "varops": 595550,
+   "varops_budget": 7130000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 156
+  },
+  {
+   "label": "R refund of malformed deposit too early (CSV)",
+   "txid": "40c02dcb9e1ea695ce889d5191561b4661b79fa82921654de7a51716bc49c277",
+   "weight": 688,
+   "vsize": 172,
+   "varops": 1055162,
+   "varops_budget": 6380000,
+   "consensus_error": null,
+   "accepted": false,
+   "reject": "non-BIP68-final",
+   "network": "regtest"
+  }
+ ],
+ "proofs": [
+  {
+   "label": "R batch 1",
+   "proof_dir": "b2f199a27d4fe656",
+   "cycles_total": 1048576,
+   "cycles_user": 680592,
+   "identity_sha256_padded_seconds": 5.673408,
+   "image_id": "1c456dc1f8e19e52b5636f49b3d84178a78db856c27d54f2a0f31a953348924b",
+   "lift_join_seconds": 9.573678333,
+   "seal_words": 55667,
+   "segment_proving_seconds": 80.749532833,
+   "segments": 1,
+   "wall_seconds": 96.04329299926758,
+   "peak_memory_bytes": 9702137320,
+   "seal_bytes": 222668,
+   "inner_control_root": "a54dc85ac99f851c92d7c96d7318af41dbe7c0194edfcc37eb4d422a998c1f56",
+   "v_txid": "8cf4286f1c763bc5f7d60ba0226547b5827e86369660f1e5888e8cd413f944d3",
+   "v_label": "R batch 1: V verifier tx (real RISC Zero proof)"
+  }
+ ],
+ "reorg": {
+  "invalidated_block": "22769736f1702cd3c2853c48891f65d4a302ec18b314e2d92861ce8bee52cf11",
+  "s1_back_in_mempool": true,
+  "height_after_invalidate": 154,
+  "s1_reconfirmed_height": 155
+ }
+}

@@ -1,0 +1,188 @@
+{
+ "image_id": "1c456dc1f8e19e52b5636f49b3d84178a78db856c27d54f2a0f31a953348924b",
+ "verifier_real": {
+  "bytes": 101273,
+  "uncompressed_bytes": 160837,
+  "declarations": 529,
+  "new_macros": 515,
+  "decl_len": 19749,
+  "min_saving": 24,
+  "input_bytes": 160837,
+  "output_bytes": 101273,
+  "seconds": 15.6
+ },
+ "verifier_twin": {
+  "bytes": 101308,
+  "uncompressed_bytes": 160872,
+  "declarations": 529,
+  "new_macros": 515,
+  "decl_len": 19749,
+  "min_saving": 24,
+  "input_bytes": 160872,
+  "output_bytes": 101308,
+  "seconds": 15.9
+ },
+ "proof_items": 762,
+ "proof_item_bytes": 227724,
+ "real_m1": {
+  "leaf_bytes": 101515,
+  "weight": 331676,
+  "vsize": 82919,
+  "verifier_main_start": 19809,
+  "gsrnet_vector_runner": {
+   "budget": 3316260000,
+   "error": "VERIFY"
+  },
+  "gsr_meter": {
+   "ok": false,
+   "error": "Script failed an OP_VERIFY operation",
+   "transaction_weight": 331676,
+   "budget": 3316260000,
+   "varops": 249536660,
+   "main_pc": 22837,
+   "pc": 3383,
+   "sha256_calls": 7,
+   "macro_references": 37997,
+   "unrolled_bytes": 3361678,
+   "peak_entries": 903,
+   "peak_payload_bytes": 306262,
+   "final_stack_exact_true": false,
+   "immediate_success": false
+  }
+ },
+ "twin_m1": {
+  "leaf_bytes": 101550,
+  "weight": 331711,
+  "vsize": 82928,
+  "verifier_main_start": 19809,
+  "gsrnet_vector_runner": {
+   "budget": 3316610000,
+   "varops": 1796209072
+  },
+  "gsr_meter": {
+   "ok": true,
+   "error": "No error",
+   "transaction_weight": 331711,
+   "budget": 3316610000,
+   "varops": 1796209072,
+   "main_pc": 101549,
+   "pc": 3361712,
+   "sha256_calls": 4721,
+   "macro_references": 37997,
+   "unrolled_bytes": 3361713,
+   "peak_entries": 2655,
+   "peak_payload_bytes": 333687,
+   "final_stack_exact_true": true,
+   "immediate_success": false
+  }
+ },
+ "real_m2": {
+  "leaf_bytes": 101629,
+  "weight": 332027,
+  "vsize": 83007,
+  "verifier_main_start": 19815,
+  "gsrnet_vector_runner": {
+   "budget": 3319770000,
+   "error": "VERIFY"
+  },
+  "gsr_meter": {
+   "ok": false,
+   "error": "Script failed an OP_VERIFY operation",
+   "transaction_weight": 332027,
+   "budget": 3319770000,
+   "varops": 249545768,
+   "main_pc": 22843,
+   "pc": 3389,
+   "sha256_calls": 8,
+   "macro_references": 38000,
+   "unrolled_bytes": 3361822,
+   "peak_entries": 904,
+   "peak_payload_bytes": 306326,
+   "final_stack_exact_true": false,
+   "immediate_success": false
+  }
+ },
+ "twin_m2": {
+  "leaf_bytes": 101664,
+  "weight": 332062,
+  "vsize": 83016,
+  "verifier_main_start": 19815,
+  "gsrnet_vector_runner": {
+   "budget": 3320120000,
+   "varops": 1797311754
+  },
+  "gsr_meter": {
+   "ok": true,
+   "error": "No error",
+   "transaction_weight": 332062,
+   "budget": 3320120000,
+   "varops": 1797311754,
+   "main_pc": 101663,
+   "pc": 3361856,
+   "sha256_calls": 4726,
+   "macro_references": 38000,
+   "unrolled_bytes": 3361857,
+   "peak_entries": 2656,
+   "peak_payload_bytes": 333751,
+   "final_stack_exact_true": true,
+   "immediate_success": false
+  }
+ },
+ "real_m4": {
+  "leaf_bytes": 101859,
+  "weight": 332731,
+  "vsize": 83183,
+  "verifier_main_start": 19827,
+  "gsrnet_vector_runner": {
+   "budget": 3326810000,
+   "error": "VERIFY"
+  },
+  "gsr_meter": {
+   "ok": false,
+   "error": "Script failed an OP_VERIFY operation",
+   "transaction_weight": 332731,
+   "budget": 3326810000,
+   "varops": 249563984,
+   "main_pc": 22855,
+   "pc": 3401,
+   "sha256_calls": 10,
+   "macro_references": 38006,
+   "unrolled_bytes": 3362112,
+   "peak_entries": 906,
+   "peak_payload_bytes": 306454,
+   "final_stack_exact_true": false,
+   "immediate_success": false
+  }
+ },
+ "twin_m4": {
+  "leaf_bytes": 101894,
+  "weight": 332766,
+  "vsize": 83192,
+  "verifier_main_start": 19827,
+  "gsrnet_vector_runner": {
+   "budget": 3327160000,
+   "varops": 1799518412
+  },
+  "gsr_meter": {
+   "ok": true,
+   "error": "No error",
+   "transaction_weight": 332766,
+   "budget": 3327160000,
+   "varops": 1799518412,
+   "main_pc": 101893,
+   "pc": 3362146,
+   "sha256_calls": 4736,
+   "macro_references": 38006,
+   "unrolled_bytes": 3362147,
+   "peak_entries": 2658,
+   "peak_payload_bytes": 333879,
+   "final_stack_exact_true": true,
+   "immediate_success": false
+  }
+ },
+ "standin_reference": {
+  "risc0_c_m1": 331795,
+  "risc0_c_m2": 332144,
+  "risc0_c_m4": 332846
+ }
+}

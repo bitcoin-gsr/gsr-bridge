@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+"""Offline end-to-end check of gsr-bridge/v1 with gsr-net's consensus code.
+
+Builds every transaction of a full lifecycle in memory (no node), then validates
+each spend with the vector runner (GetTransactionVaropsBudget + VerifyScript, the
+same code consensus runs) and prints weight / varops. Also runs negative cases.
+"""
+import json
+import sys
+
+import covenants
+import ledger
+import transactions
+from gsrlib import sha, measure_txs, num, HERE, CTxOut
+from transactions import Utxo
+
+D = 8
+results = []
+cases = []   # (label, tx, spent, expect)
+
+
+def add(label, tx, spent, expect="pass"):
+    cases.append((label, tx, spent, expect))
+
+
+def fake_coin(w, value, tag):
+    w.coins.append(Utxo(sha(tag.encode()).hex(), 0, value, bytes(w.spk)))
+
+
+def wallets():
+    ws = {}
+    for n in ("creator", "alice", "bob", "carol", "sponsor", "funder", "mallory"):
+        ws[n] = transactions.Wallet("L1 " + n)
+        for k in range(30):
+            fake_coin(ws[n], 2_000_000, f"{n}-{k}")
+    return ws
+
+
+def l2key(n):
+    return covenants.key("L2 " + n)
+
+
+def main():
+    ws = wallets()
+    A, Bk, C, OPB = l2key("alice"), l2key("bob"), l2key("carol"), l2key("operator-beneficiary")
+    bridge = transactions.Bridge(D, T_op=3, T_freeze=6, K=4)
+    tree0 = ledger.AccountTree(D)
+    tree0.set(0, l2key("creator")[1], 10_000, 0)
+    g, gs = bridge.genesis(ws["creator"], tree0)
+    add("genesis (key path)", g, gs)
+
+    # deposits
+    d1, d1s, dep1 = bridge.deposit_tx(ws["alice"], A[1], 200_000, R=5)
+    d2, d2s, dep2 = bridge.deposit_tx(ws["bob"], Bk[1], 150_000, R=5)
+    du1, du2 = transactions.utxo_of(d1, 0), transactions.utxo_of(d2, 0)
+    # batch 1: collect, transfer alice->carol, bob withdraws 30k to L1
+    batch = ledger.Batch(deposits=[(du1.outpoint36, du1.value, dep1), (du2.outpoint36, du2.value, dep2)],
+                     beneficiary=OPB[1])
+    t_after_dep = bridge.head.tree.copy()
+    for op, amt, dep in batch.deposits:
+        ledger.credit(t_after_dep, dep[32:64], amt)
+    ia, ib = t_after_dep.by_pk[A[1]], t_after_dep.by_pk[Bk[1]]
+    from test_framework.key import sign_schnorr
+    batch.transfers.append((ia, C[1], 50_000, 0, sign_schnorr(A[0], ledger.transfer_msg(bridge.bid, ia, C[1], 50_000, 0), aux=bytes(32))))
+    bob_dest = bytes(ws["bob"].spk)
+    batch.withdrawals.append((ib, 30_000, bob_dest, 0, sign_schnorr(Bk[0], ledger.withdraw_msg(bridge.bid, ib, 30_000, bob_dest, 0), aux=bytes(32))))
+    t1, tr1 = ledger.run_program(bridge.bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, batch)
+    c1 = bridge.bid + tr1.th()
+    gv1, gv1s = bridge.vspk_funding_tx(ws["funder"], 50_000)
+    V1, V1s = bridge.verifier_tx(gv1, [c1], ws["funder"].spk)
+    add("V1 verifier tx (stand-in verifier)", V1, V1s)
+    S1, S1s, adv1 = bridge.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
+    add("S1 settlement (operator, 2 deposits, 1 withdrawal)", S1, S1s)
+    head0 = bridge.head
+    bridge.advance(S1, *adv1)
+
+    # withdrawal tree expansion
+    wn = tr1.wtree
+    W1 = transactions.utxo_of(S1, 1)
+    X1, X1s = transactions.w_expand_tx(W1, wn, ws["bob"])
+    add("W expansion (1 payout)", X1, X1s)
+
+    # batch 2: carol forced request (honoured) + a bogus request (rejected); fallback settle_any
+    ic = t1.by_pk[C[1]]
+    rq, rqs, req = bridge.request_tx(ws["carol"], C[0], C[1], 20_000, 0, bytes(ws["carol"].spk), bond=1_000)
+    ru = transactions.utxo_of(rq, 0)
+    batch2 = ledger.Batch(requests=[(ru.outpoint36, ru.value, req)], beneficiary=OPB[1])
+    t2, tr2 = ledger.run_program(bridge.bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, batch2)
+    assert tr2.request_results == ["honoured"], tr2.request_results
+    c2 = bridge.bid + tr2.th()
+    gv2, _ = bridge.vspk_funding_tx(ws["funder"], 50_000)
+    V2, V2s = bridge.verifier_tx(gv2, [c2], ws["funder"].spk)
+    add("V2 verifier tx", V2, V2s)
+    S2, S2s, adv2 = bridge.settle_tx(tr2, V2, gv2, 0, [], [ru], ws["mallory"], height=110 + 3, mode="any", new_tree=t2)
+    add("S2 settlement (fallback settle_any by a third party, 1 forced request)", S2, S2s)
+    # settle_any too early must fail (CSV on the head input: nSequence < T_op)
+    S2e, S2es, _ = bridge.settle_tx(tr2, V2, gv2, 0, [], [ru], ws["mallory"], height=110 + 2, mode="any", new_tree=t2,
+                                    head_nseq=bridge.T_op - 1)
+    add("NEG settle_any before T_op", S2e, S2es, "UNSATISFIED_LOCKTIME")
+    bridge.advance(S2, *adv2)
+
+    # freeze after timeout and exits
+    FZ, FZs, fst = bridge.freeze_timeout_tx(ws["sponsor"], height=113 + 6)
+    add("freeze_timeout", FZ, FZs)
+    FZe, FZes, _ = bridge.freeze_timeout_tx(ws["sponsor"], height=113 + 5, head_nseq=bridge.T_freeze - 1)
+    add("NEG freeze_timeout too early", FZe, FZes, "UNSATISFIED_LOCKTIME")
+    fz = transactions.FrozenPool(bridge.bid, bridge.head.tree.copy(), {(D, 0): transactions.utxo_of(FZ, 0)})
+    tree_frozen = fz.tree
+    # split the root once (parallel exits), then exits
+    SP, SPs = transactions.split_tx(fz, D, 0, ws["sponsor"])
+    add("split (root -> 2 subtrees)", SP, SPs)
+    transactions.apply_split(fz, D, 0, SP)
+    accts = sorted(fz.tree.leaves)
+    exits = []
+    for idx in accts:
+        E, Es, res = transactions.exit_tx(fz, idx, ws["sponsor"])
+        add(f"exit account {idx} (bal {fz.tree.leaves[idx][1]})", E, Es)
+        exits.append((idx, E))
+        transactions.apply_exit(fz, E, res)
+
+    # ---------------- negative cases ----------------
+    # N1: covenant copy: fake head (same config, fake state) collecting a real deposit
+    from covenants import head_state, head_info
+    fake_tree = ledger.AccountTree(D)
+    fake_tree.set(0, l2key("mallory")[1], 1_000_000, 0)
+    fake_state = head_state(bridge.bid, fake_tree.root()[0], 0)
+    fake_info = head_info(fake_state)
+    mk = transactions.mk
+    mcoin = ws["mallory"].take()
+    fake_g = mk([(mcoin, 0xffffffff)], [(1_000_000, fake_info.scriptPubKey), (0, ws["mallory"].spk)])
+    transactions.finalize(fake_g, [mcoin.txout()], ws["mallory"], 0, 1.0, lambda t: None)
+    fb = transactions.Bridge(D, 3, 6, 4)
+    fb.config, fb.bid = bridge.config, bridge.bid
+    fb.head = transactions.Head(fake_state, transactions.utxo_of(fake_g, 0), fake_g, None, b"", fake_tree, 0, 0)
+    d3, d3s, dep3 = bridge.deposit_tx(ws["carol"], C[1], 100_000, R=5)
+    du3 = transactions.utxo_of(d3, 0)
+    fbatch = ledger.Batch(deposits=[(du3.outpoint36, du3.value, dep3)], beneficiary=OPB[1])
+    ft, ftr = ledger.run_program(fb.bid, fake_tree, 1_000_000, 0, fbatch)
+    gv3, _ = fb.vspk_funding_tx(ws["funder"], 50_000)
+    V3, V3s = fb.verifier_tx(gv3, [fb.bid + ftr.th()], ws["funder"].spk)
+    S3, S3s, _ = fb.settle_tx(ftr, V3, gv3, 0, [du3], [], ws["mallory"], height=200, mode="any", new_tree=ft)
+    add("NEG covenant copy collects a real deposit (lineage)", S3, S3s, "EQUALVERIFY")
+
+    # N2: fake certificate (paid directly to cert form, no verifier run)
+    fake_pi = ledger.pi_of(bridge.bid, tr1.th())
+    # rebuild S1 on head0 but with a cert paid by a plain wallet tx
+    bridge2 = transactions.Bridge(D, 3, 6, 4)
+    bridge2.config, bridge2.bid, bridge2.head = bridge.config, bridge.bid, head0
+    fcoin = ws["mallory"].take()
+    fakeV = mk([(fcoin, 0xffffffff)], [(covenants.CERT_VALUE, covenants.cert_spk(fake_pi)), (0, ws["mallory"].spk)])
+    transactions.finalize(fakeV, [fcoin.txout()], ws["mallory"], 0, 1.0, lambda t: None)
+    S4, S4s, _ = bridge2.settle_tx(tr1, fakeV, gv1, 0, [du1, du2], [], ws["mallory"], height=110, mode="any", new_tree=t1)
+    add("NEG fake certificate (not created by a verifier tx)", S4, S4s, "EQUALVERIFY")
+
+    # N3: deposit used as the sponsor (last input) of a settlement: deposit leaf refuses the last index
+    # N4: operator signature by someone else
+    bridge3 = transactions.Bridge(D, 3, 6, 4, operator_label="mallory-as-operator")
+    bridge3.config, bridge3.bid, bridge3.head = bridge.config, bridge.bid, head0
+    bridge3.pv_sk, bridge3.pv_pk = bridge.pv_sk, bridge.pv_pk
+    S5, S5s, _ = bridge3.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["mallory"], height=110, mode="op", new_tree=t1)
+    add("NEG settle_op with a non-operator signature", S5, S5s, "SCHNORR_SIG")
+
+    # N5: double exit: replay the first exit's witness against the post-exit frozen output is impossible
+    # (different internal key); instead try exiting an already-exited account from the current frozen state
+    # N6: exit paying a different key
+    fz2 = transactions.FrozenPool(bridge.bid, tree_frozen.copy(), {(D, 0): transactions.utxo_of(FZ, 0)})
+    E6, E6s, _ = transactions.exit_tx(fz2, accts[0], ws["sponsor"])
+    E6.vout[1].scriptPubKey = bytes(covenants.P2TR_PREFIX + l2key("mallory")[1])
+    ws["sponsor"].sign_input(E6, E6s, 1)
+    add("NEG exit redirected to another key", E6, E6s, "EQUALVERIFY")
+    # N7: exit claiming a larger balance
+    E7, E7s, res7 = transactions.exit_tx(fz2, accts[1], ws["sponsor"])
+    st = E7.wit.vtxinwit[0].scriptWitness.stack
+    st[2] = num(fz2.tree.leaves[accts[1]][1] + 1)
+    add("NEG exit with inflated balance", E7, E7s, "EQUALVERIFY")
+    # N8: settlement withdrawing more than the proof says (out1 amount changed)
+    S6, S6s, _ = bridge2.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
+    S6.vout[0].nValue -= 1000
+    S6.vout[-1].nValue += 1000
+    ws["sponsor"].sign_input(S6, S6s, len(S6s) - 1)
+    add("NEG settlement leaks 1,000 sat from the head", S6, S6s, "NUMEQUALVERIFY")
+    # N9: freeze_request with a young request (nSequence < K)
+    rq9, _, req9 = bridge.request_tx(ws["carol"], C[0], C[1], 5_000, 1, bytes(ws["carol"].spk), bond=covenants.REQ_MIN)
+    F9, F9s, _ = bridge.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["carol"], age=3)
+    add("NEG freeze_request before K blocks", F9, F9s, "VERIFY")
+    F10, F10s, _ = bridge.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["carol"], age=4)
+    add("freeze_request after K blocks (lineage through S2,S1)", F10, F10s)
+
+    # ---------------- round-1 review regressions ----------------
+    # H-1: version-1 transaction (BIP 68 not enforced) must not pass the age check
+    F11, F11s, _ = bridge.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["carol"], age=4, version=1)
+    add("NEG H-1 freeze_request in a version-1 tx", F11, F11s, "VERIFY")
+    # M-2: a dust request cannot force a freeze
+    rq12, _, req12 = bridge.request_tx(ws["mallory"], l2key("mallory")[0], l2key("mallory")[1], 1, 0,
+                                       bytes(ws["mallory"].spk), bond=covenants.REQ_MIN - 1)
+    F12, F12s, _ = bridge.freeze_request_tx(transactions.utxo_of(rq12, 0), req12, ws["mallory"], age=4)
+    add("NEG M-2 freeze_request with a bond below REQ_MIN", F12, F12s, "VERIFY")
+    # M-1: request bond refund after 2K blocks (and not before)
+    RF, RFs = bridge.req_refund_tx(transactions.utxo_of(rq9, 0), req9, C[0], bytes(ws["carol"].spk))
+    add("request refund after 2K blocks (requester's L2 key)", RF, RFs)
+    RFe, RFes = bridge.req_refund_tx(transactions.utxo_of(rq9, 0), req9, C[0], bytes(ws["carol"].spk), age=2 * bridge.K - 1)
+    add("NEG request refund before 2K blocks", RFe, RFes, "UNSATISFIED_LOCKTIME")
+    RFm, RFms = bridge.req_refund_tx(transactions.utxo_of(rq9, 0), req9, l2key("mallory")[0], bytes(ws["mallory"].spk))
+    add("NEG request refund signed by someone else", RFm, RFms, "SCHNORR_SIG")
+    # H-3: a fake head's freeze_timeout must not be able to consume (destroy) a real certificate
+    cert1 = transactions.utxo_of(V1, 0)
+    fake_f = covenants.f_spk(bridge.bid, fake_tree.root()[0], D)
+    H3 = mk([(fb.head.utxo, bridge.T_freeze), (cert1, 0xffffffff)],
+            [(fb.head.utxo.value, fake_f), (0, bytes([0x6a]))])
+    H3s = [fb.head.utxo.txout(), cert1.txout()]
+    H3.wit.vtxinwit[0].scriptWitness.stack = covenants.leaf_witness(fb.head_info(), "freeze_timeout", fb.config, fake_state)
+    H3.wit.vtxinwit[1].scriptWitness.stack = covenants.leaf_witness(covenants.cert_info(ledger.pi_of(bridge.bid, tr1.th())), "with_head",
+                                                             fake_state, bridge.bid, tr1.th())
+    add("NEG H-3 fake head + freeze_timeout consumes a real cert", H3, H3s, "VERIFY")
+    H3c = mk([(fb.head.utxo, bridge.T_freeze), (ws["mallory"].take(), 0xffffffff)],
+             [(fb.head.utxo.value, fake_f), (0, ws["mallory"].spk)])
+    H3cs = [fb.head.utxo.txout(), Utxo("%064x" % H3c.vin[1].prevout.hash, 0, 2_000_000, bytes(ws["mallory"].spk)).txout()]
+    transactions.finalize(H3c, H3cs, ws["mallory"], 1, 1.0, lambda t: setattr(t.wit.vtxinwit[0].scriptWitness, "stack",
+               covenants.leaf_witness(fb.head_info(), "freeze_timeout", fb.config, fake_state)))
+    add("control: the same fake-head freeze with an ordinary sponsor passes (input 0 is valid)", H3c, H3cs)
+    # M-4: a deposit with R below R_FLOOR is not collectable
+    d13, _, dep13 = bridge.deposit_tx(ws["alice"], A[1], 50_000, R=covenants.R_FLOOR - 1)
+    du13 = transactions.utxo_of(d13, 0)
+    b13 = ledger.Batch(deposits=[(du13.outpoint36, du13.value, dep13)], beneficiary=OPB[1])
+    t13, tr13 = ledger.run_program(bridge2.bid, head0.tree, head0.utxo.value, head0.seq, b13)
+    gv13, _ = bridge2.vspk_funding_tx(ws["funder"], 50_000)
+    V13, _ = bridge2.verifier_tx(gv13, [bridge2.bid + tr13.th()], ws["funder"].spk)
+    S13, S13s, _ = bridge2.settle_tx(tr13, V13, gv13, 0, [du13], [], ws["sponsor"], height=110, mode="op", new_tree=t13)
+    add("NEG M-4 settlement collects a deposit with R < R_FLOOR", S13, S13s, "VERIFY")
+    d13c, _, dep13c = bridge.deposit_tx(ws["alice"], A[1], 50_000, R=covenants.R_FLOOR)
+    du13c = transactions.utxo_of(d13c, 0)
+    b13c = ledger.Batch(deposits=[(du13c.outpoint36, du13c.value, dep13c)], beneficiary=OPB[1])
+    t13c, tr13c = ledger.run_program(bridge2.bid, head0.tree, head0.utxo.value, head0.seq, b13c)
+    gv13c, _ = bridge2.vspk_funding_tx(ws["funder"], 50_000)
+    V13c, _ = bridge2.verifier_tx(gv13c, [bridge2.bid + tr13c.th()], ws["funder"].spk)
+    S13c, S13cs, _ = bridge2.settle_tx(tr13c, V13c, gv13c, 0, [du13c], [], ws["sponsor"], height=110, mode="op",
+                                       new_tree=t13c)
+    add("control: the same settlement with R = R_FLOOR passes", S13c, S13cs)
+    # L-1: zero-padded balance in an exit witness (wtxid malleation) is refused
+    E14, E14s, _ = transactions.exit_tx(fz2, accts[1], ws["sponsor"])
+    E14.wit.vtxinwit[0].scriptWitness.stack[2] += b"\x00"
+    add("NEG L-1 exit with a zero-padded balance", E14, E14s, "EQUALVERIFY")
+    # L-3: exiting an empty leaf is refused
+    fz3 = transactions.FrozenPool(bridge.bid, tree_frozen.copy(), {(D, 0): transactions.utxo_of(FZ, 0)})
+    empty = next(i for i in range(2 ** D) if i not in fz3.tree.leaves)
+    fz3.tree.leaves[empty] = (bytes(32), 0, 0)
+    E15, E15s, _ = transactions.exit_tx(fz3, empty, ws["sponsor"])
+    add("NEG L-3 exit of an empty leaf", E15, E15s, "VERIFY")
+
+    # ---------------- round-2 review regressions ----------------
+    # R2 H-1: a third party freezes with carol's request; the bond must go back to carol, not into the freezer's change
+    F20, F20s, _ = bridge.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["mallory"], age=4)
+    assert F20.vout[1].scriptPubKey == bytes(covenants.P2TR_PREFIX + C[1])
+    add("freeze_request by a third party returns the bond to the requester", F20, F20s)
+    F21, F21s, _ = bridge.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["mallory"], age=4)
+    F21.vout[1].scriptPubKey = bytes(ws["mallory"].spk)
+    ws["mallory"].sign_input(F21, F21s, 2)
+    add("NEG R2-H-1 freezer redirects the bond to itself", F21, F21s, "EQUALVERIFY")
+    F22, F22s, _ = bridge.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["mallory"], age=4)
+    F22.vout[-1].nValue += F22.vout[1].nValue
+    del F22.vout[1]
+    ws["mallory"].sign_input(F22, F22s, 2)
+    add("NEG R2-H-1 bond swept into the freezer's change (round-1 shape)", F22, F22s, "EQUALVERIFY")
+    # R2 L-1: exit_owner, fee paid from the balance, no sponsor input
+    fz4 = transactions.FrozenPool(bridge.bid, tree_frozen.copy(), {(D, 0): transactions.utxo_of(FZ, 0)})
+    ia2 = fz4.tree.by_pk[A[1]]
+    alice_dest = bytes(ws["alice"].spk)
+    EO, EOs, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
+    add("exit_owner: alice exits to her own address, fee from her balance, no sponsor", EO, EOs)
+    EO1, EO1s, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
+    EO1.vout[-1].scriptPubKey = bytes(ws["mallory"].spk)
+    add("NEG exit_owner output redirected (signature covers dest)", EO1, EO1s, "EQUALVERIFY")
+    EO2, EO2s, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
+    EO2.vout[-1].nValue -= 1000
+    add("NEG exit_owner pays less than bal - fee (extra fee)", EO2, EO2s, "NUMEQUALVERIFY")
+    EO3, EO3s, _ = transactions.exit_owner_tx(fz4, ia2, l2key("mallory")[0], bytes(ws["mallory"].spk), 700)
+    add("NEG exit_owner signed by someone else", EO3, EO3s, "SCHNORR_SIG")
+    # R2 I-1: withdrawal-tree expansion must spend exactly the node's value
+    W_big = Utxo(W1.txid, W1.vout, W1.value + 5_000, W1.spk)
+    XW, XWs = transactions.w_expand_tx(W_big, wn, ws["bob"])
+    add("NEG W expansion of a node worth more than its outputs", XW, XWs, "VERIFY")
+
+    # ---------------- round-2b review regressions ----------------
+    prog = []
+    # 2b M-1: the program keeps every balance at 0 or >= DUST, so no frozen output can carry a dust remainder
+    def rejects(fn):
+        try:
+            fn()
+            return False
+        except ledger.BatchRejected:
+            return True
+    ia1, a_bal = t1.by_pk[A[1]], t1.leaves[t1.by_pk[A[1]]][1]
+    a_n = t1.leaves[ia1][2]
+    bt = ledger.Batch(beneficiary=OPB[1])
+    bt.transfers.append((ia1, l2key("mallory")[1], a_bal - 1, a_n,
+                         sign_schnorr(A[0], ledger.transfer_msg(bridge.bid, ia1, l2key("mallory")[1], a_bal - 1, a_n), aux=bytes(32))))
+    prog.append({"check": "transfer leaving the sender with 1 sat is rejected",
+                 "ok": rejects(lambda: ledger.run_program(bridge.bid, t1, S1.vout[0].nValue, 1, bt))})
+    bt2 = ledger.Batch(beneficiary=OPB[1])
+    bt2.transfers.append((ia1, l2key("mallory")[1], 1, a_n,
+                          sign_schnorr(A[0], ledger.transfer_msg(bridge.bid, ia1, l2key("mallory")[1], 1, a_n), aux=bytes(32))))
+    prog.append({"check": "transfer creating a 1-sat account is rejected",
+                 "ok": rejects(lambda: ledger.run_program(bridge.bid, t1, S1.vout[0].nValue, 1, bt2))})
+    bt3 = ledger.Batch(beneficiary=OPB[1])
+    adest = bytes(ws["alice"].spk)
+    bt3.withdrawals.append((ia1, a_bal - 100, adest, a_n,
+                            sign_schnorr(A[0], ledger.withdraw_msg(bridge.bid, ia1, a_bal - 100, adest, a_n), aux=bytes(32))))
+    t3w, tr3w = ledger.run_program(bridge.bid, t1, S1.vout[0].nValue, 1, bt3)
+    prog.append({"check": "withdrawal that would leave 100 sat pays out the whole balance",
+                 "ok": tr3w.wd_total == a_bal and t3w.leaves[ia1][1] == 0})
+    rqd, _, reqd = bridge.request_tx(ws["alice"], A[0], A[1], a_bal - 1, a_n, adest, bond=covenants.REQ_MIN)
+    rud = transactions.utxo_of(rqd, 0)
+    td, trd = ledger.run_program(bridge.bid, t1, S1.vout[0].nValue, 1,
+                             ledger.Batch(requests=[(rud.outpoint36, rud.value, reqd)], beneficiary=OPB[1]))
+    prog.append({"check": "forced request that would leave 1 sat is honoured with the whole balance",
+                 "ok": trd.request_results == ["honoured"] and trd.wd_total == a_bal and td.leaves[ia1][1] == 0})
+    # fix review: a 1-sat credit to the requester must not flip a forced full-balance request to "rejected"
+    rqf, _, reqf = bridge.request_tx(ws["alice"], A[0], A[1], a_bal, a_n, adest, bond=covenants.REQ_MIN)
+    ruf = transactions.utxo_of(rqf, 0)
+    ic1 = t1.by_pk[C[1]]
+    cn = t1.leaves[ic1][2]
+    bf = ledger.Batch(requests=[(ruf.outpoint36, ruf.value, reqf)], beneficiary=OPB[1])
+    bf.transfers.append((ic1, A[1], 1, cn, sign_schnorr(C[0], ledger.transfer_msg(bridge.bid, ic1, A[1], 1, cn), aux=bytes(32))))
+    tf, trf = ledger.run_program(bridge.bid, t1, S1.vout[0].nValue, 1, bf)
+    prog.append({"check": "1-sat credit before a full-balance forced request: still honoured, pays bal + 1",
+                 "ok": trf.request_results == ["honoured"] and trf.wd_total == a_bal + 1 and tf.leaves[ia1][1] == 0})
+    # 2b L-1: in the genesis base case the six grandparent items must be empty
+    def pad_lineage(tx, P, which=2):
+        st = tx.wit.vtxinwit[0].scriptWitness.stack
+        k = st.index(transactions.nowit(P))
+        st[k + which] = b"\x00" * 64
+    S7, S7s, _ = bridge2.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
+    pad_lineage(S7, head0.P)
+    add("NEG 2b-L-1 genesis-case settlement with a padded lineage item", S7, S7s, "EQUALVERIFY")
+    F23, F23s, _ = bridge2.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["carol"], age=4)
+    add("control: genesis-case freeze_request (empty lineage items)", F23, F23s)
+    F24, F24s, _ = bridge2.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["carol"], age=4)
+    pad_lineage(F24, head0.P, which=6)
+    add("NEG 2b-L-1 genesis-case freeze_request with a padded gstate", F24, F24s, "EQUALVERIFY")
+    # 2b I-1: the exit_owner signature binds bal and nonce (the round-2 message no longer verifies)
+    EO4, EO4s, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
+    old = sha(covenants.EXIT_TAG + fz4.bid + covenants.u64(700) + alice_dest)
+    EO4.wit.vtxinwit[0].scriptWitness.stack[0] = sign_schnorr(A[0], old, aux=bytes(32))
+    add("NEG 2b-I-1 exit_owner signed over the round-2 message (no bal/nonce)", EO4, EO4s, "SCHNORR_SIG")
+    # 2b I-2: exit_owner pins the version
+    EO5, EO5s, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
+    EO5.version = 3
+    add("NEG 2b-I-2 exit_owner re-wrapped as a v3 (TRUC) transaction", EO5, EO5s, "NUMEQUALVERIFY")
+    # 2b I-3: index bits above the depth are refused
+    EO6, EO6s, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
+    st6 = EO6.wit.vtxinwit[0].scriptWitness.stack
+    st6[-4] = num(ia2 + (12345 << D))
+    add("NEG 2b-I-3 exit_owner with index bits above the depth", EO6, EO6s, "VERIFY")
+    # 2b I-4: W expansion accepts a top-up (node short, fee payer adds the difference) and still refuses a leak
+    W_small = Utxo(W1.txid, W1.vout, W1.value - 1_000, W1.spk)
+    XS, XSs = transactions.w_expand_tx(W_small, wn, ws["bob"])
+    add("2b-I-4 W expansion of an under-funded node, topped up by the fee payer", XS, XSs)
+    # 2b I-5: the bond returned to 5120||req.pk is spendable with an untweaked (rawtr) key-path signature
+    from gsrlib import TaprootSignatureHash
+    bu = transactions.utxo_of(F20, 1)
+    RB = mk([(bu, 0xffffffff)], [(bu.value - 300, bytes(ws["carol"].spk))])
+    RBs = [bu.txout()]
+    RB.wit.vtxinwit[0].scriptWitness.stack = [sign_schnorr(C[0], TaprootSignatureHash(RB, RBs, 0, 0), aux=bytes(32))]
+    add("2b-I-5 returned bond spent with carol's untweaked L2 key (rawtr)", RB, RBs)
+    RB2 = mk([(bu, 0xffffffff)], [(bu.value - 300, bytes(ws["carol"].spk))])
+    RB2.wit.vtxinwit[0].scriptWitness.stack = [transactions.keypath_sign(RB2, RBs, 0, C[0], C[1])]
+    add("NEG 2b-I-5 the same spend signed BIP-86 style (tweaked key)", RB2, RBs, "SCHNORR_SIG")
+
+    res = measure_txs([(tx, sp) for _, tx, sp, _ in cases])
+    ok_all = True
+    rows = []
+    for (label, tx, sp, expect), r in zip(cases, res):
+        got = r.get("error", "pass")
+        ok = got == expect or (expect != "pass" and got != "pass" and expect == "ANY")
+        ok_all &= ok
+        row = {"case": label, "expect": expect, "got": got, "ok": ok, "weight": tx.get_weight(), "vsize": tx.get_vsize(),
+               "varops": r.get("varops"), "budget": r.get("budget"), "n_in": len(tx.vin), "n_out": len(tx.vout)}
+        rows.append(row)
+        print(f"{'ok' if ok else 'XX'} {label[:70]:70} {got:22} {tx.get_weight():7} WU {str(r.get('varops')):>11} / {r.get('budget')}")
+    # policy port (2b M-1 test advice): every passing transaction has only standard, non-dust outputs
+    for (label, tx, sp, expect), row in zip(cases, rows):
+        if expect == "pass":
+            bad = [o.nValue for o in tx.vout if o.scriptPubKey[:1] != b"\x6a" and o.nValue < ledger.DUST]
+            row["dust_outputs"] = bad
+            if bad:
+                ok_all = False
+                print(f"XX dust output in {label}: {bad}")
+    for c in prog:
+        ok_all &= c["ok"]
+        print(f"{'ok' if c['ok'] else 'XX'} program: {c['check']}")
+    out = {"leaf_sizes": covenants.leaf_sizes(), "cases": rows, "program_checks": prog, "all_ok": ok_all}
+    (HERE.parent / "measurements").mkdir(exist_ok=True)
+    (HERE.parent / "measurements/offline_lifecycle.json").write_text(json.dumps(out, indent=1) + "\n")
+    print("ALL OK" if ok_all else "MISMATCH")
+    return 0 if ok_all else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

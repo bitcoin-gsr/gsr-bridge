@@ -1,0 +1,83 @@
+# GSR trustless bridge
+
+Research into a trustless BTC bridge built on the GSR soft-fork proposal:
+- BIP 440 varops and BIP 441 (Tapleaf 0xc2);
+- OP_TX, OP_TWEAKADD and OP_CHECKSIGFROMSTACK;
+- reusable macros.
+
+A side system (an account ledger) settles on Bitcoin through covenant UTXOs. Every batch is proven with a STARK, and the proof is verified in Script. If the operator disappears or censors, users exit with Script-only Merkle proofs.
+
+The answer and its evidence are in [docs/REPORT.md](docs/REPORT.md).
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| [docs/REPORT.md](docs/REPORT.md) | The answer: properties, what stays trusted, prototype runs, costs, scorecard |
+| [docs/SPEC.md](docs/SPEC.md) | Byte-level design of gsr-bridge/v1 |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Design decisions, rejected alternatives, threats addressed |
+| [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Attack matrix (T-, D-, M-, L- IDs) |
+| [docs/VERIFIER_SIZE.md](docs/VERIFIER_SIZE.md) | Verifier size and varops: measured, estimated, cited |
+| [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | Open questions, ranked |
+| [docs/WG_SUMMARY.md](docs/WG_SUMMARY.md) | Two-page summary for the working group |
+| [docs/BRIEF.md](docs/BRIEF.md) | The original research brief |
+| `docs/reviews/` | Adversarial reviews (rounds 1, 2, 2b, fix verification) and the round-2c regression scripts |
+| `docs/notes/` | Research notes on the GSR BIPs, Ekrem's verifiers and comparable systems |
+| [bridge/](bridge/README.md) | The implementation: covenant scripts, the ledger (side system), transactions, end-to-end runs |
+| [bridge/zkproof/](bridge/zkproof/README.md) | The ledger transition proven with RISC Zero (Rust), and V with the real verifier bound to the proof |
+| [bridge/stark_verifier/](bridge/stark_verifier/README.md) | The STARK verifiers ported to gsr-net Script, and their macro compression |
+| `measurements/` | JSON results cited in the docs |
+
+## Where the code comes from
+
+| Code | Origin |
+|---|---|
+| `bridge/*.py` | Written here. Built on Bitcoin Core's functional-test framework (`test_framework`) from the gsr-net tree (`core/gsr/gsr-net/test/functional`), imported read-only. Consensus measurements run gsr's `test_bitcoin` vector runner. |
+| `bridge/stark_verifier/` | Converts the committed verifier spends of [ekrembal/gsr-stark-verifier](https://github.com/ekrembal/gsr-stark-verifier) @ e555d6c (Stwo and RISC Zero) from jmoik gsr-full @ d279905 to gsr-net. The proof data is copied byte for byte; the converter and the macro compressor are written here. |
+| `bridge/zkproof/core`, `methods/guest` | Written here: a Rust port of `bridge/ledger.py::run_program`, kept byte-identical by `difftest.py`. |
+| `bridge/zkproof` V leaf | The verifier generator and covenant-mode claim builder come from gsr-stark-verifier's `risc0-succinct/tools` (`generate.py`), imported read-only from the local checkout (8ce0bde at the time of the runs). The PI binding (`BridgeStatement`) is written here. |
+| `bridge/zkproof` prover | RISC Zero v3.0.6 with gsr-stark-verifier's `risc0-succinct/risc0-v3.0.6.patch`, checked out at `projects/risc0-stock`. It uses RISC Zero's sha2, k256 and crypto-bigint forks. `Cargo.lock` started from gsr-stark-verifier's `privacy-rollup/prover`. |
+| `bridge/zkproof` twin fixture | privacy-rollup's committed `full-joinsplit` receipt (in gsr-stark-verifier), used only to measure varops before our own receipt existed. |
+| `docs/notes/` | Notes on external projects; each cites its sources. |
+
+## Running
+
+Requirements, all used read-only:
+- the gsr and gsr-net builds under `core/gsr/`;
+- gsr-stark-verifier, for `risc0-succinct/tools` and `gsr-meter`;
+- `projects/risc0-stock`, for `bridge/zkproof`.
+
+```sh
+python3 bridge/test_offline.py          # 51 consensus cases + 5 program checks, no node
+python3 bridge/live_runs.py regtest     # end-to-end on a private regtest node (stand-in verifier)
+```
+
+The real-proof runs are in [bridge/zkproof/README.md](bridge/zkproof/README.md).
+
+The gsr/gsr-net `bitcoin-cli` and `test_bitcoin` builds link Homebrew's capnp 1.2.0, which Homebrew has replaced with 1.5.0. Until they are rebuilt, run with:
+
+```sh
+export DYLD_LIBRARY_PATH=$PWD/bridge/zkproof/build/capnp-shim
+```
+
+## Renamed on 2026-10-30
+
+The reviews in `docs/reviews/` were written before the rename and use the old names.
+
+| Old | New |
+|---|---|
+| `prototype/` | `bridge/` |
+| `prototype/guest/` | `bridge/zkproof/` |
+| `prototype/verifier_port/` | `bridge/stark_verifier/` |
+| `bridge.py` | `covenants.py` |
+| `sidesys.py` | `ledger.py` |
+| `txs.py` | `transactions.py` |
+| `sbuild.py` | `script_builder.py` |
+| `run_live.py` | `live_runs.py` |
+| `real_v.py` | `measure_verifier_tx.py` |
+| `kernels.py` | `field_kernels.py` |
+| `verify_optx.py` | `check_optx_opcode.py` |
+| `guest/v_leaf.py`, `regtest_real.py`, `live_real.py` | `zkproof/verifier_leaf.py`, `regtest_one_batch.py`, `regtest_all_runs.py` |
+| `Tree`, `WNode`, `Reject`, `HeadPos`, `Frozen`, `Net`, `B` | `AccountTree`, `WithdrawalNode`, `BatchRejected`, `Head`, `FrozenPool`, `Network`, `ScriptBuilder` |
+| `measurements/guest_*.json` | `measurements/zkproof_*.json` |
+| root `*.md`, `round1/`, `round2/`, `notes/` | `docs/`, `docs/reviews/round1/`, `docs/reviews/round2/`, `docs/notes/` |
