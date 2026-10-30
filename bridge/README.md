@@ -7,18 +7,25 @@ Written here in Python, on Bitcoin Core's functional-test framework from the gsr
 each (`GSRNET_DIR`, `GSR_TEST_BITCOIN`, `GSR_STARK_VERIFIER`, `RISC0_STOCK`, `GSR_TOOL`). Scratch data goes to
 `bridge/build/` (ignored by git).
 
-The side system is the ledger in `ledger.py`; its state-transition program is Rust (`zkproof/core`), which
-`ledger.run_program` runs natively. `covenants.py` holds the Bitcoin scripts that enforce its
-commitments, and `transactions.py` builds the transactions. The run scripts play the operator: they build
-batches and call `ledger.run_program`.
+The code is split into a framework, the BTC peg, and one side-system module, the account rollup
+(`docs/notes/client-side.md`).
+- **Framework.** `covenants.py` (deposit, request, settlement and freeze leaves), `peg.py` (records, T and pi),
+  `transactions.py`.
+- **Module.** `accounts.py`: the account tree, the frozen output's `exit` and `split` leaves, the program interface
+  and the data format. Its program is Rust (`zkproof/core`).
+- **Operator.** The run scripts play the operator: they build batches and call `ledger.run_program`. `ledger.py` keeps
+  the old names for them.
 
 | Library | What it does |
 |---|---|
 | `gsrlib.py` | OP_TX selectors, DATATWEAK/TAPTWEAK fragments, key helpers, node wrappers (`GSRNET`, private `Regtest` with standard policy), consensus measurement through gsr's `test_bitcoin` vector runner (`measure_txs`) |
 | `script_builder.py` | Symbolic-stack script builder: names instead of PICK indices, IF bodies checked to keep the stack, macros |
-| `covenants.py` | All covenant leaves (SPEC §4–§7) and spk/taptree helpers. `python3 covenants.py` prints leaf sizes |
-| `ledger.py` | Side system, Python side: account sum-tree, L2 messages, payouts, DA replay, public input T. `run_program` runs the Rust program (`zkproof/core`, the code the guest proves) natively; `prove()` is the stand-in prover |
-| `transactions.py` | Transaction builders and the `Bridge` object that tracks the head; frozen pool (exit, split) |
+| `covlib.py` | Script helpers shared by framework and module: constants, config offsets, selectors, macros |
+| `covenants.py` | Framework leaves (SPEC §4–§6): head, lineage, deposits, requests, settlement, freezes. They know the module only through its frozen-output root and config byte. `python3 covenants.py` prints leaf sizes |
+| `peg.py` | Framework records: deposit and request records, payout collation, the public input T and `pi`; `prove()` is the stand-in prover |
+| `accounts.py` | Account-rollup module: account sum-tree, the frozen output's `exit` and `split` leaves (SPEC §7), L2 messages, DA format and replay. `run_program` runs the Rust program (`zkproof/core`, the code the guest proves) natively |
+| `ledger.py` | The names the runs, tests and wallet use (`ledger.run_program`, `ledger.AccountTree`, …), taken from `peg.py` and `accounts.py` |
+| `transactions.py` | Transaction builders and the `Bridge` object that tracks the head; the module's frozen-pool transactions (exit, split) |
 
 | Runs (`runs/`) | What it does |
 |---|---|
@@ -36,7 +43,7 @@ batches and call `ledger.run_program`.
 | `stark_verifier/` | Ekrem's STARK verifiers (ekrembal/gsr-stark-verifier @ e555d6c) converted to gsr-net Script (`port.py`, `convert.py`, `checks.py`); results in `measurements/stark_verifier.json`. `measure/measure_verifier_tx.py` compresses them with gsr-tooling |
 | `zkproof/` | Q1: the program in Rust and as a RISC Zero guest (differential test native vs guest), the real verifier in the settle leaves, bound to `pi` (stock control root), and the regtest runs with real receipts: `regtest_one_batch.py` (one batch) and `regtest_all_runs.py` (`live_runs.py`'s regtest scenarios, one proof per settlement) (`zkproof/README.md`) |
 
-`ledger.prove()` and the settle leaves `covenants.py` builds by default are a stand-in verifier: an oracle signature over
+`peg.prove()` and the settle leaves `covenants.py` builds by default are a stand-in verifier: an oracle signature over
 `pi`, checked inside the settlement (SPEC §5, D-14). Its keys are derived from public strings, so it trusts anyone with this
 code. `runs/test_offline.py` and `runs/live_runs.py` use it. `covenants.use_verifier(vscript)` builds the leaves around the
 real RISC Zero verifier instead, as the regtest runs in `zkproof/` do (`measurements/zkproof_regtest.json`,

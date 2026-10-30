@@ -1,6 +1,6 @@
 # A generic BTC peg with pluggable side systems
 
-Branch `client-side`. **The bridge is the trustless BTC peg; each side system plugs into it as a module.**
+Branch `scale`. **The bridge is the trustless BTC peg; each side system plugs into it as a module.**
 Side systems that keep data client-side, such as Shielded CSV and Intmax2, have no trustless peg of their
 own. Numbers are estimates unless marked *measured*.
 
@@ -44,7 +44,8 @@ own. Numbers are estimates unless marked *measured*.
 
 ## Build order
 
-1. **Module boundary.** The account rollup becomes the first module. Behaviour and weights stay identical.
+1. **Module boundary** (done). The framework is `covlib.py`, `covenants.py`, `peg.py` and `transactions.py`. The
+   account rollup is `accounts.py` plus `zkproof/core`. Every leaf script is byte-identical to before.
 2. **Compact rollup.**
    - Q12: a guest that takes only the touched leaves.
    - Q5: diff-encoded data.

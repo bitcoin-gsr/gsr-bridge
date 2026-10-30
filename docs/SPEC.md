@@ -2,7 +2,7 @@
 
 Status: final, after three adversarial reviews
 (`docs/reviews/round1/REVIEW_ROUND1.md`, `docs/reviews/round2/REVIEW_ROUND2.md`, `docs/reviews/round2/REVIEW_ROUND2B.md`; changes listed in §11). Byte-exact for everything the prototype implements
-(`bridge/covenants.py` is the reference; where this text and the code differ, the
+(`bridge/covenants.py` and `bridge/accounts.py` are the reference; where this text and the code differ, the
 code is authoritative and the difference is a bug in this file). Attack IDs
 (T*, L*, D*, M*, G*) refer to `THREAT_MODEL.md`; decisions (D-n) to `DECISIONS.md`.
 

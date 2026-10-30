@@ -9,7 +9,8 @@ import covenants
 from covenants import u32, u64
 from gsrlib import (CTransaction, CTxIn, CTxInWitness, CTxOut, COutPoint, LEAF_VERSION_0XC2, TaprootSignatureHash,
                     keypath_sign, leaf_witness, num, p2tr_key_spk, sha, sign_schnorr, taproot_construct)
-import ledger
+import accounts
+import peg
 
 NONFINAL = 0xfffffffe
 
@@ -126,14 +127,14 @@ class Bridge:
     def genesis(self, creator, tree, height=0, feerate=1.0):
         """creator: Wallet whose first coin is the genesis outpoint. Head value = tree.total().
         T_op and T_freeze are relative to the head's confirmation (CSV), so they count from genesis."""
-        assert all(v[1] == 0 or v[1] >= ledger.DUST for v in tree.leaves.values()), "dust leaf in genesis"
+        assert all(v[1] == 0 or v[1] >= peg.DUST for v in tree.leaves.values()), "dust leaf in genesis"
         gen = creator.take(tree.total() + 5000)
         self.config = covenants.make_config(gen.txid, gen.vout, self.op_pk, self.T_op, self.T_freeze, self.K, self.D)
         self.bid = sha(self.config)
         st = covenants.head_state(self.bid, tree.root()[0], 0)
         info = covenants.head_info(st)
         # the initial leaves are published in the genesis transaction (OP_RETURN), so the whole history is on chain
-        self.genesis_da = ledger.leaves_blob(tree)
+        self.genesis_da = accounts.leaves_blob(tree)
         opret = bytes([0x6a]) + (bytes([0x4c, len(self.genesis_da)]) if len(self.genesis_da) < 256 else
                                  bytes([0x4d]) + len(self.genesis_da).to_bytes(2, "little")) + self.genesis_da
         tx = mk([(gen, 0xffffffff)], [(tree.total(), info.scriptPubKey), (0, opret), (0, creator.spk)])
@@ -153,7 +154,7 @@ class Bridge:
 
     # ------------------------------------------------------------------
     def deposit_tx(self, user, recipient_pk, amount, R, feerate=1.0, bid=None):
-        dep = ledger.make_dep(bid or self.bid, recipient_pk, user.pk, R)
+        dep = peg.make_dep(bid or self.bid, recipient_pk, user.pk, R)
         coin = user.take(amount + 2000)
         tx = mk([(coin, 0xffffffff)], [(amount, covenants.dep_spk(dep)), (0, user.spk)])
         spent = [coin.txout()]
@@ -161,7 +162,7 @@ class Bridge:
         return tx, spent, dep
 
     def request_tx(self, user, l2_sk, l2_pk, amount, nonce, dest, bond, feerate=1.0):
-        req = ledger.make_request(self.bid, l2_sk, l2_pk, amount, nonce, dest)
+        req = peg.make_request(self.bid, l2_sk, l2_pk, amount, nonce, dest)
         coin = user.take(bond + 2000)
         tx = mk([(coin, 0xffffffff)], [(bond, covenants.req_spk(req)), (0, user.spk)])
         spent = [coin.txout()]
@@ -194,7 +195,7 @@ class Bridge:
     # ------------------------------------------------------------------
     def proof_items(self, tr):
         """Witness items of STARK_VERIFY for this transition. Stand-in: the oracle's signature over pi."""
-        return [ledger.prove(ledger.pi_of(self.bid, tr.th()))]
+        return [peg.prove(peg.pi_of(self.bid, tr.th()))]
 
     # ------------------------------------------------------------------
     def settle_tx(self, tr, dep_utxos, req_utxos, sponsor_wallet, height, mode="op", feerate=1.0, new_tree=None,
@@ -217,7 +218,7 @@ class Bridge:
         spent = [u.txout() for u, _ in ins]
         info = self.head_info()
         th = tr.th()
-        pi = ledger.pi_of(self.bid, th)
+        pi = peg.pi_of(self.bid, th)
         hstate = h.state
 
         def wit(t):
@@ -245,8 +246,8 @@ class Bridge:
         """Head input nSequence = T_freeze (CSV: T_freeze blocks since the last settlement)."""
         h = self.head
         sponsor = sponsor_wallet.take(5_000)
-        fst = covenants.fstate(self.bid, h.tree.root()[0], self.D)
-        f = covenants.f_spk(self.bid, h.tree.root()[0], self.D)
+        fst = accounts.fstate(self.bid, h.tree.root()[0], self.D)
+        f = accounts.f_spk(self.bid, h.tree.root()[0], self.D)
         hs = self.T_freeze if head_nseq is None else head_nseq
         tx = mk([(h.utxo, hs), (sponsor, NONFINAL)], [(h.utxo.value, f), (0, sponsor_wallet.spk)], locktime=height)
         spent = [h.utxo.txout(), sponsor.txout()]
@@ -260,8 +261,8 @@ class Bridge:
     def freeze_request_tx(self, req_utxo, req, sponsor_wallet, age, feerate=1.0, version=2):
         h = self.head
         sponsor = sponsor_wallet.take(5_000)
-        fst = covenants.fstate(self.bid, h.tree.root()[0], self.D)
-        f = covenants.f_spk(self.bid, h.tree.root()[0], self.D)
+        fst = accounts.fstate(self.bid, h.tree.root()[0], self.D)
+        f = accounts.f_spk(self.bid, h.tree.root()[0], self.D)
         # out1 returns the request UTXO to the request's destination (round-2 review H-1)
         tx = mk([(h.utxo, 0xffffffff), (req_utxo, age), (sponsor, 0xffffffff)],
                 [(h.utxo.value, f), (req_utxo.value, req[77:77 + req[76]]), (0, sponsor_wallet.spk)],
@@ -279,7 +280,7 @@ class Bridge:
 
 
 # ---------------------------------------------------------------------------
-# Frozen pool
+# Frozen pool: transactions of the account-rollup module (its F leaves are in accounts.py)
 @dataclass
 class FrozenPool:
     bid: bytes
@@ -299,8 +300,8 @@ def exit_tx(fz, idx, l2_sk, dest_spk, fee):
     t = fz.tree
     pk, bal, nonce = t.leaves[idx]
     node = t.subtree(lvl, i)[0]
-    fst = covenants.fstate(fz.bid, node, lvl)
-    info = covenants.f_info(fz.bid, node, lvl)
+    fst = accounts.fstate(fz.bid, node, lvl)
+    info = accounts.f_info(fz.bid, node, lvl)
     path = t.path(idx)[:lvl]
     local = idx - (i << lvl)
     t2 = t.copy()
@@ -308,13 +309,13 @@ def exit_tx(fz, idx, l2_sk, dest_spk, fee):
     t2.leaves.pop(idx)
     new_node = t2.subtree(lvl, i)[0]
     rem = u.value - bal
-    outs = ([(rem, covenants.f_spk(fz.bid, new_node, lvl))] if rem else []) + [(bal - fee, dest_spk)]
+    outs = ([(rem, accounts.f_spk(fz.bid, new_node, lvl))] if rem else []) + [(bal - fee, dest_spk)]
     tx = mk([(u, 0xffffffff)], outs)
     spent = [u.txout()]
-    msg = sha(covenants.EXIT_TAG + fz.bid + u64(fee) + u64(bal) + u32(nonce) + bytes(dest_spk))
+    msg = sha(accounts.EXIT_TAG + fz.bid + u64(fee) + u64(bal) + u32(nonce) + bytes(dest_spk))
     sig = sign_schnorr(l2_sk, msg, aux=bytes(32))
     tx.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "exit", sig, bytes(dest_spk), num(fee),
-                                                          ledger.sibs_blob(path), pk, num(bal), num(nonce), num(local), fst)
+                                                          accounts.sibs_blob(path), pk, num(bal), num(nonce), num(local), fst)
     return tx, spent, (lvl, i, t2, rem)
 
 
@@ -331,10 +332,10 @@ def split_tx(fz, lvl, i, sponsor_wallet, feerate=1.0):
     t = fz.tree
     node = t.subtree(lvl, i)[0]
     (L, sL), (R, sR) = t.subtree(lvl - 1, 2 * i), t.subtree(lvl - 1, 2 * i + 1)
-    fst = covenants.fstate(fz.bid, node, lvl)
-    info = covenants.f_info(fz.bid, node, lvl)
+    fst = accounts.fstate(fz.bid, node, lvl)
+    info = accounts.f_info(fz.bid, node, lvl)
     sponsor = sponsor_wallet.take(5_000)
-    outs = [(s_, covenants.f_spk(fz.bid, h_, lvl - 1)) for h_, s_ in ((L, sL), (R, sR)) if s_]
+    outs = [(s_, accounts.f_spk(fz.bid, h_, lvl - 1)) for h_, s_ in ((L, sL), (R, sR)) if s_]
     tx = mk([(u, 0xffffffff), (sponsor, 0xffffffff)], [*outs, (0, sponsor_wallet.spk)])
     spent = [u.txout(), sponsor.txout()]
 
