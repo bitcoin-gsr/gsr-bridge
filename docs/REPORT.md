@@ -219,7 +219,7 @@ Derivation: VERIFIER_SIZE §C5.
 - The bond (≥ `REQ_MIN`) of a *processed* request goes to the beneficiary.
 - With `REQ_MIN = 10,000 sat`, every processed spam request pays its processor up to ≈ 3.7 sat/vB.
 - **Attacker's cost of a successful forced freeze** = posting fees (616 WU / 4 × fee rate, per request) plus the bonds of the requests the operator manages to process. Unprocessed bonds come back (refund after 2K, or the freeze output), so `REQ_MIN` deters only through the requests that do get processed (review-2 L-2).
-- Capacity is 32 requests per settlement (RMAX) and one settlement per block, so at most 32 requests per block per bridge, whatever the operator pays (D-3). An attacker who posts 32·K + 1 requests at once forces a freeze; the operator processes 32·K of them, whose bonds the attacker loses: with `K = 144` and `REQ_MIN = 10,000 sat`, ≈ 0.46 BTC plus posting fees (estimated). Raising RMAX (≈ 8 B of leaf per slot; ≈ 85 requests fit the room) or `REQ_MIN` raises this proportionally.
+- Capacity is RMAX requests per settlement and one settlement per block. An attacker who posts RMAX·K + 1 requests at once forces a freeze; the operator processes RMAX·K of them, whose bonds the attacker loses. On `main` RMAX = 32: with `K = 144` and `REQ_MIN = 10,000 sat`, ≈ 0.46 BTC plus posting fees (estimated). On `scale` RMAX = 256 (two-level macro loop; a settlement with 256 requests is 274 kWU without the verifier and passes consensus): ≈ 3.7 BTC. `REQ_MIN` raises it proportionally.
 - A forced freeze is safe but costs every user an exit (Q9).
 
 **Mass exit (P2 at scale).**

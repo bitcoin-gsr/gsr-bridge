@@ -41,7 +41,7 @@ Numbers from `measurements/scalability.json` (`python3 bridge/measure/scalabilit
 | Transfers per block, each changing 2 accounts / 1 account | 920 / 1,840 | derived |
 | Transfers per second (one settlement per block, D-3) | 1.53 / 3.07 | derived |
 | Withdrawals per block (from distinct accounts) | 406 | derived |
-| Deposits per block (DMAX) | 32 (4,608 per day) | parameter |
+| Deposits per block (DMAX) | 32 (4,608 per day); 256 on `scale` (36,864 per day) | parameter |
 
 - **What counts on chain.** DA is the set of changed leaves (`changed` in `core/src/lib.rs`). Signatures and
   transfers stay off chain, so one account changed by 50 transfers in one settlement still costs 49 WU.

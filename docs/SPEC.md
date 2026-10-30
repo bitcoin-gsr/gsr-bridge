@@ -225,8 +225,11 @@ Leaf `settle_op` (operator) and `settle_any` (anyone, after `T_op`):
    since the last settlement).
 4. Deposits and requests: each input's prevout spk equals the form of the given
    preimage; amounts read with OP_TX; records hashed into `dep_hash`/`req_hash`.
-   `n_in = 2 + d + r`, `d ≤ DMAX = 32`, `r ≤ RMAX = 32`. One loop iteration is
-   a macro, so unused slots cost ~8 bytes each.
+   `n_in = 2 + d + r`, `d ≤ DMAX = 256`, `r ≤ RMAX = 256`. One loop iteration is
+   a macro, called by an outer macro 32 times, which the leaf calls 8 times; an outer call is skipped once
+   all records are read. Macros are unrolled before execution and charged by their unrolled size, so every
+   slot costs ≈ 37k varops (3.7 WU of budget) whether used or not; 256 keeps the smallest settlement within
+   its budget (Q9).
 5. Values: `in0 = old_value`; `out0 = new_value = old_value + Σ dep + Σ req − wd_total`.
 6. Outputs: `out0.spk = form(N_head, H(bridge_id ‖ new_root ‖ seq+1), HEAD_ROOT)`
    (`|new_root| = 32`);
@@ -438,7 +441,7 @@ full tree at any height. Requirement: an archival node that serves witness data.
 | MIN_DEP | minimum deposit | 10,000 sat | 10,000 sat |
 | REQ_MIN | minimum bond of a request that can force a freeze; must be ≥ 330 (asserted) | see REPORT §7 (request economics) | 5,000 sat |
 | DUST | balance floor in the program: every balance is 0 or ≥ DUST | 330 sat | 330 sat |
-| DMAX, RMAX | deposits / requests per settlement | 32 / 32 | 32 / 32 |
+| DMAX, RMAX | deposits / requests per settlement | 256 / 256 | 256 / 256 |
 
 ## 11. Changes after the reviews
 

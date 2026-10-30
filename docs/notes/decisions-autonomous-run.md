@@ -107,3 +107,26 @@ The plan had two items: batched exits (Q11) and a `rescue` option after a freeze
 - **Idea, not built:** migrate instead of exit. A rescue whose output is the head of a new bridge with the same
   tree (a new operator) costs O(1) for all users, not O(users). It needs a rule for who may become operator;
   a hostile successor can only censor, and the freeze path stays.
+
+## 5. Q9 request and deposit caps, Q14
+
+- **Caps rise from 32 to 256** per settlement for deposits and requests, through a two-level macro loop (an outer
+  macro runs the loop body 32 times and is skipped as a whole once every record is read; the leaf calls it 8 times).
+  The settle leaves grow by 198 B.
+- **Why 256 and not 1,024.** gsr-net unrolls macros before execution and charges the unrolled script: each slot costs
+  about 37k varops whether used or not (measured: 11.6M → 19.9M varops for 32 → 256 deposit slots). The budget is
+  10,000 varops per WU, so 2 × 1,024 slots need about 76M varops, more than a small settlement has (45M at
+  4.9 kWU); it failed with VAROP_COUNT. With 2 × 256 slots the smallest settlement (a shared one, 4.7 kWU) uses 26M
+  of 43M. Settlements with the real verifier have 1.2G of headroom, so a wider tier is possible later as separate
+  leaves; decision: one tier, no extra leaves.
+- **Measured** (gsr consensus code, stand-in verifier): 256 deposits in one settlement 205 kWU (789 WU each),
+  256 requests 274 kWU (1,054 WU each). With the verifier both exceed the 400 kWU policy limit and fit a block.
+- **Effect:** forcing a freeze by request spam needs RMAX·K processed bonds: 3.7 BTC at K = 144 and
+  REQ_MIN = 10,000 sat, from 0.46 BTC. Deposits: 36,864 per day per bridge, from 4,608.
+- **Proving cost of spam:** a request's signature is still checked alone (280k cycles), so 256 requests are 72M
+  cycles, ≈ 46 Metal-minutes per settlement; their bonds (2.56M sat) pay the operator. Batch-checking requests
+  would need a proof that an x is off the curve for invalid keys (a hint z with z² = −(x³ + 7) shows x³ + 7 is
+  a non-residue, as p ≡ 3 mod 4); not done.
+- **Q14** needs nothing new: one V certifies consecutive settlements of one bridge in one block (S2 spends S1's head
+  and the second certificate). New offline cases: V for two consecutive settlements, S1, S2. Across blocks a proof
+  cannot cover a future settlement; a longer cadence is the only lever there.

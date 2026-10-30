@@ -304,13 +304,34 @@ def build_settle(mode, vscript=None, shared=False):
                 bb.drop(nm)
             bb.top("blob", "n", "recs", "total", "j")
         lm = cx.m("LOOP_" + tag, len(ins), ["blob", "n", "recs", "total", "j"], mbody)
-        for _ in range(jmax):
-            b.pick("bid", as_="_bid").pick(root, as_="_root")
+
+        def call(bb, mac, blob, n, recs, total, root):
+            bb.pick("bid", as_="_bid").pick(root, as_="_root")
             extra = []
             if tag == "req":
-                b.pick("nd", as_="_nd")
+                bb.pick("nd", as_="_nd")
                 extra = ["_nd"]
-            b.call(lm, [blob, n, recs, total, "j", "_bid", "_root", *extra], [blob, n, recs, total, "j"])
+            bb.call(mac, [blob, n, recs, total, "j", "_bid", "_root", *extra], [blob, n, recs, total, "j"])
+
+        def obody(bb):
+            """LOOP_INNER iterations, skipped as a whole once j reaches n (Q9: two levels of macros, so the leaf
+            grows by ~8 bytes per LOOP_INNER slots)."""
+            for k, nm in enumerate(ins):
+                bb.rename(f"in{k}", nm)
+            bb.pick("j", as_="_j").pick("n", as_="_n").op(OP_LESSTHAN, 2, ["go"])
+
+            def body(bx):
+                for _ in range(LOOP_INNER):
+                    call(bx, lm, "blob", "n", "recs", "total", "root")
+                bx.top(*ins)
+            bb.if_("go", body)
+            for nm in ins[5:]:
+                bb.drop(nm)
+            bb.top("blob", "n", "recs", "total", "j")
+        om = cx.m("OUTER_" + tag, len(ins), ["blob", "n", "recs", "total", "j"], obody)
+        assert jmax % LOOP_INNER == 0
+        for _ in range(jmax // LOOP_INNER):
+            call(b, om, blob, n, recs, total, root)
         b.drop("j")
 
     items_loop("dep_blob", "nd", "deproot", N_DEP, DEP_LEN, "drecs", "dsum", DMAX, "dep")

@@ -247,6 +247,22 @@ def shared_verifier(ws):
     H3.wit.vtxinwit[1].scriptWitness.stack = covenants.leaf_witness(
         covenants.cert_info(claims[0][0]), "with_head", fake_state, qa.bid, tra.th())
     add("NEG Q13 H-3 a fake head's freeze_timeout takes a real certificate", H3, H3s, "VERIFY")
+    # Q14: one V covers two consecutive settlements of one bridge; S2 spends S1's head in the same block
+    qc = transactions.Bridge(D, T_op=3, T_freeze=6, K=4, operator_label="q14 operator")
+    t0 = ledger.AccountTree(D)
+    t0.set(0, l2key("q14")[1], 50_000, 0)
+    qc.genesis(ws["creator"], t0)
+    t1, tr1 = ledger.run_program(qc.bid, t0, qc.head.utxo.value, 0, ledger.Batch(beneficiary=l2key("q14")[1]))
+    t2, tr2 = ledger.run_program(qc.bid, t1, tr1.new_value, 1, ledger.Batch(beneficiary=l2key("q14")[1]))
+    gv4, gv4s = pv.funding_tx(ws["funder"], 50_000)
+    V4, V4s = pv.verifier_tx(gv4, [(qc.claim(tr1), covenants.CERT_ROOT), (qc.claim(tr2), covenants.CERT_ROOT)],
+                             ws["funder"].spk)
+    add("Q14 V certifies two consecutive settlements of one bridge", V4, V4s)
+    S1c, S1cs, adv = qc.settle_tx(tr1, [], [], ws["sponsor"], height=110, mode="op", new_tree=t1, cert=(V4, gv4, 0, pv.pk))
+    add("Q14 S1 with the first certificate", S1c, S1cs)
+    qc.advance(S1c, *adv)
+    S2c, S2cs, _ = qc.settle_tx(tr2, [], [], ws["sponsor"], height=110, mode="op", new_tree=t2, cert=(V4, gv4, 1, pv.pk))
+    add("Q14 S2 spends S1's head and the second certificate (same block)", S2c, S2cs)
 
 
 def main():

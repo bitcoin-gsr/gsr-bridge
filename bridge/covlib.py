@@ -26,8 +26,9 @@ MIN_DEP = 10_000
 REQ_MIN = 5_000          # minimum bond of a request that can force a freeze (review M-2)
 assert REQ_MIN >= 330    # the returned bond output of freeze_request must not be dust (review 2b I-6)
 R_FLOOR = 3              # minimum deposit refund delay in blocks (review M-4; production: >= 2*T_op)
-DMAX = 32                # deposits per settlement handled by the (macro) loop
-RMAX = 32                # requests per settlement
+DMAX = 256               # deposits per settlement handled by the (two-level macro) loop (Q9)
+RMAX = 256               # requests per settlement
+LOOP_INNER = 32          # iterations per outer macro call
 CERT_VALUE = 330         # a certificate of the shared verifier transaction V (Q13)
 NIN_MAX_LOG2 = 7         # grandparent parse supports up to 2^7 = 128 inputs
 MASK_UNIT = b"\xff" * 36 + b"\x00" + b"\xff" * 4
