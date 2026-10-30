@@ -161,8 +161,8 @@ depositor cannot refund it while the settlement is in flight (L8).
 ### 4.5 Forced requests (B1, L2, L4)
 
 ```
-req (175 B) = bridge_id(32) ‖ pk(32) ‖ amount u64 ‖ nonce u32 ‖ dest_len u8
-            ‖ dest_spk(34, zero-padded) ‖ l2sig(64)
+req (179 B) = bridge_id(32) ‖ pk(32) ‖ amount u64 ‖ nonce u32 ‖ dest_len u8
+            ‖ dest_spk(34, zero-padded) ‖ l2sig(64) ‖ idx u32
 request spk = form(N_request, H(req), REQ_ROOT)
 leaf with_head: [req, head_state] -> key check; input 0 head-form for req's bridge_id;
                 1 ≤ my index ≤ n_in − 2
@@ -171,7 +171,10 @@ leaf refund:    [sig, config, req] -> key check; H(config) = req[0:32]; <2·K> C
 ```
 
 `l2sig` is the account key's BIP 340 signature over
-`H("gsr-bridge/v1/request" ‖ req[0:113])`, checked by the program, not by Script.
+`H("gsr-bridge/v1/request" ‖ req[0:111])`, checked by the program, not by Script. `idx` is the account the request
+debits. It follows the signature: the request UTXO commits to it, and the program honours the request only if
+leaf `idx` holds `pk`. The program sees only the leaves a batch touches (Q12), so the index makes every rejection
+provable from that one leaf; without it, the program could not show that `pk` has no account.
 The UTXO value is the request bond, credited to the settlement's beneficiary.
 Only a request whose bond is at least `REQ_MIN` can force a freeze (review M-2);
 smaller ones can still be settled. After `2K` blocks the requester can take the

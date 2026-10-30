@@ -10,11 +10,11 @@ from gsrlib import sha, sign_schnorr
 DUST = 330                 # P2TR dust threshold; also used for P2WPKH/P2WSH payouts
 
 
-def make_request(bid, sk, pk, amount, nonce, dest):
+def make_request(bid, sk, pk, amount, nonce, dest, idx):
+    """idx is the account the request debits; it follows the signature (the request UTXO commits to it)."""
     body = bid + pk + u64(amount) + u32(nonce) + bytes([len(dest)]) + dest.ljust(34, b"\x00")
-    assert len(body) == 111 or True
     sig = sign_schnorr(sk, sha(b"gsr-bridge/v1/request" + body), aux=bytes(32))
-    req = body + sig
+    req = body + sig + u32(idx)
     assert len(req) == REQ_LEN, len(req)
     return req
 

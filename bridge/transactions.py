@@ -161,8 +161,12 @@ class Bridge:
         finalize(tx, spent, user, 0, feerate, lambda t: None)
         return tx, spent, dep
 
-    def request_tx(self, user, l2_sk, l2_pk, amount, nonce, dest, bond, feerate=1.0):
-        req = peg.make_request(self.bid, l2_sk, l2_pk, amount, nonce, dest)
+    def request_tx(self, user, l2_sk, l2_pk, amount, nonce, dest, bond, feerate=1.0, idx=None):
+        """idx defaults to l2_pk's account in the current head (0xffffffff: none, the program rejects it)."""
+        t = self.head.tree
+        if idx is None:
+            idx = t.by_pk[l2_pk] if l2_pk in t.by_pk and t.by_pk[l2_pk] in t.leaves else 0xffffffff
+        req = peg.make_request(self.bid, l2_sk, l2_pk, amount, nonce, dest, idx)
         coin = user.take(bond + 2000)
         tx = mk([(coin, 0xffffffff)], [(bond, covenants.req_spk(req)), (0, user.spk)])
         spent = [coin.txout()]
@@ -228,10 +232,10 @@ class Bridge:
                 items = [sign_schnorr(self.op_sk, pi, aux=bytes(32))] + items
             t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "settle_" + mode, *proof, *items)
             for j, u in enumerate(dep_utxos):
-                dep = tr.dep_blob[100 * j:100 * (j + 1)]
+                dep = tr.dep_blob[covenants.DEP_LEN * j:covenants.DEP_LEN * (j + 1)]
                 t.wit.vtxinwit[1 + j].scriptWitness.stack = leaf_witness(covenants.dep_info(dep), "collect", hstate, dep)
             for j, u in enumerate(req_utxos):
-                req = tr.req_blob[175 * j:175 * (j + 1)]
+                req = tr.req_blob[covenants.REQ_LEN * j:covenants.REQ_LEN * (j + 1)]
                 t.wit.vtxinwit[1 + len(dep_utxos) + j].scriptWitness.stack = leaf_witness(covenants.req_info(req), "with_head",
                                                                                          hstate, req)
         finalize(tx, spent, sponsor_wallet, len(ins) - 1, feerate, wit)

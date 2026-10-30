@@ -106,7 +106,7 @@ def review2c(prog):
     ta = ledger.AccountTree(D)
     ta.set(0, V[1], 10_000, 0)
     ta.set(1, M[1], 10_000, 0)
-    rq = (b"\x22" * 36, covenants.REQ_MIN, ledger.make_request(bid_a, V[0], V[1], 10_000, 0, b"\x51\x20" + b"\x11" * 32))
+    rq = (b"\x22" * 36, covenants.REQ_MIN, ledger.make_request(bid_a, V[0], V[1], 10_000, 0, b"\x51\x20" + b"\x11" * 32, 0))
     tm = (1, V[1], 1, 0, sign_schnorr(M[0], ledger.transfer_msg(bid_a, 1, V[1], 1, 0), aux=bytes(32)))
     t1, _ = ledger.run_program(bid_a, ta, 20_000, 0, ledger.Batch(transfers=[tm], beneficiary=OPB[1]))
     _, tr = ledger.run_program(bid_a, t1, 20_000, 1, ledger.Batch(requests=[rq], beneficiary=OPB[1]))

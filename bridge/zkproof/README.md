@@ -60,9 +60,9 @@ Only the gsr-net run keeps the stand-in: a real settlement does not fit gsr-net'
 
 | | Result |
 |---|---|
-| Differential test (`difftest.py`, native run vs guest executor) | **30/30 pass**:<br>• 13 valid batches: the guest's journal equals the native pi;<br>• 12 invalid batches: both reject;<br>• 5 inputs only a dishonest prover could give: the guest rejects all of them. |
+| Differential test (`difftest.py`, native run vs guest executor) | **37/37 pass** (branch `scale`, Q12 input):<br>• 15 valid batches: the guest's journal equals the native pi;<br>• 10 invalid batches: both reject;<br>• 10 witnesses only a dishonest prover could give: both reject;<br>• 2 witnesses both accept but that change `old_root`, so the settle leaf refuses them. |
 | Guest cycles | 672,293 for the lifecycle batch S1; 7.5 M (8 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests; 20.6 M (21 segments) for 70 withdrawals. About 0.32 M per BIP 340 verification. |
-| Image ID | `2f5b61b0269834a44b0af0962afc65a47f941c96cdc6fb0dab53ccceb9076886` (since 2026-10-30, D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
+| Image ID | `d61af6689097de0e9163fe62a76b7e6b2b7bbb0a9a9a58c550721dc64d78768b` on branch `scale` (Q12: the input is the touched part of the tree). On `main`: `2f5b61b0…6886` (D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
 | Old root (`verifier_leaf.py old-root` → `measurements/zkproof_old_root_check.json`) | The first run's receipt (2026-10-20, root `5edc9538`, kept in `fixtures/receipt-5edc9538/`), each verifier alone in a leaf: it passes the old verifier (control: 1,851,205,189 varops) and fails both the same verifier with only the root changed and the current one, at the output-globals check early in the verifier (`OP_VERIFY`). |
 
 ## How the proof is bound to the settlement
@@ -137,13 +137,27 @@ The regtest nodes are private (gsr-net binary, `-acceptnonstdtxn=0`): ports 2884
 - its journal is not pi;
 - the verifier regenerated from the real receipt is not the one in the settle leaves since genesis. That catches a wrong control-root prediction.
 
-## Differences from ledger.py
+## The input: only the touched part of the tree (Q12)
 
-Every difference makes the guest stricter, and only for inputs that `ledger.py` never builds, because it owns its tree:
-- Leaf indices must be strictly ascending and below 2^D.
-- Account keys must be distinct.
-- Deposit and request records must be exactly 100 and 175 B. The settlement leaf enforces the same sizes.
-- The input may not have trailing bytes.
+The operator (`accounts.encode`) gives the program:
+- the leaves a batch touches, with their old values (zeros for a slot a new account takes);
+- the non-empty siblings off their paths (`accounts.witness`);
+- the index credited by every deposit, every transfer and the bond credit (`accounts.plan`).
+
+The program (`AccountTree::from_witness`) recomputes every touched path after placing the siblings, so the old root is
+a function of the touched leaves and the off-path siblings. The settle leaf checks that root against the head.
+Cycles grow with the batch, not with the tree (`measure/compact_rollup.py`).
+
+**What the program checks.**
+- Touched indices and siblings are strictly ascending and in range.
+- A credit goes to the account of that key or to an empty slot ("credit to another key" is a rejection).
+- Every account an operation reads is in the witness.
+- Deposit and request records are exactly 100 and 179 B. The settlement leaf enforces the same sizes.
+- The input has no trailing bytes.
+
+**What it cannot check any more.** A key may hold a second account if the operator credits it to a new slot. That
+only splits the owner's balance over two leaves: exits sign `bal ‖ nonce`, review 2b I-1. Forced requests therefore
+name their account index (SPEC §4.5).
 
 Python exceptions (KeyError, overflow) are rejections in the guest. BIP 340 is written out on k256 arithmetic, because k256's `schnorr::Signature` also rejects r = 0 and s = 0, which BIP 340 allows.
 
@@ -153,4 +167,4 @@ Python exceptions (KeyError, overflow) are rejections in the guest. BIP 340 is w
    - **Phantom leaves in the ledger.** `ledger.AccountTree.set` accepts an index ≥ 2^D. Such a leaf counts in `total()` but not in the root. Harmless in `ledger.py`, but a guest without the range check would let a prover hide balance. The guest checks the range.
    - **New script code to review:** the settle leaf's `pi` binding (`covenants.build_settle`) and `BridgeStatement`.
    - **Toolchain pinning.** The image ID no longer depends on paths, but other machines must use the same toolchains; a containerised build would pin them.
-2. **Scaling, not needed for the PoC.** The guest rebuilds the whole tree from all leaves, which costs n·D hashes. At D = 24 and 1 M accounts that is infeasible. Production needs Merkle-path witnesses and an index for `by_pk` lookups.
+2. **Scaling: done on `scale` (Q12).** The guest takes Merkle-path witnesses and operator-chosen credit indices; see above.

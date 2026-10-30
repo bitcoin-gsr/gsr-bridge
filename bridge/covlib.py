@@ -33,7 +33,7 @@ MASK_UNIT = b"\xff" * 36 + b"\x00" + b"\xff" * 4
 CONFIG_LEN = 145
 STATE_LEN = 68           # bid || root || seq (review H-2: no absolute timer in the state)
 DEP_LEN = 100
-REQ_LEN = 175
+REQ_LEN = 179           # ... || l2sig(64) || idx u32: the account the request debits (Q12)
 
 # Offsets in config
 C_GEN = (0, 36)
