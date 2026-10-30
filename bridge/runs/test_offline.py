@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bridge/
 import covenants  # noqa: E402
 import ledger  # noqa: E402
+import peg  # noqa: E402
 import transactions  # noqa: E402
 from gsrlib import sha, measure_txs, num, HERE, CTxOut  # noqa: E402
 from transactions import Utxo  # noqa: E402
@@ -112,6 +113,73 @@ def review2c(prog):
     _, tr = ledger.run_program(bid_a, t1, 20_000, 1, ledger.Batch(requests=[rq], beneficiary=OPB[1]))
     prog.append({"check": "1-sat credit in an earlier batch before a full-balance forced request: still honoured",
                  "ok": tr.request_results == ["honoured"] and tr.wd_total == 10_001})
+
+
+def shared_verifier(ws):
+    """Q13: two bridges settle with certificates from one verifier transaction V (SPEC §5.4)."""
+    mk = transactions.mk
+    pv = transactions.Prover("q13 prover")
+    bridges, trs = [], []
+    for n in ("q13a", "q13b"):
+        b = transactions.Bridge(D, T_op=3, T_freeze=6, K=4, operator_label=n + " operator")
+        t0 = ledger.AccountTree(D)
+        t0.set(0, l2key(n)[1], 50_000, 0)
+        g, gs = b.genesis(ws["creator"], t0)
+        t1, tr = ledger.run_program(b.bid, b.head.tree, b.head.utxo.value, 0, ledger.Batch(beneficiary=l2key(n)[1]))
+        bridges.append(b)
+        trs.append((t1, tr))
+    (qa, qb), ((ta, tra), (tb, trb)) = bridges, trs
+    claims = [(qa.claim(tra), covenants.CERT_ROOT), (qb.claim(trb), covenants.CERT_ROOT)]
+    gv, gvs = pv.funding_tx(ws["funder"], 50_000)
+    add("Q13 G_v funds the verifier output (key path)", gv, gvs)
+    V, Vs = pv.verifier_tx(gv, claims, ws["funder"].spk)
+    add("Q13 V certifies 2 settlements of 2 bridges (stand-in verifier)", V, Vs)
+    Sa, Sas, _ = qa.settle_tx(tra, [], [], ws["sponsor"], height=110, mode="op", new_tree=ta, cert=(V, gv, 0, pv.pk))
+    add("Q13 S of bridge A with its certificate (settle_op_shared)", Sa, Sas)
+    Sb, Sbs, _ = qb.settle_tx(trb, [], [], ws["sponsor"], height=110, mode="any", new_tree=tb, cert=(V, gv, 1, pv.pk))
+    add("Q13 S of bridge B with its certificate (settle_any_shared, third party)", Sb, Sbs)
+    # negative cases
+    Sx, Sxs, _ = qa.settle_tx(tra, [], [], ws["sponsor"], height=110, mode="op", new_tree=ta, cert=(V, gv, 1, pv.pk))
+    add("NEG Q13 S of bridge A with bridge B's certificate", Sx, Sxs, "EQUALVERIFY")
+    fcoin = ws["mallory"].take()
+    fakeV = mk([(fcoin, 0xffffffff)], [(covenants.CERT_VALUE, covenants.cert_spk(claims[0][0])), (0, ws["mallory"].spk)])
+    transactions.finalize(fakeV, [fcoin.txout()], ws["mallory"], 0, 1.0, lambda t: None)
+    Sf, Sfs, _ = qa.settle_tx(tra, [], [], ws["sponsor"], height=110, mode="op", new_tree=ta, cert=(fakeV, gv, 0, pv.pk))
+    add("NEG Q13 certificate paid by a plain wallet transaction, not V", Sf, Sfs, "EQUALVERIFY")
+    gv2, _ = pv.funding_tx(ws["funder"], 50_000)
+    Vf, Vfs = pv.verifier_tx(gv2, [claims[0], (sha(b"forged claim"), covenants.CERT_ROOT)], ws["funder"].spk,
+                             osig=peg.prove(sha(claims[0][0] + claims[1][0])))
+    add("NEG Q13 V certifies a claim the proof does not cover", Vf, Vfs, "SCHNORR_SIG")
+    gv3, _ = pv.funding_tx(ws["funder"], 50_000)
+    Vg, Vgs = pv.verifier_tx(gv3, claims, ws["funder"].spk)
+    Vg.vout[0].nValue -= 1
+    Vg.vout[-1].nValue += 1
+    add("NEG Q13 V pays a certificate 1 sat short", Vg, Vgs, "NUMEQUALVERIFY")
+    # a certificate is spent only beside its bridge's head at input 0, and never last (review H-3)
+    cert = transactions.utxo_of(V, 0)
+    wcoin, wcoin2 = ws["mallory"].take(), ws["mallory"].take()
+    Cx = mk([(wcoin, 0xffffffff), (cert, 0xffffffff), (wcoin2, 0xffffffff)], [(10_000, ws["mallory"].spk)])
+    Cxs = [wcoin.txout(), cert.txout(), wcoin2.txout()]
+    Cx.wit.vtxinwit[1].scriptWitness.stack = covenants.leaf_witness(
+        covenants.cert_info(claims[0][0]), "with_head", qa.head.state, qa.bid, tra.th())
+    ws["mallory"].sign_input(Cx, Cxs, 0)
+    ws["mallory"].sign_input(Cx, Cxs, 2)
+    add("NEG Q13 certificate spent without its bridge's head at input 0", Cx, Cxs, "EQUALVERIFY")
+    # otherwise a valid freeze_timeout of a fake head (same bid, any root), with the certificate as its second input
+    fake_root = sha(b"fake root")
+    fake_state = covenants.head_state(qa.bid, fake_root, 0)
+    mcoin = ws["mallory"].take()
+    fake_g = mk([(mcoin, 0xffffffff)], [(10_000, covenants.head_info(fake_state).scriptPubKey), (0, ws["mallory"].spk)])
+    transactions.finalize(fake_g, [mcoin.txout()], ws["mallory"], 0, 1.0, lambda t: None)
+    fh = transactions.utxo_of(fake_g, 0)
+    H3 = mk([(fh, qa.T_freeze), (cert, 0xffffffff)], [(10_000, covenants.f_spk(qa.bid, fake_root, D)), (0, ws["mallory"].spk)],
+            locktime=200)
+    H3s = [fh.txout(), cert.txout()]
+    H3.wit.vtxinwit[0].scriptWitness.stack = covenants.leaf_witness(covenants.head_info(fake_state), "freeze_timeout",
+                                                                    qa.config, fake_state)
+    H3.wit.vtxinwit[1].scriptWitness.stack = covenants.leaf_witness(
+        covenants.cert_info(claims[0][0]), "with_head", fake_state, qa.bid, tra.th())
+    add("NEG Q13 H-3 a fake head's freeze_timeout takes a real certificate", H3, H3s, "VERIFY")
 
 
 def main():
@@ -392,6 +460,7 @@ def main():
     st6[-4] = num(ia2 + (12345 << D))
     add("NEG 2b-I-3 exit with index bits above the depth", EO6, EO6s, "VERIFY")
     review2c(prog)
+    shared_verifier(ws)
 
     res = measure_txs([(tx, sp) for _, tx, sp, _ in cases])
     ok_all = True

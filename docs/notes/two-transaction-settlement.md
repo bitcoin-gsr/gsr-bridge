@@ -1,6 +1,7 @@
 # Two-transaction settlement: an alternative to the verifier in S
 
-The settlement S runs the STARK verifier in its own leaf (D-3). Until 2026-10-30 the bridge split this into two
+On branch `scale` this design is back as an option next to the verifier in S, shared by up to 32 settlements
+of any bridges (Q13, SPEC §5.1). The settlement S runs the STARK verifier in its own leaf (D-3). Until 2026-10-30 the bridge split this into two
 transactions: a verifier transaction V ran the verifier and minted certificates, and a small S spent one. It was
 implemented, reviewed and run with real proofs; the last commit with it is a3b4d1d. This note keeps the design and
 its costs in case it is needed.

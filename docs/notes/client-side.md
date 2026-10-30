@@ -52,7 +52,8 @@ own. Numbers are estimates unless marked *measured*.
 2. **Compact rollup** (done, `measurements/compact_rollup.json`).
    - Q12: the guest takes only the touched leaves; cycles no longer grow with the number of accounts.
    - Q5: diff-encoded data; 920 → 8,066 transfers per 400 kWU settlement, ≈ 329,000 per block-sized one.
-3. **Q13**, the shared verifier.
+3. **Q13**, the shared verifier (built with the stand-in, `measurements/shared_verifier.json`): 32 settlements
+   share one V, so each pays 15,740 WU of fixed cost instead of 309,835. The aggregation guest is still to do.
 4. **`rescue`, then a second module**, Intmax2 style or notes.
    - Notes would follow Ekrem's `sha256-notes` branch: join-split 148k cycles, 26 s on the CPU (*measured*
      there).

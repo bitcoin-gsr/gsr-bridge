@@ -19,7 +19,8 @@ def base_key(name):
     return datatweak(NUMS, TAG_PREFIX + name.encode())
 
 
-N_HEAD, N_FROZEN, N_DEP, N_REQ = (base_key(n) for n in ("head", "frozen", "deposit", "request"))
+N_HEAD, N_FROZEN, N_DEP, N_REQ, N_CERT, N_VER = (base_key(n) for n in
+                                                  ("head", "frozen", "deposit", "request", "cert", "verifier"))
 ORACLE_SK, ORACLE_PK = key("proof-oracle (stand-in for the STARK verifier)")
 MIN_DEP = 10_000
 REQ_MIN = 5_000          # minimum bond of a request that can force a freeze (review M-2)
@@ -27,10 +28,11 @@ assert REQ_MIN >= 330    # the returned bond output of freeze_request must not b
 R_FLOOR = 3              # minimum deposit refund delay in blocks (review M-4; production: >= 2*T_op)
 DMAX = 32                # deposits per settlement handled by the (macro) loop
 RMAX = 32                # requests per settlement
+CERT_VALUE = 330         # a certificate of the shared verifier transaction V (Q13)
 NIN_MAX_LOG2 = 7         # grandparent parse supports up to 2^7 = 128 inputs
 MASK_UNIT = b"\xff" * 36 + b"\x00" + b"\xff" * 4
 
-CONFIG_LEN = 145
+CONFIG_LEN = 177
 STATE_LEN = 68           # bid || root || seq (review H-2: no absolute timer in the state)
 DEP_LEN = 100
 REQ_LEN = 179           # ... || l2sig(64) || idx u32: the account the request debits (Q12)
@@ -44,6 +46,7 @@ C_K = (76, 4)
 C_D = (80, 1)
 C_DEPROOT = (81, 32)
 C_REQROOT = (113, 32)
+C_CERTROOT = (145, 32)
 
 # OP_TX selectors
 S_IKEY = sel(cur=CUR_IKEY)
@@ -58,6 +61,8 @@ S_CUR_PREVIDX = sel(in_scope=CURRENT, inp=I_VOUT)
 S_IN_SPK = sel(in_scope=SINGLE, inp=I_SPK)            # <i>
 S_IN_AMT = sel(in_scope=SINGLE, inp=I_AMOUNT)         # <i>
 S_IN_OUTPOINT = sel(tx=COLLATE, in_scope=SINGLE, inp=I_TXID | I_VOUT)  # <i> -> 36 bytes
+S_IN_TXID = sel(in_scope=SINGLE, inp=I_TXID)          # <i>
+S_IN_VOUT = sel(in_scope=SINGLE, inp=I_VOUT)          # <i>
 S_IN_SEQ = sel(in_scope=SINGLE, inp=I_SEQ)            # <i>
 S_OUT_SPK = sel(out_scope=SINGLE, out=O_SPK)          # <i>
 S_OUT_AMT = sel(out_scope=SINGLE, out=O_AMOUNT)       # <i>

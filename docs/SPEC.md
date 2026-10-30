@@ -69,9 +69,9 @@ control constants (§5). `DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the hea
 ### 4.1 Config and identity
 
 ```
-config (145 B) = genesis_txid(32) ‖ genesis_vout u32 ‖ operator_pk(32)
+config (177 B) = genesis_txid(32) ‖ genesis_vout u32 ‖ operator_pk(32)
                ‖ T_op u32 ‖ T_freeze u32 ‖ K u32 ‖ D u8
-               ‖ DEP_ROOT(32) ‖ REQ_ROOT(32)
+               ‖ DEP_ROOT(32) ‖ REQ_ROOT(32) ‖ CERT_ROOT(32)
 bridge_id = H(config)
 ```
 
@@ -281,6 +281,44 @@ version (§3): a new program means new head leaves.
 
 Stand-in (offline suite and the gsr-net run): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom witness
 item instead of the proof.
+
+### 5.1 Shared verifier transaction V (Q13, optional)
+
+A settlement may instead spend a certificate from a verifier transaction V that one aggregation proof pays for,
+on behalf of up to 32 settlements of any bridges and modules. Every head also has the leaves `settle_op_shared`
+and `settle_any_shared`, so a bridge can use either path at each settlement and falls back to its own verifier
+when no V includes it. The prover can only leave a settlement out; it cannot forge one.
+
+```
+claim       h   = H(image_id ‖ pi)                      (image_id: the module's guest)
+G_v out0        = VSPK = form(N_verifier, prover_pk, VERIFY_ROOT)
+V               : in  = G_v:0 (leaf verify_m, m ∈ {1, 2, 4, 8, 16, 32})
+                  out = cert_1 … cert_m, change;  cert_j = form(N_cert, h_j, cert_root_j), 330 sat
+V's witness     = proof items ‖ prover_sig ‖ (h_j ‖ cert_root_j)_{j ≤ m} ‖ prover_pk
+journal         = h_1 ‖ … ‖ h_m          (the verifier runs on its digest)
+```
+
+- **V's leaf** checks the prover's key (internal key `DATATWEAK(N_verifier, prover_pk)`) and signature (a copied
+  proof cannot redirect the change), one input, m + 1 outputs, and each certificate's scriptPubKey and value.
+  `cert_root_j` comes from the witness, so `VERIFY_ROOT` is the same for every module and code version; a
+  wrong root only makes that certificate useless.
+- **The certificate's leaf** (`CERT_ROOT`, in the config: it embeds `HEAD_ROOT`) takes `hstate ‖ bid ‖ th` and
+  checks `h = H(IMAGE_ID ‖ H(bid ‖ th))` against its own key, that input 0 spends that bridge's head
+  (`form(N_head, H(hstate), HEAD_ROOT)`, `hstate[0:32] = bid`), and that it is not the last input (review H-3:
+  a fake head's two-input `freeze_timeout` cannot take it).
+- **The shared settle leaves** run §4.6 steps 1–8 with the certificate at input `nd + nr + 1`, just before the
+  sponsor (`n_in = nd + nr + 3`). Instead of the verifier they check that the certificate's scriptPubKey is
+  `form(N_cert, H(IMAGE_ID ‖ pi), config.CERT_ROOT)` and authenticate it: the witness carries V's non-witness
+  serialization, G_v's pieces (as in §4.3) and `prover_pk`; S checks `HASH256(V)` against the certificate's
+  prevout txid, that V has one input, spending `G_v:0` with an empty scriptSig, that the certificate is not
+  V's last output, and that `G_v`'s output 0 is `VSPK(prover_pk)`. Without this anyone could pay to the
+  certificate form (T3).
+
+Costs (measured with the stand-in, `measurements/shared_verifier.json`): V adds ≈ 320 WU per claim; a shared
+settlement is 4,456 WU for m = 1 plus 43 WU per further output of V (the reflection). With the real verifier the
+fixed cost per settlement falls from 309,835 WU to 15,740 WU at m = 32 (derived), and 254 bridges instead of 12
+can settle in one block. V and the settlements may share a block. The aggregation guest (RISC Zero
+composition: verify each settlement's receipt, commit `h_1 ‖ … ‖ h_m`) is not written yet.
 
 ## 6. Withdrawal payouts (B5, T5)
 

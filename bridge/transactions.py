@@ -113,6 +113,43 @@ class Head:
     born: int          # height the builder was given when the head was created (informational; timers are relative)
 
 
+class Prover:
+    """A shared prover (Q13): it funds a VSPK output (G_v) and spends it in a verifier transaction V, whose one
+    aggregation proof certifies the claims of several settlements; V pays each a certificate."""
+
+    def __init__(self, label="prover"):
+        self.sk, self.pk = covenants.key(label)
+
+    def funding_tx(self, funder, value, feerate=1.0):
+        """G_v: output 0 = VSPK(prover_pk)."""
+        coin = funder.take(value + 2000)
+        tx = mk([(coin, 0xffffffff)], [(value, covenants.vspk(self.pk)), (0, funder.spk)])
+        spent = [coin.txout()]
+        finalize(tx, spent, funder, 0, feerate, lambda t: None)
+        return tx, spent
+
+    def verifier_tx(self, gv_tx, claims, change_spk, feerate=1.0, osig=None):
+        """V: G_v's output 0 in, a certificate per claim (h, cert_root) and the change out. osig: the stand-in proof
+        (default: the oracle's signature over the journal digest)."""
+        m = len(claims)
+        assert m in covenants.VERIFY_MS, m
+        leaf = f"verify{m}"
+        vs = utxo_of(gv_tx, 0)
+        info = covenants.v_info(self.pk)
+        osig = osig or peg.prove(sha(b"".join(h for h, _ in claims)))
+        tx = mk([(vs, 0xffffffff)], [*[(covenants.CERT_VALUE, covenants.cert_spk(h, r)) for h, r in claims], (0, change_spk)])
+        spent = [vs.txout()]
+
+        def wit(t):
+            psig = sign_schnorr(self.sk, script_sighash(t, spent, 0, info, leaf), aux=bytes(32))
+            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, leaf, osig, psig, *[x for c in claims for x in c],
+                                                                 self.pk)
+        wit(tx)
+        tx.vout[-1].nValue = vs.value - covenants.CERT_VALUE * m - max(int(tx.get_vsize() * feerate) + 1, 200)
+        wit(tx)
+        return tx, spent
+
+
 class Bridge:
     def __init__(self, D, T_op, T_freeze, K, operator_label="operator"):
         self.D, self.T_op, self.T_freeze, self.K = D, T_op, T_freeze, K
@@ -202,12 +239,18 @@ class Bridge:
         return [peg.prove(peg.pi_of(self.bid, tr.th()))]
 
     # ------------------------------------------------------------------
+    def claim(self, tr):
+        """The settlement's claim for the shared verifier (Q13)."""
+        return covenants.claim(peg.pi_of(self.bid, tr.th()))
+
     def settle_tx(self, tr, dep_utxos, req_utxos, sponsor_wallet, height, mode="op", feerate=1.0, new_tree=None,
-                  head_nseq=None, proof=None):
+                  head_nseq=None, proof=None, cert=None):
         """settle_any spends the head with nSequence = T_op (CSV, relative to the head's confirmation).
-        proof: the verifier's witness items (default: self.proof_items(tr))."""
+        proof: the verifier's witness items (default: self.proof_items(tr)).
+        cert: (V, G_v, vout, prover_pk) to settle with a certificate of the shared verifier instead (Q13); it is spent
+        just before the sponsor."""
         h = self.head
-        proof = self.proof_items(tr) if proof is None else proof
+        proof = [] if cert else self.proof_items(tr) if proof is None else proof
         sponsor = sponsor_wallet.take(20_000)
         outs = []
         new_state = covenants.head_state(self.bid, tr.new_root, h.seq + 1)
@@ -216,21 +259,26 @@ class Bridge:
         outs += tr.payouts
         outs.append((0, sponsor_wallet.spk))
         head_seq = head_nseq if head_nseq is not None else self.T_op if mode == "any" else NONFINAL
-        ins = [(h.utxo, head_seq)] + [(u, NONFINAL) for u in dep_utxos] + \
-              [(u, NONFINAL) for u in req_utxos] + [(sponsor, NONFINAL)]
+        ins = [(h.utxo, head_seq)] + [(u, NONFINAL) for u in dep_utxos] + [(u, NONFINAL) for u in req_utxos] + \
+              ([(utxo_of(cert[0], cert[2]), NONFINAL)] if cert else []) + [(sponsor, NONFINAL)]
         tx = mk(ins, outs, locktime=height)
         spent = [u.txout() for u, _ in ins]
         info = self.head_info()
         th = tr.th()
         pi = peg.pi_of(self.bid, th)
         hstate = h.state
+        leaf = "settle_" + mode + ("_shared" if cert else "")
+        vitems = [nowit(cert[0]), *gp_pieces(cert[1]), cert[3]] if cert else []
 
         def wit(t):
             items = [tr.da, tr.req_blob, tr.dep_blob, tr.beneficiary, num(tr.wd_total), tr.wd_hash, tr.new_root,
-                     *self.lineage_items(), self.config, hstate]
+                     *vitems, *self.lineage_items(), self.config, hstate]
             if mode == "op":
                 items = [sign_schnorr(self.op_sk, pi, aux=bytes(32))] + items
-            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "settle_" + mode, *proof, *items)
+            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, leaf, *proof, *items)
+            if cert:
+                t.wit.vtxinwit[len(ins) - 2].scriptWitness.stack = leaf_witness(
+                    covenants.cert_info(covenants.claim(pi)), "with_head", hstate, self.bid, th)
             for j, u in enumerate(dep_utxos):
                 dep = tr.dep_blob[covenants.DEP_LEN * j:covenants.DEP_LEN * (j + 1)]
                 t.wit.vtxinwit[1 + j].scriptWitness.stack = leaf_witness(covenants.dep_info(dep), "collect", hstate, dep)

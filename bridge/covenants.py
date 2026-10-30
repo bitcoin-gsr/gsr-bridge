@@ -97,6 +97,34 @@ def lineage(b, cx, names):
     return b
 
 
+def cert_auth(b, cx, cix):
+    """SPEC §5.4 (Q13): the certificate at input cix was paid by a verifier transaction V, whose only input spends
+    output 0 of G_v, a VSPK. Witness items: V (non-witness serialization), G_v's pieces (v5, vi, vn, vo, vr) and the
+    prover key ppk. Consumes them and cix."""
+    b.pick("V", as_="_v").op(OP_HASH256, 1, ["_vtxid"])
+    optx(b, S_IN_TXID, "_ctx", operands=(cix,))
+    eqv(b, "_vtxid", "_ctx")
+    for off, ln, want in ((4, 1, b"\x01"), (37, 4, bytes(4)), (41, 1, b"\x00")):   # one input, G_v:0, no scriptSig
+        substr(b, "V", off, ln, "_f")
+        b.push(want, "_w")
+        eqv(b, "_f", "_w")
+    substr(b, "V", 46, 1, "_vnout")
+    optx(b, S_IN_VOUT, "_c", operands=(cix,))
+    b.top("_c").op(OP_1ADD, 1, ["_c1"]).top("_vnout").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)   # not the change
+
+    def qwant(bx):
+        size_eq(bx, "ppk", 32)
+        bx.push(N_VER, "_N").pick("ppk", as_="_pk")
+        bx.call(M_DT(cx), ["_N", "_pk"], ["_K"])
+        bx.push(VERIFY_ROOT, "_R")
+        bx.call(M_TT(cx), ["_K", "_R"], ["vQwant"])
+    t = parse_grandparent(b, cx, ("v5", "vi", "vn", "vo", "vr"), "v", qwant)
+    substr(b, "V", 5, 32, "_gvt")
+    eqv(b, t, "_gvt")
+    for n in ("V", "v5", "vi", "vn", "vo", "vr", "ppk", cix):
+        b.drop(n)
+    return b
+
 def head_prologue(b, cx):
     """state/config checks; leaves bid on stack."""
     size_eq(b, "state", STATE_LEN)
@@ -191,22 +219,27 @@ def build_freeze_request():
 
 
 SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_total", "wd_hash", "new_root", *LINEAGE_ITEMS, "config", "state"]
+V_ITEMS = ["V", "v5", "vi", "vn", "vo", "vr", "ppk"]
+SHARED_ITEMS = SETTLE_ITEMS[:7] + V_ITEMS + SETTLE_ITEMS[7:]
 
 
-def build_settle(mode, vscript=None):
+def build_settle(mode, vscript=None, shared=False):
     """mode 'op': operator CSFS over pi; 'any': after T_op blocks without settlement.
     vscript: the compressed RISC Zero verifier (bridge/zkproof/verifier_leaf.py). Its proof items sit below the
     settlement items, and it ends the leaf with pi's SHA-256 (the journal digest) as its one extra item on top.
-    None: stand-in, CSFS(osig, pi, ORACLE_PK) with osig as the bottom witness item."""
+    None: stand-in, CSFS(osig, pi, ORACLE_PK) with osig as the bottom witness item.
+    shared (Q13): no verifier; S spends a certificate of the shared verifier transaction V for h = H(IMAGE_ID ‖ pi)
+    at input nd + nr + 1, just before the sponsor (SPEC §5.4)."""
     cx = Ctx()
-    if vscript is not None:
+    if vscript is not None and not shared:
         bodies, vmain = split_decls(vscript)
         for k, body in enumerate(bodies):     # the verifier's macros come first, the settlement's follow
             mm = Macro(f"v{k}", body, 0, 0)
             mm.index = k
             cx.macros.append(mm)
     u64m, u32m = M_U64(cx), M_U32(cx)
-    start = (["osig"] if vscript is None else []) + (["opsig"] if mode == "op" else []) + SETTLE_ITEMS
+    start = (["osig"] if vscript is None and not shared else []) + (["opsig"] if mode == "op" else []) + \
+        (SHARED_ITEMS if shared else SETTLE_ITEMS)
     b = ScriptBuilder(start, cx.macros)
     head_prologue(b, cx)
     substr(b, "config", C_GEN[0], 36, "gen")
@@ -222,8 +255,10 @@ def build_settle(mode, vscript=None):
     b.top("rsz").push(REQ_LEN, "_L").op(OP_DIV, 2, ["nr"])
     b.pick("nd", as_="_a").push(DMAX, "_m").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
     b.pick("nr", as_="_a").push(RMAX, "_m").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
-    b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).push(2, "_2").op(OP_ADD, 2, ["_want"])
+    b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).push(3 if shared else 2, "_2").op(OP_ADD, 2, ["_want"])
     check_count(b, S_NIN, "_want")
+    if shared:
+        b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).op(OP_1ADD, 1, ["cix"])
     substr(b, "config", C_DEPROOT[0], 32, "deproot")
     substr(b, "config", C_REQROOT[0], 32, "reqroot")
 
@@ -351,6 +386,17 @@ def build_settle(mode, vscript=None):
         # T_op blocks since the head was created (relative, review H-2)
         substr(b, "config", C_TOP[0], 4, "top")
         b.op(OP_CHECKSEQUENCEVERIFY, 1, ["top"]).drop("top")
+    if shared:
+        # the certificate for h = H(IMAGE_ID ‖ pi), paid by V (Q13)
+        b.push(IMAGE_ID, "_img").top("pi").op(OP_CAT, 2, ["_c"]).op(OP_SHA256, 1, ["_h"])
+        b.push(N_CERT, "_N").top("_h")
+        substr(b, "config", C_CERTROOT[0], 32, "_R")
+        b.call(M_FORM(cx), ["_N", "_h", "_R"], ["_cspk"])
+        optx(b, S_IN_SPK, "_ispk", operands=("cix",))
+        eqv(b, "_cspk", "_ispk")
+        cert_auth(b, cx, "cix")
+        b.finish()
+        return b.script()
     # STARK_VERIFY: the proof's journal is pi
     if vscript is None:
         b.top("osig", "pi").push(ORACLE_PK, "_opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
@@ -364,6 +410,66 @@ def build_settle(mode, vscript=None):
     b.raw(vmain)                              # leaves exactly 01
     return b.script()
 
+
+# ---------------------------------------------------------------------------
+# Shared verifier transaction V (Q13, SPEC §5.4). One aggregation proof certifies the claims h_j = H(image_id_j ‖ pi_j)
+# of several settlements, of any bridges and modules; V pays each a certificate that its settlement S spends.
+VERIFY_MS = (1, 2, 4, 8, 16, 32)
+
+
+def build_verify(m):
+    """V's leaf for m claims (stand-in verifier). Witness: osig, psig, (h_j, croot_j) for j < m, ppk. The journal is
+    h_1 ‖ … ‖ h_m; output j is the certificate form(N_cert, h_j, croot_j) of CERT_VALUE, output m the change. croot_j,
+    the certificate root of claim j's code version, comes from the witness, so one V serves every module."""
+    cx = Ctx()
+    claims = [x for j in range(m) for x in (f"h{j}", f"r{j}")]
+    b = ScriptBuilder(["osig", "psig", *claims, "ppk"], cx.macros)
+    size_eq(b, "ppk", 32)
+    own_key_check_raw(b, cx, N_VER, "ppk")
+    check_count(b, S_NIN, 1)
+    check_count(b, S_NOUT, m + 1)
+    b.push(b"", "J")
+    for j in range(m):
+        size_eq(b, f"h{j}", 32)
+        size_eq(b, f"r{j}", 32)
+        b.pick(f"h{j}", as_="_h").top("J", "_h").op(OP_CAT, 2, ["J"])
+        b.push(N_CERT, "_N").top(f"h{j}").top(f"r{j}")
+        b.call(M_FORM(cx), ["_N", f"h{j}", f"r{j}"], ["_spk"])
+        optx(b, S_OUT_SPK, "_o", operands=(j,))
+        eqv(b, "_spk", "_o")
+        optx(b, S_OUT_AMT, "_a", operands=(j,))
+        b.push(CERT_VALUE, "_cv")
+        numeq(b, "_a", "_cv")
+    b.top("J").op(OP_SHA256, 1, ["jd"])
+    b.top("osig", "jd").push(ORACLE_PK, "_opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
+    b.top("psig", "ppk").op(OP_CHECKSIG, 2, ["ok"])
+    return b.script()
+
+
+VERIFY_LEAVES = [[(f"verify{m}", build_verify(m)) for m in VERIFY_MS[:2]],
+                 [[(f"verify{m}", build_verify(m)) for m in VERIFY_MS[2:4]],
+                  [(f"verify{m}", build_verify(m)) for m in VERIFY_MS[4:]]]]
+VERIFY_ROOT = c2tree(N_VER, VERIFY_LEAVES).merkle_root
+
+
+def build_cert_with_head():
+    """Witness: hstate, bid, th. A certificate for h = H(IMAGE_ID ‖ H(bid ‖ th)) is spent only beside that bridge's
+    head at input 0, and never as the last input (review H-3: a fake head's 2-input freeze_timeout cannot take it)."""
+    cx = Ctx()
+    b = ScriptBuilder(["hstate", "bid", "th"], cx.macros)
+    size_eq(b, "bid", 32)
+    size_eq(b, "th", 32)
+    size_eq(b, "hstate", STATE_LEN)
+    b.pick("bid", as_="_b").top("th").op(OP_CAT, 2, ["_c"]).op(OP_SHA256, 1, ["_pi"])
+    b.push(IMAGE_ID, "_img").top("_pi").op(OP_CAT, 2, ["_c"]).op(OP_SHA256, 1, ["h"])
+    own_key_check_raw(b, cx, N_CERT, "h")
+    b.drop("h")
+    substr(b, "hstate", 0, 32, "_hb")
+    eqv(b, "bid", "_hb")
+    head_input0_check(b, cx, "hstate")
+    check_index(b, 1, hi_from_end=2)
+    b.finish()
+    return b.script()
 
 FREEZE_TIMEOUT = build_freeze_timeout()
 FREEZE_REQUEST = build_freeze_request()
@@ -443,15 +549,22 @@ def build_req_refund():
 REQ_REFUND = build_req_refund()
 
 
-def use_verifier(vscript=None):
-    """Build the head leaves around a verifier (None: the stand-in), and the deposit and request leaves, which embed
-    HEAD_ROOT. The verifier is a constant of the code version (SPEC §3), like every leaf."""
-    global SETTLE_OP, SETTLE_ANY, HEAD_LEAVES, HEAD_ROOT, DEP_COLLECT, DEP_LEAVES, DEP_ROOT
-    global REQ_WITH_HEAD, REQ_LEAVES, REQ_ROOT
+def use_verifier(vscript=None, image_id=bytes(32)):
+    """Build the head leaves around a verifier (None: the stand-in), and the deposit, request and certificate leaves,
+    which embed HEAD_ROOT. The verifier and the module's image ID (which the shared-verifier claims name; zero for the
+    stand-in) are constants of the code version (SPEC §3), like every leaf."""
+    global IMAGE_ID, SETTLE_OP, SETTLE_ANY, SETTLE_OP_SHARED, SETTLE_ANY_SHARED, HEAD_LEAVES, HEAD_ROOT
+    global DEP_COLLECT, DEP_LEAVES, DEP_ROOT, REQ_WITH_HEAD, REQ_LEAVES, REQ_ROOT, CERT_WITH_HEAD, CERT_LEAVES, CERT_ROOT
+    IMAGE_ID = image_id
     SETTLE_OP, SETTLE_ANY = build_settle("op", vscript), build_settle("any", vscript)
-    HEAD_LEAVES = [[("settle_op", SETTLE_OP), ("settle_any", SETTLE_ANY)],
-                   [("freeze_timeout", FREEZE_TIMEOUT), ("freeze_request", FREEZE_REQUEST)]]
+    SETTLE_OP_SHARED, SETTLE_ANY_SHARED = build_settle("op", shared=True), build_settle("any", shared=True)
+    HEAD_LEAVES = [[("settle_op", SETTLE_OP), ("settle_op_shared", SETTLE_OP_SHARED)],
+                   [[("settle_any", SETTLE_ANY), ("settle_any_shared", SETTLE_ANY_SHARED)],
+                    [("freeze_timeout", FREEZE_TIMEOUT), ("freeze_request", FREEZE_REQUEST)]]]
     HEAD_ROOT = c2tree(N_HEAD, HEAD_LEAVES).merkle_root
+    CERT_WITH_HEAD = build_cert_with_head()
+    CERT_LEAVES = [("with_head", CERT_WITH_HEAD)]
+    CERT_ROOT = c2tree(N_CERT, CERT_LEAVES).merkle_root
     DEP_COLLECT = build_with_head(N_DEP, DEP_LEN, 1, dep_min)
     DEP_LEAVES = [("collect", DEP_COLLECT), ("refund", DEP_REFUND)]
     DEP_ROOT = c2tree(N_DEP, DEP_LEAVES).merkle_root
@@ -480,20 +593,42 @@ def req_info(req):
     return c2tree(datatweak(N_REQ, sha(req)), REQ_LEAVES)
 
 
+def claim(pi):
+    """The shared verifier's claim for a settlement of this code version (Q13)."""
+    return sha(IMAGE_ID + pi)
+
+
+def cert_spk(h, croot=None):
+    return form_spk(N_CERT, h, CERT_ROOT if croot is None else croot)
+
+
+def cert_info(h):
+    return c2tree(datatweak(N_CERT, h), CERT_LEAVES)
+
+
+def vspk(ppk):
+    return form_spk(N_VER, ppk, VERIFY_ROOT)
+
+
+def v_info(ppk):
+    return c2tree(datatweak(N_VER, ppk), VERIFY_LEAVES)
+
+
 # ---------------------------------------------------------------------------
 # Config
 def make_config(gen_txid_hex, gen_vout, operator_pk, T_op, T_freeze, K, D):
     # relative timers are CSV operands: block-based, below 2^16 (the request refund waits 2K)
     assert 0 < T_op < T_freeze < 1 << 16 and 0 < K and 2 * K < 1 << 16 and D <= MODULE.TREE_DMAX
     return (bytes.fromhex(gen_txid_hex)[::-1] + u32(gen_vout) + operator_pk + u32(T_op) + u32(T_freeze) + u32(K)
-            + bytes([D]) + DEP_ROOT + REQ_ROOT)
+            + bytes([D]) + DEP_ROOT + REQ_ROOT + CERT_ROOT)
 
 
 def leaf_sizes():
     return {"settle_op": len(SETTLE_OP), "settle_any": len(SETTLE_ANY), "freeze_timeout": len(FREEZE_TIMEOUT),
             "freeze_request": len(FREEZE_REQUEST), "dep_collect": len(DEP_COLLECT), "dep_refund": len(DEP_REFUND),
             "req_with_head": len(REQ_WITH_HEAD), "req_refund": len(REQ_REFUND), "f_exit": len(F_EXIT),
-            "f_split": len(F_SPLIT)}
+            "f_split": len(F_SPLIT), "settle_op_shared": len(SETTLE_OP_SHARED), "settle_any_shared": len(SETTLE_ANY_SHARED),
+            "cert_with_head": len(CERT_WITH_HEAD), **{f"verify{m}": len(build_verify(m)) for m in VERIFY_MS}}
 
 
 if __name__ == "__main__":

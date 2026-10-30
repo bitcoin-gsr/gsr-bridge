@@ -1,0 +1,147 @@
+{
+ "label": "G_v, V and S weights measured (gsr consensus, stand-in verifier, empty batches); V with the real verifier and the per-settlement figures derived (verifier weight from zkproof_v.json)",
+ "verifier_WU": 306605,
+ "leaf_sizes": {
+  "settle_op": 1673,
+  "settle_any": 1667,
+  "settle_op_shared": 2051,
+  "settle_any_shared": 2045,
+  "cert_with_head": 263,
+  "verify1": 236,
+  "verify2": 315,
+  "verify4": 473,
+  "verify8": 793,
+  "verify16": 1466,
+  "verify32": 2840
+ },
+ "measured": [
+  {
+   "m": 1,
+   "G_v_WU": 616,
+   "V_standin_WU": 1115,
+   "V_standin_varops": 2652762,
+   "S_shared_WU": {
+    "min": 4456,
+    "max": 4456
+   },
+   "S_shared_varops_max": 9982802,
+   "S_solo_standin_WU": 3230
+  },
+  {
+   "m": 2,
+   "G_v_WU": 616,
+   "V_standin_WU": 1434,
+   "V_standin_varops": 3743574,
+   "S_shared_WU": {
+    "min": 4499,
+    "max": 4499
+   },
+   "S_shared_varops_max": 9984578,
+   "S_solo_standin_WU": 3230
+  },
+  {
+   "m": 4,
+   "G_v_WU": 616,
+   "V_standin_WU": 2100,
+   "V_standin_varops": 5923586,
+   "S_shared_WU": {
+    "min": 4587,
+    "max": 4587
+   },
+   "S_shared_varops_max": 9993394,
+   "S_solo_standin_WU": 3230
+  },
+  {
+   "m": 8,
+   "G_v_WU": 616,
+   "V_standin_WU": 3372,
+   "V_standin_varops": 10287402,
+   "S_shared_WU": {
+    "min": 4759,
+    "max": 4759
+   },
+   "S_shared_varops_max": 10005570,
+   "S_solo_standin_WU": 3230
+  },
+  {
+   "m": 16,
+   "G_v_WU": 616,
+   "V_standin_WU": 5949,
+   "V_standin_varops": 19030426,
+   "S_shared_WU": {
+    "min": 5103,
+    "max": 5103
+   },
+   "S_shared_varops_max": 10035378,
+   "S_solo_standin_WU": 3230
+  },
+  {
+   "m": 32,
+   "G_v_WU": 616,
+   "V_standin_WU": 11131,
+   "V_standin_varops": 36577314,
+   "S_shared_WU": {
+    "min": 5791,
+    "max": 5791
+   },
+   "S_shared_varops_max": 10092434,
+   "S_solo_standin_WU": 3230
+  }
+ ],
+ "derived": [
+  {
+   "m": 1,
+   "V_real_WU": 307720,
+   "fixed_WU_per_settlement_shared": 312792,
+   "fixed_WU_per_settlement_solo": 309835,
+   "saving": 1.0,
+   "bridges_settling_per_block_shared": 12,
+   "bridges_settling_per_block_solo": 12
+  },
+  {
+   "m": 2,
+   "V_real_WU": 308039,
+   "fixed_WU_per_settlement_shared": 158826,
+   "fixed_WU_per_settlement_solo": 309835,
+   "saving": 2.0,
+   "bridges_settling_per_block_shared": 25,
+   "bridges_settling_per_block_solo": 12
+  },
+  {
+   "m": 4,
+   "V_real_WU": 308705,
+   "fixed_WU_per_settlement_shared": 81917,
+   "fixed_WU_per_settlement_solo": 309835,
+   "saving": 3.8,
+   "bridges_settling_per_block_shared": 48,
+   "bridges_settling_per_block_solo": 12
+  },
+  {
+   "m": 8,
+   "V_real_WU": 309977,
+   "fixed_WU_per_settlement_shared": 43583,
+   "fixed_WU_per_settlement_solo": 309835,
+   "saving": 7.1,
+   "bridges_settling_per_block_shared": 91,
+   "bridges_settling_per_block_solo": 12
+  },
+  {
+   "m": 16,
+   "V_real_WU": 312554,
+   "fixed_WU_per_settlement_shared": 24676,
+   "fixed_WU_per_settlement_solo": 309835,
+   "saving": 12.6,
+   "bridges_settling_per_block_shared": 162,
+   "bridges_settling_per_block_solo": 12
+  },
+  {
+   "m": 32,
+   "V_real_WU": 317736,
+   "fixed_WU_per_settlement_shared": 15740,
+   "fixed_WU_per_settlement_solo": 309835,
+   "saving": 19.7,
+   "bridges_settling_per_block_shared": 254,
+   "bridges_settling_per_block_solo": 12
+  }
+ ]
+}
