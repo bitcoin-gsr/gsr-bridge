@@ -39,10 +39,11 @@ own. Numbers are estimates unless marked *measured*.
 - **Notes and Shielded CSV buy privacy, not bytes.**
 - **Exits differ by module.** The bridge is generic, its exit guarantee is not: it is only as strong as the
   module's on-chain data.
-- **The fixed cost dominates.** At about 11 WU per payment, the 306,605 WU verifier (77% of a full
-  settlement) is most of the cost. Q13–Q15 address it.
-- **Proving is the next limit.** A transfer is 394k cycles, 15 s on an M4 Pro with Metal, so a full block
-  (8,066 transfers) every block needs about 200 of them (*measured* cycles, derived machines).
+- **The fixed cost matters for small batches.** At about 11 WU per payment the verifier (306,605 WU) is 77% of a
+  400 kWU settlement, but 8% of a block-sized one; 400 kWU is policy, and a 3.68 MB-DA settlement passes consensus
+  (*measured*). Q13–Q15 address the fixed cost.
+- **Proving is the limit.** A transfer is 394k cycles, 15 s on an M4 Pro with Metal, so a block-sized settlement
+  (≈ 329,000 transfers) every block needs about 8,300 of them (*measured* cycles, derived machines).
 
 ## Build order
 
@@ -50,7 +51,7 @@ own. Numbers are estimates unless marked *measured*.
    account rollup is `accounts.py` plus `zkproof/core`. Every leaf script is byte-identical to before.
 2. **Compact rollup** (done, `measurements/compact_rollup.json`).
    - Q12: the guest takes only the touched leaves; cycles no longer grow with the number of accounts.
-   - Q5: diff-encoded data; 920 → 8,066 transfers per block for one bridge.
+   - Q5: diff-encoded data; 920 → 8,066 transfers per 400 kWU settlement, ≈ 329,000 per block-sized one.
 3. **Q13**, the shared verifier.
 4. **`rescue`, then a second module**, Intmax2 style or notes.
    - Notes would follow Ekrem's `sha256-notes` branch: join-split 148k cycles, 26 s on the CPU (*measured*

@@ -5,13 +5,17 @@ measurements/scalability.json:
   batch items;
 - Q5, diff-encoded on-chain data: the DA the program writes for 920 transfers in trees of 16,000 and 1,000,000
   accounts and for a settlement that fills the room, and stand-in settlement weights (gsr consensus code) to show
-  that S grows by the DA's bytes.
+  that S grows by the DA's bytes;
+- a block-sized settlement: 400 kWU per transaction is policy, not consensus. Consensus allows 4 MB stack elements
+  in 0xc2 leaves and 4 MWU blocks, so a stand-in settlement whose DA fills a block with the real verifier is checked
+  with the consensus code.
 Derived: proving time per transfer with the M4 Pro seconds per segment from scalability.json; transfers per block.
 Writes measurements/compact_rollup.json.
 
   DYLD_LIBRARY_PATH=bridge/zkproof/build/capnp-shim python3 bridge/measure/compact_rollup.py
       (after `RISC0_SKIP_METAL=1 cargo build --release` in bridge/zkproof)
 """
+import dataclasses
 import json
 import random
 import sys
@@ -24,12 +28,14 @@ import accounts  # noqa: E402
 import difftest as dt  # noqa: E402
 import ledger  # noqa: E402
 import measure_costs  # noqa: E402
+import transactions  # noqa: E402
 from gsrlib import measure_txs, sha  # noqa: E402
 from test_framework.key import sign_schnorr  # noqa: E402
 
 M = BRIDGE.parent / "measurements"
 CASES = BRIDGE / "zkproof/build/cases/compact"
 BLOCK_S, T_OP = 600, 144
+BLOCK_WEIGHT = 4_000_000
 OLD_DA_PER_ACCOUNT = 48          # idx u32 ‖ pk ‖ bal u64 ‖ nonce u32, before Q5
 
 
@@ -163,10 +169,33 @@ def da_measure(room):
     return rows, tx
 
 
+def block_sized(settle_real, verifier_wu):
+    """A stand-in settlement whose DA fills a block once the real verifier's weight is added (random bytes: Script
+    only hashes the DA), checked with gsr consensus code."""
+    ws = {n: measure_costs.wallet(n) for n in ("creator", "sponsor")}
+    b = transactions.Bridge(24, 3, 6, 4)
+    t0 = ledger.AccountTree(24)
+    t0.set(0, measure_costs.l2("creator")[1], 10_000, 0)
+    b.genesis(ws["creator"], t0, height=100)
+    _, tr = ledger.run_program(b.bid, b.head.tree, b.head.utxo.value, 0, ledger.Batch(beneficiary=dt.BENEF))
+    n = BLOCK_WEIGHT - settle_real - 10_000                 # leave 10 kWU for the coinbase and header
+    tr = dataclasses.replace(tr, da=random.Random(7).randbytes(n))
+    S, Ss, _ = b.settle_tx(tr, [], [], ws["sponsor"], height=101, new_tree=b.head.tree)
+    r = measure_txs([(S, Ss)])[0]
+    assert "error" not in r, r
+    row = {"da_bytes": n, "standin_weight": S.get_weight(), "standin_varops": r["varops"], "standin_budget": r["budget"],
+           "weight_with_real_verifier": S.get_weight() + verifier_wu}
+    print("  block-sized", row, flush=True)
+    return row
+
+
 def main():
     sc = json.loads((M / "scalability.json").read_text())
     rows, per = measure()
     da_rows, da_tx = da_measure(sc["l1_one_bridge"]["room_WU"])
+    zv = json.loads((M / "zkproof_v.json").read_text())
+    verifier_wu = zv["real_settle"]["weight"] - zv["standin_settle"]["weight"]
+    big_s = block_sized(zv["real_settle"]["weight"], verifier_wu)
     seg_s, cps = sc["proving"]["seconds_per_segment"], sc["proving"]["user_cycles_per_segment"]
     old = sc["cycles_model"]
     tx = per["transfer_existing_D24"]
@@ -210,15 +239,31 @@ def main():
             "between_existing_accounts": round(between * tx / cps * seg_s["metal"] / BLOCK_S),
             "to_a_new_account": round(to_new * per["transfer_new"] / cps * seg_s["metal"] / BLOCK_S)},
     }
+    # Without the 400 kWU policy limit: one settlement may fill a block (consensus, measured above with the stand-in).
+    croom = BLOCK_WEIGHT - zv["real_settle"]["weight"] - 10_000
+    cb = int(croom // (2 * e))
+    consensus = {
+        "block_sized_settlement": big_s,
+        "room_WU": croom,
+        "transfers_per_block_between_existing_accounts": cb,
+        "transfers_per_second": round(cb / BLOCK_S),
+        "transfers_per_block_to_a_new_account": int(croom // (nr["bytes_per_existing_account"] + nw)),
+        "WU_per_transfer": round(BLOCK_WEIGHT / cb, 1),
+        "vs_base_layer_payments_per_block": round(cb / sc["base_layer"]["payments_per_block"], 1),
+        "m4_pros_metal_to_prove_it_every_block": round(cb * tx / cps * seg_s["metal"] / BLOCK_S),
+        "note": "derived from the measured bytes per record at 1M accounts; a block's worth of changes is denser, so "
+                "index gaps shrink and this is a lower bound on the DA side",
+    }
     out = {"label": "guest cycles measured (bridge-host exec); DA measured (program output) and S weights measured "
                     "(gsr consensus, stand-in verifier); hours, machines and transfers per block derived",
            "image_id": dt.subprocess.run([str(dt.HOST), "id"], capture_output=True, text=True).stdout.strip(),
            "cycles_measured": rows, "cycles_per_item": per, "q12_before_after": derived,
-           "da_measured": da_rows, "settlement_vs_da": da_tx, "q5_before_after": q5}
+           "da_measured": da_rows, "settlement_vs_da": da_tx, "q5_before_after": q5, "consensus_limit": consensus}
     (M / "compact_rollup.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(per, indent=1))
     print(json.dumps(derived, indent=1))
     print(json.dumps(q5, indent=1))
+    print(json.dumps(consensus, indent=1))
 
 
 if __name__ == "__main__":

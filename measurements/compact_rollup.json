@@ -289,5 +289,22 @@
    "between_existing_accounts": 203,
    "to_a_new_account": 62
   }
+ },
+ "consensus_limit": {
+  "block_sized_settlement": {
+   "da_bytes": 3680180,
+   "standin_weight": 3683380,
+   "standin_varops": 153570425,
+   "standin_budget": 36831000000,
+   "weight_with_real_verifier": 3989985
+  },
+  "room_WU": 3680180,
+  "transfers_per_block_between_existing_accounts": 329175,
+  "transfers_per_second": 549,
+  "transfers_per_block_to_a_new_account": 85446,
+  "WU_per_transfer": 12.2,
+  "vs_base_layer_payments_per_block": 50.7,
+  "m4_pros_metal_to_prove_it_every_block": 8303,
+  "note": "derived from the measured bytes per record at 1M accounts; a block's worth of changes is denser, so index gaps shrink and this is a lower bound on the DA side"
  }
 }
