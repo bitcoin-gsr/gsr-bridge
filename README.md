@@ -25,7 +25,8 @@ The answer and its evidence are in [docs/REPORT.md](docs/REPORT.md).
 | `docs/notes/` | Research notes on the GSR BIPs, Ekrem's verifiers and comparable systems |
 | [bridge/](bridge/README.md) | The implementation: covenant scripts, the ledger (side system), transactions, end-to-end runs |
 | [bridge/zkproof/](bridge/zkproof/README.md) | The ledger transition proven with RISC Zero (Rust), and V with the real verifier bound to the proof |
-| [bridge/stark_verifier/](bridge/stark_verifier/README.md) | The STARK verifiers ported to gsr-net Script, and their macro compression |
+| [bridge/stark_verifier/](bridge/stark_verifier/README.md) | Ekrem's STARK verifiers (RISC Zero, Stwo) ported to gsr-net Script, for measurement |
+| [wallet/](wallet/README.md) | A local web playground: Alice, Bob and the operator on a private regtest node, with the test stand-in or real RISC Zero proofs |
 | `measurements/` | JSON results cited in the docs |
 
 ## Where the code comes from
@@ -33,8 +34,9 @@ The answer and its evidence are in [docs/REPORT.md](docs/REPORT.md).
 | Code | Origin |
 |---|---|
 | `bridge/*.py` | Written here. Built on Bitcoin Core's functional-test framework (`test_framework`) from the gsr-net tree (`core/gsr/gsr-net/test/functional`), imported read-only. Consensus measurements run gsr's `test_bitcoin` vector runner. |
-| `bridge/stark_verifier/` | Converts the committed verifier spends of [ekrembal/gsr-stark-verifier](https://github.com/ekrembal/gsr-stark-verifier) @ e555d6c (Stwo and RISC Zero) from jmoik gsr-full @ d279905 to gsr-net. The proof data is copied byte for byte; the converter and the macro compressor are written here. |
-| `bridge/zkproof/core`, `methods/guest` | Written here: a Rust port of `bridge/ledger.py::run_program`, kept byte-identical by `difftest.py`. |
+| `bridge/stark_verifier/` | Converts the committed verifier spends of [ekrembal/gsr-stark-verifier](https://github.com/ekrembal/gsr-stark-verifier) @ e555d6c (Stwo and RISC Zero) from jmoik gsr-full @ d279905 to gsr-net. The proof data is copied byte for byte; the converter is written here. |
+| `bridge/zkproof/core`, `methods/guest` | Written here: the side-system program in Rust. The guest proves it; `bridge/ledger.py::run_program` runs it natively. |
+| Verifier compression | gsr-tooling (`projects/gsr-tooling` @ 6bafd3b): `gsr anchor` + `gsr compress`, called by `bridge/gsrlib.py::gsr_compress`. |
 | `bridge/zkproof` V leaf | The verifier generator and covenant-mode claim builder come from gsr-stark-verifier's `risc0-succinct/tools` (`generate.py`), imported read-only from the local checkout (8ce0bde at the time of the runs). The PI binding (`BridgeStatement`) is written here. |
 | `bridge/zkproof` prover | RISC Zero v3.0.6 with gsr-stark-verifier's `risc0-succinct/risc0-v3.0.6.patch`, checked out at `projects/risc0-stock`. It uses RISC Zero's sha2, k256 and crypto-bigint forks. `Cargo.lock` started from gsr-stark-verifier's `privacy-rollup/prover`. |
 | `bridge/zkproof` twin fixture | privacy-rollup's committed `full-joinsplit` receipt (in gsr-stark-verifier), used only to measure varops before our own receipt existed. |
@@ -48,8 +50,8 @@ Requirements, all used read-only:
 - `projects/risc0-stock`, for `bridge/zkproof`.
 
 ```sh
-python3 bridge/test_offline.py          # 51 consensus cases + 5 program checks, no node
-python3 bridge/live_runs.py regtest     # end-to-end on a private regtest node (stand-in verifier)
+python3 bridge/runs/test_offline.py        # 51 consensus cases + 5 program checks, no node
+python3 bridge/runs/live_runs.py regtest    # end-to-end on a private regtest node (test stand-in verifier)
 ```
 
 The real-proof runs are in [bridge/zkproof/README.md](bridge/zkproof/README.md).
@@ -73,11 +75,14 @@ The reviews in `docs/reviews/` were written before the rename and use the old na
 | `sidesys.py` | `ledger.py` |
 | `txs.py` | `transactions.py` |
 | `sbuild.py` | `script_builder.py` |
-| `run_live.py` | `live_runs.py` |
-| `real_v.py` | `measure_verifier_tx.py` |
-| `kernels.py` | `field_kernels.py` |
-| `verify_optx.py` | `check_optx_opcode.py` |
+| `run_live.py` | `runs/live_runs.py` |
+| `real_v.py` | `measure/measure_verifier_tx.py` |
+| `kernels.py` | `field_kernels.py` (removed on 2026-10-30; in git at 068d104) |
+| `verify_optx.py` | `check_optx_opcode.py` (removed on 2026-10-30; in git at 068d104) |
 | `guest/v_leaf.py`, `regtest_real.py`, `live_real.py` | `zkproof/verifier_leaf.py`, `regtest_one_batch.py`, `regtest_all_runs.py` |
 | `Tree`, `WNode`, `Reject`, `HeadPos`, `Frozen`, `Net`, `B` | `AccountTree`, `WithdrawalNode`, `BatchRejected`, `Head`, `FrozenPool`, `Network`, `ScriptBuilder` |
 | `measurements/guest_*.json` | `measurements/zkproof_*.json` |
+| `measurements/real_v.json`, `kernels.json`, `verifier_port.json` | `measure_verifier_tx.json`, `field_kernels.json`, `stark_verifier.json` |
+| `bridge/test_offline.py`, `live_runs.py` | `bridge/runs/` |
+| `bridge/measure_costs.py`, `amortize.py`, `measure_verifier_tx.py` | `bridge/measure/` |
 | root `*.md`, `round1/`, `round2/`, `notes/` | `docs/`, `docs/reviews/round1/`, `docs/reviews/round2/`, `docs/notes/` |

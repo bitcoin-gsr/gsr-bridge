@@ -1,7 +1,7 @@
 """2c: idx == 0 after the path loop (I-3) at depths 0, 3, 8 for exit and exit_owner; version pin (I-2)."""
 import sys
 sys.dont_write_bytecode = True
-sys.path.insert(0, "/Users/julian/Code/bitcoin/projects/gsr-trustless-bridge/bridge")
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[4] / "bridge"))
 import covenants
 import ledger
 import transactions

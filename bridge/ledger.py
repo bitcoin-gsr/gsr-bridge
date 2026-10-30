@@ -1,22 +1,21 @@
-"""Side system for gsr-bridge/v1: account sum-tree, state-transition program, withdrawal
-trees, DA blob, public input T and the stand-in prover.
+"""Side system for gsr-bridge/v1, Python side: account sum-tree, L2 messages, withdrawal trees, DA replay,
+public input T and the stand-in prover.
 
-The program here is what a STARK guest would execute; `prove()` stands in for the
-STARK prover by having ORACLE_SK sign PI after the program accepted the batch.
+The state-transition program itself is Rust (`bridge/zkproof/core`, the code the guest proves);
+`run_program` runs it natively. `prove()` is the stand-in for the STARK prover used by the offline suite
+and the stand-in runs: ORACLE_SK signs PI after the program accepted the batch.
 """
+import json
+import subprocess
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from covenants import (EMPTY_LEAF, leaf_hash, node_hash, u32, u64, w_spk, ORACLE_SK, DEP_LEN, REQ_LEN)
-from gsrlib import sha, sign_schnorr, compute_xonly_pubkey
-from test_framework.key import verify_schnorr
+from gsrlib import sha, sign_schnorr
 
-FANOUT = 8
 DUST = 330                 # P2TR dust threshold; also used for P2WPKH/P2WSH payouts
-
-
-def standard_dest(spk):
-    """Payout scripts the program accepts (review M-3): P2WPKH, P2WSH, P2TR."""
-    return (len(spk) == 22 and spk[:2] == b"\x00\x14") or (len(spk) == 34 and spk[:2] in (b"\x00\x20", b"\x51\x20"))
+ZK = Path(__file__).resolve().parent / "zkproof"
+NATIVE = ZK / "target/release/examples/ledger"
 
 
 class AccountTree:
@@ -141,27 +140,26 @@ class WithdrawalNode:
         return sum(a for a, _ in self.outs)
 
 
-def build_wtree(wds):
-    """wds: [(amount, spk)] -> root WithdrawalNode (fan-out FANOUT)."""
-    level = [(a, s, None) for a, s in wds]
-    while True:
-        if len(level) <= FANOUT:
-            return WithdrawalNode([(a, s) for a, s, _ in level], [c for _, _, c in level])
-        nxt = []
-        for i in range(0, len(level), FANOUT):
-            chunk = level[i:i + FANOUT]
-            n = WithdrawalNode([(a, s) for a, s, _ in chunk], [c for _, _, c in chunk])
-            nxt.append((n.total, w_spk(n.kh), n))
-        level = nxt
-
-
-def wtree_layout(root):
-    out, q = b"", [root]
-    while q:
-        n = q.pop(0)
-        out += bytes([len(n.outs)]) + b"".join(u64(a) + bytes([len(s)]) + s for a, s in n.outs)
-        q += [c for c in n.children if c is not None]
-    return out
+def parse_wtree(layout):
+    """The withdrawal tree from its DA layout: breadth-first `k u8 ‖ (amount u64 ‖ spk_len u8 ‖ spk)*` per node."""
+    nodes, off = [], 0
+    while off < len(layout):
+        k, off, outs = layout[off], off + 1, []
+        for _ in range(k):
+            n = layout[off + 8]
+            outs.append((int.from_bytes(layout[off:off + 8], "little"), layout[off + 9:off + 9 + n]))
+            off += 9 + n
+        nodes.append(WithdrawalNode(outs))
+    if not nodes:
+        return None
+    nxt = 1                      # children follow in breadth-first order; an internal output pays the child's W form
+    for node in nodes:
+        for _, spk in node.outs:
+            child = nodes[nxt] if nxt < len(nodes) and spk == w_spk(nodes[nxt].kh) else None
+            node.children.append(child)
+            nxt += child is not None
+    assert nxt == len(nodes), "withdrawal-tree layout"
+    return nodes[0]
 
 
 # ---------------------------------------------------------------------------
@@ -206,6 +204,7 @@ class Transition:
 
 
 def credit(tree, pk, amount):
+    """The program's credit rule, for building genesis trees and previewing batches before signing."""
     if pk in tree.by_pk and tree.by_pk[pk] in tree.leaves:
         i = tree.by_pk[pk]
         p, b, n = tree.leaves[i]
@@ -221,73 +220,52 @@ def sweep(bal, amount):
     return bal if 0 < bal - amount < DUST else amount
 
 
+def lp(b):
+    return u32(len(b)) + b
+
+
+def encode(bridges):
+    """Program input (`bridge_core::parse`): [(bid, tree, old_value, seq, batch)] -> bytes."""
+    out = u32(len(bridges))
+    for bid, tree, old_value, seq, batch in bridges:
+        leaves = sorted(tree.leaves.items())
+        out += bid + bytes([tree.D]) + u64(old_value) + u32(seq)
+        out += u32(len(leaves)) + b"".join(u32(i) + pk + u64(bal) + u32(n) for i, (pk, bal, n) in leaves)
+        out += u32(len(batch.deposits)) + b"".join(op + u64(a) + lp(d) for op, a, d in batch.deposits)
+        out += u32(len(batch.transfers)) + b"".join(u32(f) + to + u64(a) + u32(n) + s for f, to, a, n, s in batch.transfers)
+        out += u32(len(batch.withdrawals)) + b"".join(u32(f) + u64(a) + lp(d) + u32(n) + s
+                                                      for f, a, d, n, s in batch.withdrawals)
+        out += u32(len(batch.requests)) + b"".join(op + u64(b) + lp(r) for op, b, r in batch.requests)
+        out += batch.beneficiary
+    return out
+
+
+_built = False
+
+
+def native(raw):
+    """Run the program natively (`core/examples/ledger.rs`) on an encoded input; returns its JSON result."""
+    global _built
+    if not _built:           # once per process; a no-op when the binary is current
+        subprocess.run(["cargo", "build", "--release", "-q", "-p", "bridge-core", "--example", "ledger"], cwd=ZK, check=True)
+        _built = True
+    return json.loads(subprocess.run([str(NATIVE), "-"], input=raw, capture_output=True, check=True).stdout)
+
+
 def run_program(bid, tree, old_value, seq, batch):
-    """Execute a batch; return (new_tree, Transition). Raises BatchRejected for an invalid batch."""
-    if tree.total() != old_value:
-        raise BatchRejected("old value mismatch")
+    """Execute a batch with the program; return (new_tree, Transition). Raises BatchRejected for an invalid batch."""
+    r = native(encode([(bid, tree, old_value, seq, batch)]))
+    if not r["ok"]:
+        raise BatchRejected(r["error"])
+    out = r["bridges"][0]
+    T, da = bytes.fromhex(out["t_rest"]), bytes.fromhex(out["da"])
     t = tree.copy()
-    before = dict(t.leaves)
-    wds = []
-    dep_recs = b""
-    dsum = 0
-    for op, amt, dep in batch.deposits:
-        if dep[0:32] != bid:
-            raise BatchRejected("deposit for another bridge")
-        credit(t, dep[32:64], amt)
-        dep_recs += op + u64(amt) + dep
-        dsum += amt
-    for frm, to_pk, amount, nonce, sig in batch.transfers:
-        pk, bal, n = t.leaves[frm]
-        if nonce != n or bal < amount or not verify_schnorr(pk, sig, transfer_msg(bid, frm, to_pk, amount, nonce)):
-            raise BatchRejected("bad transfer")
-        t.set(frm, pk, bal - amount, n + 1)
-        credit(t, to_pk, amount)
-    for frm, amount, dest, nonce, sig in batch.withdrawals:
-        pk, bal, n = t.leaves[frm]
-        if nonce != n or bal < amount or not verify_schnorr(pk, sig, withdraw_msg(bid, frm, amount, dest, nonce)):
-            raise BatchRejected("bad withdrawal")
-        if amount < DUST or not standard_dest(dest):
-            raise BatchRejected("non-standard withdrawal")
-        amount = sweep(bal, amount)
-        t.set(frm, pk, bal - amount, n + 1)
-        wds.append((amount, dest))
-    req_recs = b""
-    rsum = 0
-    results = []
-    for op, bond, req in batch.requests:
-        rbid, pk, amount, nonce, dest, sig, body = parse_req(req)
-        ok = (rbid == bid and req[76] <= 34 and standard_dest(dest) and amount >= DUST
-              and verify_schnorr(pk, sig, sha(b"gsr-bridge/v1/request" + body)))
-        i = t.by_pk.get(pk)
-        if ok and i is not None and i in t.leaves:
-            p, bal, n = t.leaves[i]
-            ok = nonce == n and bal >= amount
-        else:
-            ok = False
-        if ok:
-            amount = sweep(bal, amount)
-            t.set(i, p, bal - amount, n + 1)
-            wds.append((amount, dest))
-        results.append("honoured" if ok else "rejected")
-        req_recs += op + u64(bond) + req
-        rsum += bond
-    if rsum:
-        credit(t, batch.beneficiary, rsum)
-    wtree = build_wtree(wds) if wds else None
-    wd_total = sum(a for a, _ in wds)
-    wd_kh = wtree.kh if wtree else bytes(33)
-    new_value = old_value + dsum + rsum - wd_total
-    if t.total() != new_value:
-        raise BatchRejected("value mismatch")
-    changed = sorted(i for i in t.leaves if before.get(i) != t.leaves[i])
-    # every balance is 0 or at least DUST, so every exit/split leftover output is standard (review 2b M-1)
-    if any(0 < t.leaves[i][1] < DUST for i in changed):
-        raise BatchRejected("dust balance")
-    da = u32(len(changed)) + b"".join(u32(i) + t.leaves[i][0] + u64(t.leaves[i][1]) + u32(t.leaves[i][2]) for i in changed)
-    da += wtree_layout(wtree) if wtree else b""
-    tr = Transition(tree.root()[0], t.root()[0], old_value, new_value, seq, sha(dep_recs), sha(req_recs), wd_kh, wd_total,
-                    da, batch.beneficiary, wtree, b"".join(d for _, _, d in batch.deposits),
-                    b"".join(r for _, _, r in batch.requests), results)
+    wtree = parse_wtree(apply_leaves(t, da))
+    num = lambda a, b: int.from_bytes(T[a:b], "little")  # noqa: E731
+    tr = Transition(T[0:32], T[32:64], num(64, 72), num(72, 80), num(80, 84), T[84:116], T[116:148], T[148:181],
+                    num(181, 189), da, T[221:253], wtree, b"".join(d for _, _, d in batch.deposits),
+                    b"".join(q for _, _, q in batch.requests), ["honoured" if h else "rejected" for h in out["honoured"]])
+    assert tr.T_rest() == T and tr.th().hex() == out["th"] and t.root()[0] == tr.new_root
     return t, tr
 
 
@@ -306,17 +284,18 @@ def leaves_blob(tree, idxs=None):
     return u32(len(idxs)) + b"".join(u32(i) + tree.leaves[i][0] + u64(tree.leaves[i][1]) + u32(tree.leaves[i][2]) for i in idxs)
 
 
+def apply_leaves(t, da):
+    """Apply the changed leaves at the start of a DA blob to t; return the rest (the withdrawal-tree layout)."""
+    n = int.from_bytes(da[0:4], "little")
+    for k in range(n):
+        r = da[4 + 48 * k:52 + 48 * k]
+        t.set(int.from_bytes(r[0:4], "little"), r[4:36], int.from_bytes(r[36:44], "little"), int.from_bytes(r[44:48], "little"))
+    return da[4 + 48 * n:]
+
+
 def replay_da(D, das):
     """Rebuild the account tree from DA blobs alone (users' recovery path, SPEC §8)."""
     t = AccountTree(D)
     for da in das:
-        n = int.from_bytes(da[0:4], "little")
-        off = 4
-        for _ in range(n):
-            i = int.from_bytes(da[off:off + 4], "little")
-            pk = da[off + 4:off + 36]
-            bal = int.from_bytes(da[off + 36:off + 44], "little")
-            nonce = int.from_bytes(da[off + 44:off + 48], "little")
-            t.set(i, pk, bal, nonce)
-            off += 48
+        apply_leaves(t, da)
     return t

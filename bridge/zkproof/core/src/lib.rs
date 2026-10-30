@@ -358,6 +358,8 @@ pub struct Transition {
     /// pi = H(bridge_id ‖ th) = H(c) with c = bridge_id ‖ th (SPEC §4.6, §5.1)
     pub pi: [u8; 32],
     pub honoured: Vec<bool>,
+    /// The DA blob (SPEC §8): changed leaves, then the withdrawal-tree layout. Its hash is in t_rest.
+    pub da: Vec<u8>,
 }
 
 pub fn run_program(b: &BridgeBatch) -> R<Transition> {
@@ -477,7 +479,7 @@ pub fn run_program(b: &BridgeBatch) -> R<Transition> {
         t_rest.extend_from_slice(p);
     }
     let th = sha(&[&t_rest]);
-    Ok(Transition { pi: sha(&[bid, &th]), th, t_rest, honoured })
+    Ok(Transition { pi: sha(&[bid, &th]), th, t_rest, honoured, da })
 }
 
 // ---------------------------------------------------------------------------------------------

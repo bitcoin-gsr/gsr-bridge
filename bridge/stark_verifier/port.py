@@ -5,7 +5,7 @@
   python3 port.py gsrnet-fund        fund each converted P2TR on gsr-net (small sendtoaddress from wallet "miner")
   python3 port.py gsrnet-accept      testmempoolaccept the big spends on gsr-net (never broadcast)
   python3 port.py regtest            private regtest node (rpc 28543 / p2p 28544): fund, broadcast, mine
-  python3 port.py all                all of the above, then write measurements/verifier_port.json
+  python3 port.py all                all of the above, then write measurements/stark_verifier.json
 
 The witness stack items (proof data) are copied unchanged from the committed gsr-full spends;
 only the tapscript (converted by convert.py), the control block and the funding outpoint change.
@@ -24,11 +24,10 @@ from gsrlib import (COIN, CScript, CTxOut, GSRNET, GSRNET_WALLET, NUMS, Regtest,
 import convert  # noqa: E402
 from tapscript import parse_tx  # noqa: E402
 
-_SP = "/private/tmp/claude-501/-Users-julian-Code-bitcoin/5b5decdd-3580-4e00-b5f6-977fa90c9f95/scratchpad"
-EXT = Path(os.environ.get("VP_EXT", _SP + "/ext/gsr-stark-verifier"))   # clone of ekrembal/gsr-stark-verifier @ e555d6c
-SCRATCH = Path(os.environ.get("VP_SCRATCH", _SP + "/vp"))                # state.json + regtest datadir
+EXT = Path(os.environ.get("VP_EXT", gsrlib.SV))                 # ekrembal/gsr-stark-verifier; only if fixtures/ is missing
+SCRATCH = Path(os.environ.get("VP_SCRATCH", gsrlib.BUILD / "vp"))  # state.json + regtest datadir
 STATE = SCRATCH / "state.json"
-OUT_JSON = HERE.parent.parent / "measurements/verifier_port.json"
+OUT_JSON = HERE.parent.parent / "measurements/stark_verifier.json"
 
 FIX = HERE / "fixtures"   # copies of the two committed spends (MIT, see fixtures/README.md)
 SPENDS = {

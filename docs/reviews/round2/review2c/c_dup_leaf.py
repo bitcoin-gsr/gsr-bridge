@@ -1,7 +1,7 @@
 """2c: residual of I-1 - identical (pk, bal, nonce) leaves at two indices share one exit_owner signature."""
 import sys
 sys.dont_write_bytecode = True
-sys.path.insert(0, "/Users/julian/Code/bitcoin/projects/gsr-trustless-bridge/bridge")
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[4] / "bridge"))
 import covenants
 import ledger
 import transactions

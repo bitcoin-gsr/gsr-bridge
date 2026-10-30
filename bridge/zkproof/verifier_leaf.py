@@ -14,7 +14,7 @@ image and these certificates. IMAGE_ID and the control constants (control ID, pa
 stock inner control root a54dc85a…1f56) are compile-time constants of the leaf.
 
 Leaf layout (gsr-net, Tapleaf 0xc2):  macro declarations (verifier, then bridge) ‖ PI prefix ‖ verifier main ‖
-DROP + FROMALT×(m+2) ‖ certificate-output checks + prover CHECKSIG (as measure_verifier_tx.py / bridge.build_verify).
+DROP + FROMALT×(m+2) ‖ certificate-output checks + prover CHECKSIG (as measure/measure_verifier_tx.py / covenants.build_verify).
 The PI prefix computes PI from c_1..c_m, moves psig, c_j, ppk to the altstack and leaves PI on top of the
 proof items, where the verifier takes it as its one extra item.
 
@@ -39,19 +39,18 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
-PROTO = HERE.parent
-SV = Path("/Users/julian/Code/bitcoin/projects/gsr-stark-verifier")
+BRIDGE = HERE.parent
+sys.path.insert(0, str(BRIDGE))
+from gsrlib import RISC0, SV  # noqa: E402  (RISC0: v3.0.6 + risc0-v3.0.6.patch only)
 R0T = SV / "risc0-succinct/tools"
-RISC0 = Path("/Users/julian/Code/bitcoin/projects/risc0-stock")   # v3.0.6 + risc0-v3.0.6.patch only
 METER = SV / "recursive-stwo/build/harness/gsr-meter"
-sys.path[:0] = [str(R0T), str(PROTO)]   # risc0-succinct/tools first: it has its own compress.py
-import compress  # noqa: E402  (risc0-succinct)
+sys.path.insert(0, str(R0T))
 import generate as g  # noqa: E402
 import reference as ref  # noqa: E402
 from gsr import read_compact  # noqa: E402
 import covenants  # noqa: E402
-from gsrlib import (CScript, CTxOut, LEAF_VERSION_0XC2, TaprootSignatureHash, c2tree, datatweak, leaf_witness,  # noqa: E402
-                    measure_tx, new_tx, sha, sign_schnorr)
+from gsrlib import (CScript, CTxOut, LEAF_VERSION_0XC2, TaprootSignatureHash, c2tree, datatweak, gsr_compress,  # noqa: E402
+                    leaf_witness, measure_tx, new_tx, sha, sign_schnorr)
 from script_builder import ScriptBuilder, Macro, compact  # noqa: E402
 
 OP_0, OP_PICK, OP_SHA256, OP_CAT, OP_SWAP, OP_TOALT, OP_FROMALT, OP_DROP = 0x00, 0x79, 0xA8, 0x7E, 0x7C, 0x6B, 0x6C, 0x75
@@ -110,20 +109,13 @@ def statement_receipt(image_id: bytes, journal: bytes, inner_control_root: str |
 
 
 def verifier(stmt):
-    """Generate and compress the verifier for `stmt`; compressed scripts are cached by input hash."""
+    """Generate the verifier for `stmt`, address its deep stack reads from the bottom (`gsr anchor`) and compress it
+    with macros (`gsr compress`); results are cached by the plain script's hash."""
     gen = g.Gen(stmt, ref.load_circuit())
     first = gen.generate()[1]
     script, info = gen.generate(first["accesses"], first["pool"])
     code = bytes(script.code)
-    cache = BUILD / f"compressed-{sha(code).hex()[:16]}.hex"
-    if cache.exists():
-        out = bytes.fromhex(cache.read_text())
-        cinfo = json.loads(cache.with_suffix(".json").read_text())
-    else:
-        out, cinfo = compress.compress(code)
-        BUILD.mkdir(exist_ok=True)
-        cache.write_text(out.hex())
-        cache.with_suffix(".json").write_text(json.dumps(cinfo))
+    out, cinfo = gsr_compress(code, BUILD)
     return gen, out, {"uncompressed_bytes": len(code), **cinfo}
 
 
@@ -222,13 +214,6 @@ def image_id():
                                         text=True, check=True).stdout.strip())
 
 
-def example_cs():
-    """c_j of the first recorded test_offline batch (lifecycle S1) and, for m = 2, a second bridge's."""
-    d = json.loads((PROTO.parent / "measurements/zkproof_difftest.json").read_text())
-    rows = [r for r in d["cases"] if r.get("journal_equal")]
-    return rows
-
-
 def measure():
     BUILD.mkdir(exist_ok=True)
     img = image_id()
@@ -257,9 +242,9 @@ def measure():
                    "gsrnet_vector_runner": r, "gsr_meter": meter(leaf, tx, spent)}
             out[f"{name}_m{m}"] = row
             print(name, m, json.dumps(row), flush=True)
-    rv = json.loads((PROTO.parent / "measurements/real_v.json").read_text())
-    out["standin_reference"] = {k: rv[k]["weight"] for k in ("risc0_c_m1", "risc0_c_m2", "risc0_c_m4") if k in rv}
-    (PROTO.parent / "measurements/zkproof_v.json").write_text(json.dumps(out, indent=1) + "\n")
+    rv = json.loads((BRIDGE.parent / "measurements/measure_verifier_tx.json").read_text())   # V on Ekrem's own receipt
+    out["fixture_v_weights"] = {k: rv[k]["weight"] for k in ("risc0_c_m1", "risc0_c_m2", "risc0_c_m4") if k in rv}
+    (BRIDGE.parent / "measurements/zkproof_v.json").write_text(json.dumps(out, indent=1) + "\n")
     return out
 
 
@@ -296,7 +281,7 @@ def old_root_check():
         print(label, json.dumps(row), flush=True)
     c = list(out["cases"].values())
     out["ok"] = ("varops" in c[0]["gsrnet_vector_runner"] and all(x["gsrnet_vector_runner"].get("error") for x in c[1:]))
-    (PROTO.parent / "measurements/zkproof_old_root_check.json").write_text(json.dumps(out, indent=1) + "\n")
+    (BRIDGE.parent / "measurements/zkproof_old_root_check.json").write_text(json.dumps(out, indent=1) + "\n")
     return out
 
 

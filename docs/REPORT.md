@@ -1,6 +1,6 @@
 # GSR trustless bridge: report
 
-Date: 2026-10-13; real proofs and the stock control root added 2026-10-29/30. Scope: `BRIEF.md`. Companion files (in `docs/` unless a path is given):
+Date: 2026-10-13; real proofs and the stock control root added 2026-10-29/30; RISC Zero as the only verifier, gsr-tooling compression and the Rust program as the only ledger 2026-10-30. Scope: `BRIEF.md`. Companion files (in `docs/` unless a path is given):
 - `SPEC.md`: byte-level design;
 - `THREAT_MODEL.md`: attack matrix;
 - `DECISIONS.md`;
@@ -39,21 +39,21 @@ Two residuals are outside the allowed assumption set and are stated, not removed
 - A prototype in which deposit, withdrawal, fallback settlement, censorship-forced freeze, operator-gone freeze and exits run:
   - live on gsr-net, for everything that fits its 3,200 WU blocks;
   - on a private regtest node from the same binary with **standard policy enforced**.
-- The real STARK verifiers (Ekrem's Stwo and RISC Zero), ported to gsr-net and measured inside the verifier transaction.
+- Ekrem's RISC Zero verifier, ported to gsr-net, compressed with gsr-tooling and bound to proofs of our program inside the verifier transaction (Ekrem's Stwo verifier is measured for comparison, VERIFIER_SIZE §C7).
 
 **Real proofs (measured; `measurements/zkproof_regtest.json`, `measurements/zkproof_live_*.json`, `bridge/zkproof/README.md`).** The oracle stand-in is replaced in every regtest run.
-- The side-system program runs as a RISC Zero guest. It is byte-identical to `bridge/ledger.py` on 29 differential cases.
+- The side-system program is Rust (`bridge/zkproof/core`). The Python side runs it natively and the RISC Zero guest proves the same code; native and guest agree on all 29 differential cases.
 - V derives the receipt claim from PI, so a receipt verifies only for its own certificates.
 - V pins RISC Zero's stock inner control root `a54dc85a…1f56` (v3.0.6 recursion programs only). A receipt made under the earlier root `5edc9538…5b01`, which includes privacy-rollup's unaudited `resolve_zk`, is rejected.
-- One batch was proven in 92.6 s (Apple M4 Pro, CPU only).
-- V with that receipt weighs 331,708 WU and used 1.80B of a 3.32B varops budget. It was mined on regtest under standard policy.
+- One batch was proven in 89.0 s (Apple M4 Pro, CPU only).
+- V with that receipt weighs 307,575 WU and used 1.85B of a 3.08B varops budget. It was mined on regtest under standard policy.
 - The settlement, withdrawal-tree expansion, `freeze_timeout` and all 4 exits followed, all mined.
 - The same receipt with another certificate, or in a 2-certificate V, was rejected.
 - The fallback, censorship-forced freeze, reorg and mass-exit runs of §5 were rerun with a real proof in every V: 7 proofs, all 7 V mined, every attack rejected as before.
 
 **What is not shown.**
-- **Block-level mining on gsr-net.** V and settlements were mined only on regtest from the same binary; gsr-net blocks hold 3,200 WU (Q6). A real V (331,708 WU) cannot be mined there, so the gsr-net run in §5 still uses the stand-in V.
-- **The Stwo path with a proof of our program.** The Stwo V in §6 verifies Ekrem's fixture proof.
+- **Block-level mining on gsr-net.** V and settlements were mined only on regtest from the same binary; gsr-net blocks hold 3,200 WU (Q6). A real V (307,575 WU) cannot be mined there, so the gsr-net run in §5 uses the test stand-in V.
+- **Stwo with a proof of our program.** The Stwo V (VERIFIER_SIZE §C7) verifies Ekrem's fixture proof only.
 - **An audit of the guest and the verifiers (Q2).**
 
 ## 2. What remains trusted
@@ -61,8 +61,8 @@ Two residuals are outside the allowed assumption set and are stated, not removed
 | Assumption | Kind | What breaks if it fails | Bound / mitigation |
 |---|---|---|---|
 | GSR consensus rules as on gsr-net | consensus change | everything | — (proposal stage) |
-| STARK soundness (Stwo, 100-bit conjectured: 28 PoW bits + 9 × 8 queries; RISC Zero, about 97-bit conjectured, cited from risc0-succinct) | allowed | theft (T1, T20) | second proof system (two certs), withdrawal cap, sharding (SPEC §9) |
-| Verifier script + side-system program correct | **not in the allowed set** | theft (T19) | same as above; external review (Q2); the compressed verifier's unrolled script is byte-identical to the ported one |
+| STARK soundness (RISC Zero, about 97-bit conjectured, cited from risc0-succinct) | allowed | theft (T1, T20) | second proof system (two certs), withdrawal cap, sharding (SPEC §9) |
+| Verifier script + side-system program correct | **not in the allowed set** | theft (T19) | same as above; external review (Q2); V's verifier passes consensus on real receipts, and gsr-tooling's rewrite is checked by the tool (Q2) |
 | SHA-256 | allowed | theft / DA | — |
 | secp256k1 DL (NUMS internal keys; users' keys) | **not in the allowed set** | a quantum adversary spends any covenant output by key path (R-PQ) | needs a script-only output type (Q7) |
 | Archival node with witness data | allowed relaxation (brief §2 P3) | users cannot rebuild exit proofs (D1, D3) | any one honest archive suffices; the data is hash-committed |
@@ -128,12 +128,12 @@ The regtest run rebuilt the frozen tree from chain data alone and matched the co
 
 Networks:
 - **gsr-net** (shared signet, OP_TX = 0xbf verified live, `measurements/optx_opcode_check.json`) mines at most 3,200 WU of transactions per block. Everything that fits ran there.
-- Settlements (≥ 4.4 kWU) and verifier transactions (331,708 WU with the real RISC Zero verifier) ran on a **private regtest node from the gsr-net binary with `-acceptnonstdtxn=0`**, so every accepted transaction there passed gsr-net's standardness policy.
+- Settlements (≥ 4.4 kWU) and verifier transactions (307,575 WU with the real RISC Zero verifier) ran on a **private regtest node from the gsr-net binary with `-acceptnonstdtxn=0`**, so every accepted transaction there passed gsr-net's standardness policy.
 - The large ones were also checked with gsr-net's `testmempoolaccept`.
 
 Varops come from gsr's consensus interpreter (vector runner).
 
-**Operator gone, on gsr-net** (`measurements/live_gsrnet.json`; final covenant code, all mined on gsr-net unless noted). This run uses the stand-in V, because a real V (331,708 WU) does not fit gsr-net's 3,200 WU blocks:
+**Operator gone, on gsr-net** (`measurements/live_gsrnet.json`; final covenant code, all mined on gsr-net unless noted). This run uses the test stand-in V, because a real V (307,575 WU) does not fit gsr-net's 3,200 WU blocks:
 
 | Step | txid | Weight | Height |
 |---|---|---:|---:|
@@ -154,7 +154,7 @@ The frozen pool is empty afterwards (`exits_complete: true`). No operator, prove
 | Step | Weight | Result |
 |---|---:|---|
 | Genesis, 2 deposits, malformed deposit (wrong id) | 872 / 616 / 616 WU | mined |
-| Verifier tx V (real receipt, stock control root) | 331,708 WU; 1.796B of 3.317B varops | mined (all 7 V in the runs) |
+| Verifier tx V (real receipt, stock control root) | 307,575 WU; 1.853B of 3.075B varops | mined (all 7 V in the runs) |
 | S1: operator settlement, 2 deposits, 1 transfer, 1 withdrawal | 6,320 WU | mined (h 115) |
 | Withdrawal-tree expansion pays Bob | 993 WU | mined |
 | Refund of the malformed deposit before R | 688 WU | rejected `non-BIP68-final`; mined after R |
@@ -172,19 +172,19 @@ The frozen pool is empty afterwards (`exits_complete: true`). No operator, prove
 | Reorg of S1 (`invalidateblock`), after a real-proof V | — | S1 back in mempool, reconfirmed at the next height |
 | Mass exit: 64 accounts, one proven settlement (1 deposit, 1 transfer), freeze, 3 splits, 65 exits submitted at once | 8,379 WU settlement; 1,610 WU per split; ≈ 2,239 WU per exit (average) | all 65 in one block (145,512 WU), none refused |
 
-Proofs in these runs (`bridge-host prove`, Apple M4 Pro, CPU only; 575 s of proving in a 611 s run):
+Proofs in these runs (`bridge-host prove`, Apple M4 Pro, CPU only; 542 s of proving in a 577 s run):
 
 | Proof | Cycles (segments) | Wall clock | Peak memory |
 |---|---:|---:|---:|
-| A batch 1 (2 deposits, 1 transfer, 1 withdrawal) | 672,054 (1) | 92.6 s | 9.8 GB |
-| A batch 2 (the forced request, fallback settler) | 407,344 (1) | 51.6 s | 4.9 GB |
-| B batch 1 | 680,829 (1) | 93.4 s | 9.8 GB |
-| B covenant copy's batch (fake head) | 62,668 (1) | 24.1 s | 1.25 GB |
-| B competing batch | 62,793 (1) | 24.0 s | 1.24 GB |
-| R batch 1 | 680,592 (1) | 96.0 s | 9.7 GB |
-| M batch 1 (64-account tree) | 1,601,561 (2) | 193.3 s | 9.8 GB |
+| A batch 1 (2 deposits, 1 transfer, 1 withdrawal) | 676,426 (1) | 89.2 s | 9.7 GB |
+| A batch 2 (the forced request, fallback settler) | 409,946 (1) | 49.9 s | 5.0 GB |
+| B batch 1 | 675,250 (1) | 88.5 s | 9.7 GB |
+| B covenant copy's batch (fake head) | 62,682 (1) | 22.9 s | 1.25 GB |
+| B competing batch | 62,807 (1) | 22.7 s | 1.25 GB |
+| R batch 1 | 677,807 (1) | 88.7 s | 9.8 GB |
+| M batch 1 (64-account tree) | 1,595,862 (2) | 180.2 s | 9.8 GB |
 
-The offline suite (`bridge/test_offline.py`) has 51 consensus cases and 5 side-system program checks, all as expected:
+The offline suite (`bridge/runs/test_offline.py`) has 51 consensus cases and 5 side-system program checks, all as expected:
 - 22 positive, including 3 controls proving the negatives fail for the stated reason; every positive transaction is also checked for dust outputs (none);
 - 29 negative: every attack class and every finding from the three reviews;
 - program (5 checks): transfers that would leave a balance in (0, 330) are rejected; a withdrawal or forced request that would leave one pays out the whole balance, also after an attacker's 1-sat credit (fix-review case).
@@ -193,9 +193,9 @@ The offline suite (`bridge/test_offline.py`) has 51 consensus cases and 5 side-s
 
 | Transaction | Weight | Label |
 |---|---:|---|
-| **Verifier tx V, real Stwo verifier, macro-compressed**, m = 1 / 4 certificates | **269,701 / 270,752 WU** (67.4–67.7 kvB) | measured; gsr-net `testmempoolaccept` allowed (funding `ab54c296…` h 4515, V not broadcast); mined on standard-policy regtest |
-| V, Stwo as ported | 365,179 WU | measured; gsr-net accept; mined on regtest |
-| V, RISC Zero as ported / compressed | 390,994 / 331,795 WU | measured |
+| **Verifier tx V, RISC Zero verifier bound to PI, `gsr anchor` + `gsr compress`**, m = 1 / 4 certificates | **307,543 / 308,598 WU** (76.9–77.2 kvB) | measured; mined on standard-policy regtest with real receipts (§5) |
+| V, RISC Zero as ported | 390,994 WU | measured |
+| V, Stwo with the same tools (fixture proof; comparison, VERIFIER_SIZE §C7) | 259,997 WU | measured |
 | Settlement S | 4,455 WU + 800 per deposit + 926 per request + 49 per new-account transfer + 50 per withdrawal | measured (fit over 0–32 deposits, 1–32 requests, 1–100 transfers, 1–64 withdrawals) |
 | Withdrawal-tree expansion (8 payouts) | 2,197 WU | measured |
 | `freeze_timeout` / `freeze_request` / split | 1,432 / 3,187–3,703 / 1,608–1,610 WU | measured |
@@ -205,16 +205,16 @@ The offline suite (`bridge/test_offline.py`) has 51 consensus cases and 5 side-s
 
 **Settlements are standard.**
 - S is 4–35 kWU.
-- V is 270 kWU, below the 400 kWU limit and accepted by gsr-net policy.
+- V is 308 kWU, below the 400 kWU limit, and mined under standard policy.
 - Neither shares a mempool cluster with the other's head spends, because V does not spend the head (D-3).
 
 **Per-transfer footprint at m = 4:**
 
 | Transfers per settlement | WU per transfer | vB per transfer |
 |---:|---:|---:|
-| 100 | 770 | 193 |
-| 1,000 | 121 | 30 |
-| 10,000 | 56 | 14 |
+| 100 | 865 | 216 |
+| 1,000 | 131 | 33 |
+| 10,000 | 57 | 14 |
 
 Derivation: VERIFIER_SIZE §C5.
 
@@ -225,7 +225,7 @@ Derivation: VERIFIER_SIZE §C5.
 - The bond (≥ `REQ_MIN`) of a *processed* request goes to the beneficiary.
 - With `REQ_MIN = 10,000 sat`, every processed spam request pays its processor up to ≈ 12.5 sat/vB.
 - **Attacker's cost of a successful forced freeze** = posting fees (154 vB × fee per request) plus the bonds of the requests the operator manages to process. Unprocessed bonds come back (refund after 2K, or the freeze output), so `REQ_MIN` deters only through the requests that do get processed (review-2 L-2).
-- Capacity is 32 requests per settlement. One V can certify 4 consecutive settlements of the same bridge, or of 4 bridges, so 128 requests per V. The operator can add more V's per block, at ≈ 68 kvB each.
+- Capacity is 32 requests per settlement. One V can certify 4 consecutive settlements of the same bridge, or of 4 bridges, so 128 requests per V. The operator can add more V's per block, at ≈ 77 kvB each.
 - A forced freeze is safe but costs every user an exit (Q9).
 
 **Mass exit (P2 at scale).**
@@ -240,15 +240,13 @@ Derivation: VERIFIER_SIZE §C5.
 
 ## 8. Verifier size (summary of VERIFIER_SIZE.md)
 
-- Today's STARK verifiers on gsr-net are 364,611 WU (Stwo) and 390,426 WU (RISC Zero) (measured). Both are standard, and weight binds, not varops.
-- **Below that without touching the proof** (measured): macro compression of the main script gives:
-  - **269,125 WU** for Stwo (−26%);
-  - 331,219 WU for RISC Zero (−15%).
-  The unrolled script is byte-identical.
-- Proof-side levers (7 queries with 37 grinding bits, 26-byte digests) bring Stwo to ≈ 235k WU (estimated).
-- **Extension-field opcodes do not help** a weight-bound verifier: ≤ 2% (Stwo), ≤ 7% (RISC Zero).
+- Ekrem's RISC Zero verifier, ported to gsr-net, makes V 390,994 WU (measured). It is standard, and weight binds, not varops.
+- **Below that without touching the proof** (measured): gsr-tooling's `gsr anchor` + `gsr compress` give **307,723 WU** (−21%); the bridge's V, bound to PI, is **307,543 WU**, using 60% of its varops budget on a real seal.
+- Proof-side levers need a new recursion circuit: 26-byte digests ≈ −25.6 kWU, ≈ −4.2 kWU per query traded for grinding (estimated).
+- **Extension-field opcodes do not help** a weight-bound verifier: ≤ 7% (RISC Zero).
   - Packed Script kernels (BabyBear⁴ / KoalaBear⁴: 70,164 varops; QM31: 113,102 varops; measured) beat the generic `OP_FIELD_MUL` draft pricing by 5–6×.
-  - Dedicated small-field pricing would only matter near the ≈ 133k WU varops floor.
+  - Dedicated small-field pricing would only matter near the ≈ 185k WU varops floor.
+- **Stwo** (comparison): the same tools give 259,997 WU, 15% lighter, but for a fixed upstream proof, not our program (VERIFIER_SIZE §C7).
 - **Pairing opcodes** would cut V to ≈ 1.9k WU (cited Groth16), at the price of P4 (trusted setup) and post-quantum security.
 
 ## 9. Threat model coverage
@@ -288,7 +286,7 @@ THREAT_MODEL §4 lists 43 attacks: theft, liveness, data withholding, miners/rel
 Qualitative 0–5 scores; our assessment from the cited facts (`docs/notes/comparison-systems.md`, `docs/notes/coins-gsr-v1-and-l2-ideas.md`, `docs/notes/ekrem-gsr-stark-verifier.md`, `docs/notes/weikeng-bitcoinl2-gsr.md`). Not averaged. Dimension names from `docs/notes/crsp-reports.md` §7.2.
 
 Columns:
-- **Ours**: gsr-bridge/v1 with the compressed Stwo verifier.
+- **Ours**: gsr-bridge/v1 with the RISC Zero verifier.
 - **BitVM2**: Citrea Clementine.
 - **coins**: coins-gsr-v1.
 - **Ekrem**: Ekrem's privacy rollup (PR #13).
@@ -372,7 +370,7 @@ Reasons for ours:
 
 ## 12. Disclosures and reproduction
 
-- **Stand-in keys.** In the prototype the oracle, operator and prover keys are derived from public strings (review I-1). The oracle stand-in is the declared trusted element of the gsr-net run; the regtest runs use real RISC Zero receipts instead.
+- **Stand-in keys.** In the prototype the oracle, operator and prover keys are derived from public strings (review I-1). The oracle stand-in is a test fixture of the offline suite and the gsr-net run; every regtest run uses real RISC Zero receipts.
 - **gsr-net side effects** (test coins only, no mainnet):
   - funding outputs for the verifier-port spends: 2 × 0.001 BTC (h 4492);
   - funding for real-V acceptance checks: `416989fe…` (h 4499), `34f52334…` (h 4512) and `ab54c296…` (h 4515), 0.0012 BTC each.
@@ -384,12 +382,12 @@ Reasons for ours:
 **Reproduce** (from `bridge/`):
 
 ```
-python3 test_offline.py                      # 51 consensus cases + 5 program checks -> measurements/offline_lifecycle.json
-python3 live_runs.py regtest                  # standard-policy regtest lifecycle + attacks + reorg + mass exit
-python3 live_runs.py gsrnet                   # operator-gone path on gsr-net
-python3 measure_costs.py                     # cost model -> measurements/cost_model.json
-python3 amortize.py                          # derived per-transfer and min-exitable tables -> measurements/amortization.json
-python3 check_optx_opcode.py                       # OP_TX opcode byte check on gsr-net
+python3 runs/test_offline.py                 # 51 consensus cases + 5 program checks -> measurements/offline_lifecycle.json
+python3 runs/live_runs.py regtest             # standard-policy regtest lifecycle + attacks + reorg + mass exit
+python3 runs/live_runs.py gsrnet              # operator-gone path on gsr-net
+python3 measure/measure_costs.py             # cost model -> measurements/cost_model.json
+python3 measure/amortize.py                  # derived per-transfer and min-exitable tables -> measurements/amortization.json
+python3 zkproof/regtest_all_runs.py          # the regtest scenarios with a real RISC Zero proof in every V (bridge/zkproof/README.md)
 ```
 
 Workstream C commands are listed in `VERIFIER_SIZE.md` §7.

@@ -3,22 +3,22 @@
  "receipt_inner_control_root": "5edc9538daecff76cae54c2228303261edeeb93ecb9a5547b250fa2c550a5b01",
  "cases": {
   "old image, old root 5edc9538 (control)": {
-   "weight": 331676,
+   "weight": 307543,
    "gsrnet_vector_runner": {
-    "budget": 3316260000,
-    "varops": 1796251695
+    "budget": 3074930000,
+    "varops": 1853356063
    },
    "gsr_meter": {
     "ok": true,
     "error": "No error",
-    "transaction_weight": 331676,
-    "budget": 3316260000,
-    "varops": 1796251695,
-    "main_pc": 101514,
-    "pc": 3361677,
+    "transaction_weight": 307543,
+    "budget": 3074930000,
+    "varops": 1853356063,
+    "main_pc": 77381,
+    "pc": 3378635,
     "sha256_calls": 4721,
-    "macro_references": 37997,
-    "unrolled_bytes": 3361678,
+    "macro_references": 134900,
+    "unrolled_bytes": 3378636,
     "peak_entries": 2655,
     "peak_payload_bytes": 333689,
     "final_stack_exact_true": true,
@@ -26,22 +26,22 @@
    }
   },
   "old image, stock root a54dc85a (root alone differs)": {
-   "weight": 331676,
+   "weight": 307543,
    "gsrnet_vector_runner": {
-    "budget": 3316260000,
+    "budget": 3074930000,
     "error": "VERIFY"
    },
    "gsr_meter": {
     "ok": false,
     "error": "Script failed an OP_VERIFY operation",
-    "transaction_weight": 331676,
-    "budget": 3316260000,
-    "varops": 249536660,
-    "main_pc": 22837,
+    "transaction_weight": 307543,
+    "budget": 3074930000,
+    "varops": 286189680,
+    "main_pc": 17697,
     "pc": 3383,
     "sha256_calls": 7,
-    "macro_references": 37997,
-    "unrolled_bytes": 3361678,
+    "macro_references": 134900,
+    "unrolled_bytes": 3378636,
     "peak_entries": 903,
     "peak_payload_bytes": 306262,
     "final_stack_exact_true": false,
@@ -49,22 +49,22 @@
    }
   },
   "new image, stock root (current leaf)": {
-   "weight": 331676,
+   "weight": 307543,
    "gsrnet_vector_runner": {
-    "budget": 3316260000,
+    "budget": 3074930000,
     "error": "VERIFY"
    },
    "gsr_meter": {
     "ok": false,
     "error": "Script failed an OP_VERIFY operation",
-    "transaction_weight": 331676,
-    "budget": 3316260000,
-    "varops": 249536660,
-    "main_pc": 22837,
+    "transaction_weight": 307543,
+    "budget": 3074930000,
+    "varops": 286189680,
+    "main_pc": 17697,
     "pc": 3383,
     "sha256_calls": 7,
-    "macro_references": 37997,
-    "unrolled_bytes": 3361678,
+    "macro_references": 134900,
+    "unrolled_bytes": 3378636,
     "peak_entries": 903,
     "peak_payload_bytes": 306262,
     "final_stack_exact_true": false,

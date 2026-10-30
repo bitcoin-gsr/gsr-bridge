@@ -23,10 +23,9 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE), str(HERE.parent / "runs")]
 import regtest_one_batch  # noqa: E402  (imports verifier_leaf, which sets sys.path)
 import verifier_leaf  # noqa: E402
-import difftest  # noqa: E402
 import covenants  # noqa: E402
 import live_runs  # noqa: E402
 import ledger  # noqa: E402
@@ -76,7 +75,7 @@ def prove(raw, label):
 def verifier_tx(self, gv_tx, cs, change_spk, feerate=1.0, osig=None):
     """Real V: prove the batches behind cs (one receipt, journal pi_1 ‖ … ‖ pi_m) and verify it in verify_m."""
     label = CUR.pop("label", None)
-    receipt, seal = prove(difftest.encode([RECORD[c] for c in cs]), label)
+    receipt, seal = prove(ledger.encode([RECORD[c] for c in cs]), label)
     assert receipt["journal"] == b"".join(hashlib.sha256(c).digest() for c in cs).hex()
     gen, vscript, _ = verifier_leaf.verifier(verifier_leaf.BridgeStatement(receipt))
     assert verifier_leaf.build_leaf(vscript, len(cs)) == {1: covenants.VERIFY1, 2: covenants.VERIFY2, 4: covenants.VERIFY4}[len(cs)], \

@@ -8,7 +8,8 @@ the stand-in CSFS). The proof is Ekrem's fixed fixture, so its public input is n
 our PI: binding PI into the proof's transcript is the one piece that is not executed
 (it costs a few hashes). Everything else, including weight and varops, is measured.
 
-  python3 measure_verifier_tx.py measure          consensus (vector runner) for m = 1, 2 and both verifiers
+  python3 measure_verifier_tx.py measure [v…]     consensus (vector runner) for m = 1, 2, 4; v in stwo, risc0, stwo_c, risc0_c
+                                                  (_c: after `gsr anchor` + `gsr compress`)
   python3 measure_verifier_tx.py gsrnet-accept    fund on gsr-net (small tx) and testmempoolaccept V there (never broadcast)
   python3 measure_verifier_tx.py regtest          mine V (m = 1, Stwo) on a private regtest node (ports 28643/28644)
 """
@@ -16,35 +17,36 @@ import json
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE / "stark_verifier"))
+BRIDGE = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(BRIDGE), str(BRIDGE / "stark_verifier")]
 import covenants  # noqa: E402
 import convert  # noqa: E402
 import port  # noqa: E402
 from gsrlib import (CScript, CTxOut, GSRNET, GSRNET_WALLET, LEAF_VERSION_0XC2, Regtest, TaprootSignatureHash,  # noqa: E402
-                    c2tree, datatweak, fund, leaf_witness, measure_tx, new_tx, sha, sign_schnorr)
+                    c2tree, datatweak, fund, gsr_compress, leaf_witness, measure_tx, new_tx, sha, sign_schnorr)
 from script_builder import ScriptBuilder, Macro, compact  # noqa: E402
 
 OP_TOALT, OP_FROMALT, OP_DROP = 0x6b, 0x6c, 0x75
-SCRATCH = Path("/private/tmp/claude-501/-Users-julian-Code-bitcoin/5b5decdd-3580-4e00-b5f6-977fa90c9f95/scratchpad/realv")
+BUILD = BRIDGE / "build/verifiers"
 
 
 def split_decls(script):
     i, bodies = 0, []
     while i < len(script) and script[i] == 0xd0:
-        L, j = convert.read_compact(script, i + 1) if hasattr(convert, "read_compact") else port.convert.read_compact(script, i + 1)
+        L, j = convert.read_compact(script, i + 1)
         bodies.append(script[j:j + L])
         i = j + L
     return bodies, script[i:]
 
 
 def build_real_verify(verifier, m):
-    """verifier: 'stwo' or 'risc0', or 'stwo_c' / 'risc0_c' for the macro-compressed script
-    (stark_verifier/compress.py; same unrolled script, same proof items). Returns (leaf script, proof items)."""
+    """verifier: 'stwo' or 'risc0' as ported, or 'stwo_c' / 'risc0_c' after `gsr anchor` + `gsr compress` (same proof
+    items). Returns (leaf script, proof items, compression summary or None)."""
     base = verifier.removesuffix("_c")
     d = port.load(base)
+    cinfo = None
     if verifier.endswith("_c"):
-        d["script"] = bytes.fromhex((HERE.parent / f"measurements/{base}_compressed_script.hex").read_text().strip())
+        d["script"], cinfo = gsr_compress(d["script"], BUILD)
     bodies, vmain = split_decls(d["script"])
     cx = covenants.Ctx()
     for k, body in enumerate(bodies):
@@ -84,11 +86,11 @@ def build_real_verify(verifier, m):
     restore = bytes([OP_DROP]) + bytes([OP_FROMALT] * n_ours)
     decls = b"".join(bytes([0xd0]) + compact(len(mm.body)) + mm.body for mm in cx.macros)
     script = CScript(decls + pre + vmain + restore + post)
-    return script, d["items"]
+    return script, d["items"], cinfo
 
 
 def build_v(verifier, m, prev_txid, prev_vout, prev_value, fee_rate=1.0):
-    script, items = build_real_verify(verifier, m)
+    script, items, cinfo = build_real_verify(verifier, m)
     pv_sk, pv_pk = covenants.key("prover")
     info = c2tree(datatweak(covenants.N_VER, pv_pk), [("verify", script)])
     cs = [sha(b"bid %d" % j) + sha(b"th %d" % j) for j in range(m)]
@@ -106,38 +108,38 @@ def build_v(verifier, m, prev_txid, prev_vout, prev_value, fee_rate=1.0):
     fee = int(tx.get_vsize() * fee_rate) + 1
     tx.vout[-1].nValue = prev_value - covenants.CERT_VALUE * m - fee
     wit()
-    return tx, spent, info, script
+    return tx, spent, info, script, cinfo
 
 
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "measure"
-    out_path = HERE.parent / "measurements/real_v.json"
+    out_path = BRIDGE.parent / "measurements/measure_verifier_tx.json"
     res = json.loads(out_path.read_text()) if out_path.exists() else {}
     fake = sha(b"realv").hex()
     if cmd == "measure":
         for verifier in sys.argv[2:] or ("stwo", "risc0", "stwo_c", "risc0_c"):
             for m in (1, 2, 4):
-                tx, spent, info, script = build_v(verifier, m, fake, 0, 10_000_000)
+                tx, spent, info, script, cinfo = build_v(verifier, m, fake, 0, 10_000_000)
                 r = measure_tx(tx, spent)
                 row = {"verifier": verifier, "m": m, "weight": tx.get_weight(), "vsize": tx.get_vsize(), **r,
-                       "leaf_bytes": len(script), "outputs": len(tx.vout)}
+                       "leaf_bytes": len(script), "outputs": len(tx.vout), **({"gsr": cinfo} if cinfo else {})}
                 res[f"{verifier}_m{m}"] = row
                 print(row, flush=True)
     elif cmd in ("gsrnet-accept", "regtest"):
         verifier, m = (sys.argv[2] if len(sys.argv) > 2 else "stwo"), 1
-        tx0, spent0, info, script = build_v(verifier, m, fake, 0, 10_000_000)
+        tx0, spent0, info, script, _ = build_v(verifier, m, fake, 0, 10_000_000)
         node = GSRNET
         wallet = GSRNET_WALLET
         rt = None
         if cmd == "regtest":
-            rt = Regtest(SCRATCH / "regtest", rpcport=28643, port=28644)
+            rt = Regtest(BUILD / "regtest", rpcport=28643, port=28644)
             rt.start()
             node, wallet = rt, rt.wallet
         txid, vout, val = fund(node, info.scriptPubKey, 120_000, wallet)
         if cmd == "regtest":
             rt.mine(1)
         h = node.wait_conf(txid)
-        tx, spent, _, _ = build_v(verifier, m, txid, vout, val)
+        tx, spent, _, _, _ = build_v(verifier, m, txid, vout, val)
         acc = node.accept(tx)[0]
         row = {"funding_txid": txid, "funding_height": h, "v_txid": tx.txid_hex, "weight": tx.get_weight(),
                "vsize": tx.get_vsize(), "testmempoolaccept": acc}

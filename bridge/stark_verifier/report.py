@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble measurements/verifier_port.json from the run state written by port.py / checks.py / histogram.py.
+"""Assemble measurements/stark_verifier.json from the run state written by port.py / checks.py / histogram.py.
 
 Every number is labelled: "measured" (with the command that produced it), "cited" (with its source in the
 external repo) or "derived" (arithmetic on the above / parsing of committed fixtures).
@@ -231,7 +231,7 @@ out = {
         "gsr_full_semantics_read_at": "d2799052604eb138c5a79acf88514a0c8b07f4ef via read-only `git show` "
                                       "(the gsr-full worktree HEAD 3099e91144 is a rewritten branch without "
                                       "OP_MULTI and with uncommitted changes; not used)",
-        "external_repo_commit": "e555d6c (scratchpad/ext/gsr-stark-verifier, data only, nothing run)",
+        "external_repo_commit": "e555d6c (its two committed spends, copied in fixtures/; data only, nothing run)",
         "gsrnet_node_version": "/Satoshi:32.99.0/, relayfee 0.000001 BTC/kvB",
         "regtest_node_version": st["regtest"].get("node_version"),
     },

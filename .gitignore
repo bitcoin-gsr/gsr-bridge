@@ -3,3 +3,5 @@ bridge/zkproof/target/
 bridge/zkproof/build/
 __pycache__/
 .DS_Store
+bridge/build/
+wallet/regtest-data/

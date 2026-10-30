@@ -1,8 +1,8 @@
 # Threat model: GSR trustless bridge (workstream A)
 
 Status: final (after rounds 1, 2 and 2b). The round-1 adversarial review (`docs/reviews/round1/REVIEW_ROUND1.md`) found 3 high, 4 medium and
-4 low findings; all were fixed and each fix has a regression test (offline: `bridge/test_offline.py`,
-live with standard policy: `bridge/live_runs.py regtest`). Rows changed by the review are marked
+4 low findings; all were fixed and each fix has a regression test (offline: `bridge/runs/test_offline.py`,
+live with standard policy: `bridge/runs/live_runs.py regtest`). Rows changed by the review are marked
 **[R1: finding]**. The round-2 review (`docs/reviews/round2/REVIEW_ROUND2.md`) found one more high finding (bond
 theft through `freeze_request`, demonstrated) and two lows; all fixed and tested, marked **[R2: finding]**.
 A third review of the round-2 fixes (`docs/reviews/round2/REVIEW_ROUND2B.md`) found one medium (a sub-dust leaf traps

@@ -95,21 +95,5 @@ def push_value(op, data):
     return None
 
 
-def minimal_push(value):
-    """MINIMALDATA push of value bytes (BIP 441 / gsr-net rules)."""
-    n = len(value)
-    if n == 0:
-        return b"\x00"
-    if n == 1 and 1 <= value[0] <= 16:
-        return bytes([0x50 + value[0]])
-    if n <= 75:
-        return bytes([n]) + value
-    if n <= 0xff:
-        return b"\x4c" + bytes([n]) + value
-    if n <= 0xffff:
-        return b"\x4d" + struct.pack("<H", n) + value
-    return b"\x4e" + struct.pack("<I", n) + value
-
-
 def sha256(b):
     return hashlib.sha256(b).digest()

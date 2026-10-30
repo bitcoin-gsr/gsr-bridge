@@ -7,7 +7,7 @@
    "vsize": 1114,
    "n_in": 3,
    "n_out": 2,
-   "varops": 9998102,
+   "varops": 9998834,
    "budget": 41240000,
    "error": null
   },
@@ -18,7 +18,7 @@
    "vsize": 1314,
    "n_in": 4,
    "n_out": 2,
-   "varops": 12821309,
+   "varops": 12822407,
    "budget": 48740000,
    "error": null
   },
@@ -29,7 +29,7 @@
    "vsize": 1514,
    "n_in": 5,
    "n_out": 2,
-   "varops": 15643124,
+   "varops": 15644588,
    "budget": 56240000,
    "error": null
   },
@@ -40,7 +40,7 @@
    "vsize": 1914,
    "n_in": 7,
    "n_out": 2,
-   "varops": 21296650,
+   "varops": 21298846,
    "budget": 71260000,
    "error": null
   },
@@ -51,7 +51,7 @@
    "vsize": 2715,
    "n_in": 11,
    "n_out": 2,
-   "varops": 32627478,
+   "varops": 32631138,
    "budget": 101280000,
    "error": null
   },
@@ -62,7 +62,7 @@
    "vsize": 4315,
    "n_in": 19,
    "n_out": 2,
-   "varops": 55404718,
+   "varops": 55411306,
    "budget": 161280000,
    "error": null
   },
@@ -73,7 +73,7 @@
    "vsize": 7515,
    "n_in": 35,
    "n_out": 2,
-   "varops": 101421534,
+   "varops": 101433978,
    "budget": 281280000,
    "error": null
   }
@@ -86,7 +86,7 @@
    "vsize": 1524,
    "n_in": 4,
    "n_out": 3,
-   "varops": 15175336,
+   "varops": 15176434,
    "budget": 57150000,
    "error": null
   },
@@ -97,7 +97,7 @@
    "vsize": 1766,
    "n_in": 5,
    "n_out": 3,
-   "varops": 17991206,
+   "varops": 17992670,
    "budget": 66320000,
    "error": null
   },
@@ -108,7 +108,7 @@
    "vsize": 2249,
    "n_in": 7,
    "n_out": 3,
-   "varops": 23640106,
+   "varops": 23642302,
    "budget": 84640000,
    "error": null
   },
@@ -119,7 +119,7 @@
    "vsize": 3166,
    "n_in": 11,
    "n_out": 3,
-   "varops": 34977602,
+   "varops": 34981262,
    "budget": 119320000,
    "error": null
   },
@@ -130,7 +130,7 @@
    "vsize": 5022,
    "n_in": 19,
    "n_out": 3,
-   "varops": 57844114,
+   "varops": 57850702,
    "budget": 189560000,
    "error": null
   },
@@ -141,7 +141,7 @@
    "vsize": 8712,
    "n_in": 35,
    "n_out": 3,
-   "varops": 104339314,
+   "varops": 104351758,
    "budget": 329160000,
    "error": null
   }
@@ -154,7 +154,7 @@
    "vsize": 1251,
    "n_in": 3,
    "n_out": 2,
-   "varops": 11293156,
+   "varops": 11293888,
    "budget": 46730000,
    "error": null
   },
@@ -165,7 +165,7 @@
    "vsize": 1396,
    "n_in": 3,
    "n_out": 2,
-   "varops": 11316196,
+   "varops": 11316928,
    "budget": 52510000,
    "error": null
   },
@@ -176,7 +176,7 @@
    "vsize": 1876,
    "n_in": 3,
    "n_out": 2,
-   "varops": 11392996,
+   "varops": 11393728,
    "budget": 71710000,
    "error": null
   },
@@ -187,7 +187,7 @@
    "vsize": 2476,
    "n_in": 3,
    "n_out": 2,
-   "varops": 11490276,
+   "varops": 11491008,
    "budget": 95710000,
    "error": null
   }
@@ -200,7 +200,7 @@
    "vsize": 1294,
    "n_in": 3,
    "n_out": 3,
-   "varops": 12358986,
+   "varops": 12359718,
    "budget": 48430000,
    "error": null
   },
@@ -211,7 +211,7 @@
    "vsize": 1405,
    "n_in": 3,
    "n_out": 3,
-   "varops": 12376906,
+   "varops": 12377638,
    "budget": 52900000,
    "error": null
   },
@@ -222,7 +222,7 @@
    "vsize": 1438,
    "n_in": 3,
    "n_out": 3,
-   "varops": 12382026,
+   "varops": 12382758,
    "budget": 54210000,
    "error": null
   },
@@ -233,7 +233,7 @@
    "vsize": 2095,
    "n_in": 3,
    "n_out": 3,
-   "varops": 12486986,
+   "varops": 12487718,
    "budget": 80500000,
    "error": null
   }
@@ -246,7 +246,7 @@
    "vsize": 358,
    "n_in": 2,
    "n_out": 2,
-   "varops": 1693540,
+   "varops": 1693906,
    "budget": 11520000,
    "error": null
   },
@@ -257,7 +257,7 @@
    "vsize": 583,
    "n_in": 2,
    "n_out": 3,
-   "varops": 4936671,
+   "varops": 4937037,
    "budget": 20500000,
    "error": null
   },
@@ -268,7 +268,7 @@
    "vsize": 402,
    "n_in": 2,
    "n_out": 3,
-   "varops": 2886589,
+   "varops": 2886955,
    "budget": 13280000,
    "error": null
   },
@@ -279,7 +279,7 @@
    "vsize": 537,
    "n_in": 1,
    "n_out": 2,
-   "varops": 5529986,
+   "varops": 5530352,
    "budget": 20950000,
    "error": null
   },
@@ -290,7 +290,7 @@
    "vsize": 358,
    "n_in": 2,
    "n_out": 2,
-   "varops": 1693540,
+   "varops": 1693906,
    "budget": 11520000,
    "error": null
   },
@@ -301,7 +301,7 @@
    "vsize": 663,
    "n_in": 2,
    "n_out": 3,
-   "varops": 6309359,
+   "varops": 6309725,
    "budget": 23700000,
    "error": null
   },
@@ -312,7 +312,7 @@
    "vsize": 402,
    "n_in": 2,
    "n_out": 3,
-   "varops": 2886589,
+   "varops": 2886955,
    "budget": 13280000,
    "error": null
   },
@@ -323,7 +323,7 @@
    "vsize": 617,
    "n_in": 1,
    "n_out": 2,
-   "varops": 6902674,
+   "varops": 6903040,
    "budget": 24150000,
    "error": null
   },
@@ -334,7 +334,7 @@
    "vsize": 358,
    "n_in": 2,
    "n_out": 2,
-   "varops": 1693540,
+   "varops": 1693906,
    "budget": 11520000,
    "error": null
   },
@@ -345,7 +345,7 @@
    "vsize": 703,
    "n_in": 2,
    "n_out": 3,
-   "varops": 7022583,
+   "varops": 7022949,
    "budget": 25300000,
    "error": null
   },
@@ -356,7 +356,7 @@
    "vsize": 402,
    "n_in": 2,
    "n_out": 3,
-   "varops": 2886589,
+   "varops": 2886955,
    "budget": 13280000,
    "error": null
   },
@@ -367,7 +367,7 @@
    "vsize": 657,
    "n_in": 1,
    "n_out": 2,
-   "varops": 7615898,
+   "varops": 7616264,
    "budget": 25750000,
    "error": null
   },
@@ -378,7 +378,7 @@
    "vsize": 358,
    "n_in": 2,
    "n_out": 2,
-   "varops": 1693540,
+   "varops": 1693906,
    "budget": 11520000,
    "error": null
   },
@@ -389,7 +389,7 @@
    "vsize": 743,
    "n_in": 2,
    "n_out": 3,
-   "varops": 7753727,
+   "varops": 7754093,
    "budget": 26900000,
    "error": null
   },
@@ -400,7 +400,7 @@
    "vsize": 402,
    "n_in": 2,
    "n_out": 3,
-   "varops": 2886589,
+   "varops": 2886955,
    "budget": 13280000,
    "error": null
   },
@@ -411,7 +411,7 @@
    "vsize": 697,
    "n_in": 1,
    "n_out": 2,
-   "varops": 8347042,
+   "varops": 8347408,
    "budget": 27350000,
    "error": null
   },
@@ -422,7 +422,7 @@
    "vsize": 358,
    "n_in": 2,
    "n_out": 2,
-   "varops": 1693540,
+   "varops": 1693906,
    "budget": 11520000,
    "error": null
   },
@@ -433,7 +433,7 @@
    "vsize": 823,
    "n_in": 2,
    "n_out": 3,
-   "varops": 9269775,
+   "varops": 9270141,
    "budget": 30100000,
    "error": null
   },
@@ -444,7 +444,7 @@
    "vsize": 402,
    "n_in": 2,
    "n_out": 3,
-   "varops": 2886589,
+   "varops": 2886955,
    "budget": 13280000,
    "error": null
   },
@@ -455,7 +455,7 @@
    "vsize": 777,
    "n_in": 1,
    "n_out": 2,
-   "varops": 9863090,
+   "varops": 9863456,
    "budget": 30550000,
    "error": null
   }
@@ -468,7 +468,7 @@
    "vsize": 249,
    "n_in": 2,
    "n_out": 2,
-   "varops": 595184,
+   "varops": 595550,
    "budget": 7130000,
    "error": null
   },
@@ -479,7 +479,7 @@
    "vsize": 550,
    "n_in": 2,
    "n_out": 9,
-   "varops": 623076,
+   "varops": 623442,
    "budget": 19170000,
    "error": null
   },
@@ -490,7 +490,7 @@
    "vsize": 292,
    "n_in": 2,
    "n_out": 3,
-   "varops": 599884,
+   "varops": 600250,
    "budget": 8850000,
    "error": null
   },
@@ -501,7 +501,7 @@
    "vsize": 550,
    "n_in": 2,
    "n_out": 9,
-   "varops": 623076,
+   "varops": 623442,
    "budget": 19170000,
    "error": null
   }

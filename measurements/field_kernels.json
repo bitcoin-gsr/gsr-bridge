@@ -1,5 +1,5 @@
 {
- "label": "measured: python3 prototype/kernels.py (gsr test_bitcoin vector runner, consensus interpreter); varops_max over all checked inputs",
+ "label": "measured: python3 bridge/field_kernels.py (removed; in git at 068d104) (gsr test_bitcoin vector runner, consensus interpreter); varops_max over all checked inputs",
  "rows": [
   {
    "field": "babybear4",

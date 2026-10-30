@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Workstream C5 / REPORT §7: amortized costs from measured transaction weights (no new measurements).
 
-Inputs: measurements/real_v.json (V with the real verifier, m = 1, 2, 4 certificates),
-measurements/cost_model.json (settlement S, withdrawal-tree expansion, exits).
+Inputs: measurements/zkproof_v.json (the bridge's V: RISC Zero verifier bound to PI, m = 1, 2, 4 certificates),
+measurements/measure_verifier_tx.json (only the compressed Stwo V, for comparison), measurements/cost_model.json (settlement S,
+withdrawal-tree expansion, exits).
 Output: measurements/amortization.json and a printed table. Everything here is derived
 arithmetic on measured weights; fee rates are inputs.
 """
 import json
+import sys
+from pathlib import Path
 
-from gsrlib import HERE
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bridge/
+from gsrlib import HERE  # noqa: E402
 
 M = HERE.parent / "measurements"
 
@@ -24,7 +28,10 @@ def fit(rows, xkey):
 
 
 def main():
-    rv = json.loads((M / "real_v.json").read_text())
+    zv = json.loads((M / "zkproof_v.json").read_text())
+    rv = json.loads((M / "measure_verifier_tx.json").read_text())
+    vs = {"risc0 (bridge V)": {m: zv[f"real_m{m}"]["weight"] for m in (1, 4)},
+          "stwo_c (comparison)": {m: rv[f"stwo_c_m{m}"]["weight"] for m in (1, 4)}}
     cm = json.loads((M / "cost_model.json").read_text())
     per_dep, s_base = fit(cm["settle_vs_deposits"], "d")
     per_req, _ = fit(cm["settle_vs_requests"], "r")
@@ -36,14 +43,10 @@ def main():
     out = {"inputs": {"S_base_WU": round(s_base), "S_per_deposit_WU": round(per_dep), "S_per_request_WU": round(per_req),
                       "S_per_transfer_new_account_WU": round(per_tx), "S_per_withdrawal_WU": round(per_wd),
                       "W_expand_k8_WU": w8, "W_expand_per_withdrawal_WU": round(w8 / 8 * 8 / 7)},
-           "label": "derived from measured weights (real_v.json, cost_model.json)"}
+           "label": "derived from measured weights (zkproof_v.json, measure_verifier_tx.json, cost_model.json)"}
     rows = []
-    for v in ("stwo", "stwo_c", "risc0", "risc0_c"):
-        for m in (1, 4):
-            k = f"{v}_m{m}"
-            if k not in rv:
-                continue
-            V = rv[k]["weight"]
+    for v, weights in vs.items():
+        for m, V in weights.items():
             fixed = V / m + s_base          # per settlement: share of V plus the base settlement
             for n in (10, 100, 1000, 10000):
                 # n L2 transfers to existing accounts settle with ~per_tx each (DA) + fixed share

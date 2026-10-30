@@ -31,10 +31,9 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE), str(HERE.parent / "runs")]
 import verifier_leaf  # noqa: E402  (puts risc0-succinct/tools and bridge/ on sys.path)
 import covenants  # noqa: E402
-import difftest  # noqa: E402
 import live_runs  # noqa: E402
 import ledger  # noqa: E402
 import transactions  # noqa: E402
@@ -109,7 +108,7 @@ def prepare(d):
         args = (bridge.bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, batch)
         t1, tr1 = ledger.run_program(*args)
         pi = ledger.pi_of(bridge.bid, tr1.th())
-        (d / "input.bin").write_bytes(difftest.encode([args]))
+        (d / "input.bin").write_bytes(ledger.encode([args]))
         ex = json.loads(subprocess.run([str(HOST), "exec", str(d / "input.bin")], capture_output=True, text=True,
                                        check=True).stdout.strip().splitlines()[-1])
         assert ex["ok"] and ex["journal"] == pi.hex(), ex

@@ -15,7 +15,7 @@ Residuals outside the brief's allowed assumptions:
 - secp256k1 DL (not post-quantum);
 - miners not censoring for `K` blocks.
 
-The side-system program was proven with RISC Zero and the receipt verified inside V on regtest, with no oracle key: V weighs 331,708 WU and was mined under standard policy (REPORT §1).
+The side-system program was proven with RISC Zero and the receipt verified inside V on regtest, with no oracle key: V weighs 307,575 WU and was mined under standard policy (REPORT §1).
 
 Every leaf, deposit, withdrawal, fallback settlement, censorship-forced freeze and operator-gone exit ran either:
 - on gsr-net, where it fit its 3.2 kWU blocks; or
@@ -42,14 +42,13 @@ All findings are fixed and tested.
 
 | | Measured |
 |---|---|
-| V (compressed Stwo) | 269,701 WU (m = 1), 270,752 WU (m = 4) |
-| V (compressed RISC Zero, real receipt of our program) | 331,708 WU (m = 1), mined on regtest |
+| V (RISC Zero, gsr-compressed, real receipt of our program) | 307,543 WU (m = 1), 308,598 WU (m = 4); mined on regtest |
 | S | 4,455 WU + 800 per deposit + 926 per request + 49 per new-account transfer |
 
 Effects:
 - One proof serves several sequential settlements, or several bridges.
-- Settlements stay small, so they chain and share no mempool cluster with the 68 kvB V.
-- At m = 4 and 1,000 transfers per settlement, each transfer costs ≈ 30 vB of L1 footprint (derived).
+- Settlements stay small, so they chain and share no mempool cluster with the 77 kvB V.
+- At m = 4 and 1,000 transfers per settlement, each transfer costs ≈ 33 vB of L1 footprint (derived).
 
 **Sequencing.**
 - The operator can settle any time (`settle_op`, CSFS over `pi`).
@@ -86,17 +85,17 @@ Effects:
 
 | | Weight | Label |
 |---|---:|---|
-| Stwo verifier, ported | 364,611 WU | measured, standard |
-| **Stwo, macro-compressed** (unrolled script byte-identical, same proof) | **269,125 WU (−26%)** | measured, consensus pass; V accepted by gsr-net policy |
-| RISC Zero, ported / compressed | 390,426 / 331,219 WU (−15%) | measured |
-| Stwo + 7 queries / 37 PoW bits + 26-byte digests | ≈ 235k WU | estimated (needs re-proving) |
-| Varops floor (varops / 10,000) | ≈ 133k WU (Stwo) | measured varops |
+| V with Ekrem's RISC Zero verifier, ported | 390,994 WU | measured, standard |
+| **V with `gsr anchor` + `gsr compress`** (gsr-tooling; same proof) | **307,723 WU (−21%)**; the bridge's V, bound to PI: 307,543 WU | measured, consensus pass on a real seal; mined on regtest |
+| + 26-byte Merkle digests | ≈ 282k WU | estimated (needs a new recursion circuit) |
+| Varops floor (varops / 10,000) | ≈ 185k WU | measured varops |
+| Stwo with the same tools (fixture proof only, no prover for our program) | 259,997 WU | measured, comparison |
 | Groth16, BN254 opcodes / generic field ops / plain GSR | 1,865 / 61,791 / 243,900 WU | cited; trusted setup, not PQ |
 
 - **Why it shrinks.**
-  - Weight binds, not varops: 36–54% of the budget is used.
-  - About 60% of the weight is proof bytes; the rest is script, and that script is 50–59% PICK/ROLL routing.
-  - The routing repeats per query and per constraint. Moving repeats into ~500 extra macros removes it at +300 varops per substituted instruction.
+  - Weight binds, not varops: 60% of the budget is used after compression.
+  - About 74% of V's weight is proof bytes; the rest is script, and the ported script was 59% PICK/ROLL routing.
+  - The routing repeats per query and per constraint. `gsr anchor` makes deep reads address the stack from the bottom so they repeat exactly; `gsr compress` moves the repeats into ~670 macros, at +300 varops per substituted instruction.
 - **Extension-field opcodes: no material gain.**
   - Packed 0xc2 Script kernels already beat the generic draft opcode by 5–6× in varops:
 
@@ -105,12 +104,13 @@ Effects:
     | BabyBear⁴ / KoalaBear⁴ | 69 | 70,164 | ~441k |
     | QM31 | 131 | 113,102 | ~589k |
 
-  - A kernel behind a macro costs 2 committed bytes per call, so an opcode saves ≤ 2% (Stwo) and ≤ 7% (RISC Zero) of weight (upper bounds).
+  - A kernel behind a macro costs 2 committed bytes per call, so an opcode saves ≤ 7% of the RISC Zero verifier's weight (upper bound).
   - **Small fields need dedicated pricing.** Native cost-based pricing (≈ 3k varops per Fp⁴ multiply, estimated) would cut varops by ≤ 18%. That helps only after the proof shrinks to near the varops floor.
-- **Pairing opcodes: decisive on size, excluded on trust.** A Groth16 wrap would be ~140× smaller, but it needs a trusted setup and is not post-quantum.
+- **Pairing opcodes: decisive on size, excluded on trust.** A Groth16 wrap would be ~165× smaller, but it needs a trusted setup and is not post-quantum.
 
 **Recommendation.**
 - Keep STARKs.
-- Adopt macro-compressed verifiers.
-- Pursue the proof-side levers (queries vs grinding, truncated digests, a smaller final circuit).
+- Compress verifiers with gsr-tooling (`gsr anchor` + `gsr compress`).
+- Pursue the proof-side levers (truncated digests, queries vs grinding, a smaller final circuit).
+- Stwo's verifier is 15% lighter with the same tools; it becomes an option once our program can be proven with Stwo.
 - Treat field opcodes as a later varops optimisation, not a size fix.

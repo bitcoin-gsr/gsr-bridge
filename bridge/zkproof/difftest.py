@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Differential test: the RISC Zero guest (executor only, no proof) against ledger.run_program.
+"""Differential test: the program run natively (`ledger.run_program`, `core/examples/ledger.rs`) against the
+RISC Zero guest (executor only, no proof). Same Rust source; the guest runs it on the zkVM with RISC Zero's
+sha2/k256/crypto-bigint forks.
 
 Cases:
   * every run_program call that test_offline.py makes (recorded; its consensus runs are skipped);
@@ -12,15 +14,13 @@ Cases:
     must reject.
 
 For each case it compares
-  * Python T_rest / th / pi with the native Rust port (core/examples/dump.rs), byte for byte;
-  * Python pi_1 ‖ … ‖ pi_m with the guest's journal (`bridge-host exec`), byte for byte, and PI = H(journal);
-  * acceptance: Python raises  <=>  the guest panics.
+  * the native pi_1 ‖ … ‖ pi_m with the guest's journal (`bridge-host exec`), byte for byte, and PI = H(journal);
+  * acceptance: the native run rejects  <=>  the guest panics.
 Writes measurements/zkproof_difftest.json.
 
   python3 bridge/zkproof/difftest.py          (after `RISC0_SKIP_METAL=1 cargo build --release` in bridge/zkproof)
 """
 import copy
-import hashlib
 import json
 import subprocess
 import sys
@@ -28,61 +28,19 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
-PROTO = HERE.parent
-sys.path.insert(0, str(PROTO))
+BRIDGE = HERE.parent
+sys.path[:0] = [str(BRIDGE), str(BRIDGE / "runs")]
 import covenants  # noqa: E402
 import ledger  # noqa: E402
 from gsrlib import sha  # noqa: E402
 from test_framework.key import sign_schnorr  # noqa: E402
 
 HOST = HERE / "target/release/bridge-host"
-DUMP = HERE / "target/release/examples/dump"
 CASES = HERE / "build/cases"
-OUT = PROTO.parent / "measurements/zkproof_difftest.json"
+OUT = BRIDGE.parent / "measurements/zkproof_difftest.json"
 u32, u64 = covenants.u32, covenants.u64
 RUN_PROGRAM = ledger.run_program
-
-
-# ---------------------------------------------------------------------------------------------
-# input encoding (bridge_core::parse)
-def lp(b):
-    return u32(len(b)) + b
-
-
-def enc_bridge(bid, tree, old_value, seq, batch):
-    leaves = sorted(tree.leaves.items())
-    out = bid + bytes([tree.D]) + u64(old_value) + u32(seq)
-    out += u32(len(leaves)) + b"".join(u32(i) + pk + u64(bal) + u32(n) for i, (pk, bal, n) in leaves)
-    out += u32(len(batch.deposits)) + b"".join(op + u64(a) + lp(d) for op, a, d in batch.deposits)
-    out += u32(len(batch.transfers)) + b"".join(u32(f) + to + u64(a) + u32(n) + s for f, to, a, n, s in batch.transfers)
-    out += u32(len(batch.withdrawals)) + b"".join(u32(f) + u64(a) + lp(d) + u32(n) + s for f, a, d, n, s in batch.withdrawals)
-    out += u32(len(batch.requests)) + b"".join(op + u64(b) + lp(r) for op, b, r in batch.requests)
-    return out + batch.beneficiary
-
-
-def encode(bridges):
-    return u32(len(bridges)) + b"".join(enc_bridge(*x) for x in bridges)
-
-
-def by_pk_is_canonical(tree):
-    """The guest derives by_pk from distinct keys; ledger's trees have them (every account comes from credit)."""
-    first = {}
-    for i, (pk, _, _) in sorted(tree.leaves.items()):
-        first.setdefault(pk, i)
-    return len(first) == len(tree.leaves) and all(tree.by_pk.get(pk) == i for pk, i in first.items())
-
-
-def oracle(bridges):
-    trs = []
-    for bid, tree, ov, seq, batch in bridges:
-        try:
-            _, tr = RUN_PROGRAM(bid, tree, ov, seq, batch)
-        except Exception as e:  # BatchRejected, or any other exception: run_program refuses the batch
-            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
-        trs.append((bid, tr))
-    return {"ok": True, "t_rest": [tr.T_rest().hex() for _, tr in trs], "th": [tr.th().hex() for _, tr in trs],
-            "pi": [ledger.pi_of(bid, tr.th()).hex() for bid, tr in trs],
-            "honoured": [tr.request_results for _, tr in trs]}
+encode = ledger.encode
 
 
 # ---------------------------------------------------------------------------------------------
@@ -252,7 +210,7 @@ def synthetic():
 
 
 def dishonest():
-    """Inputs ledger never builds (it owns its tree); the guest must refuse each. Raw encodings."""
+    """Inputs only a dishonest prover gives the program (Python never builds such trees); both runs must refuse each."""
     s = s_small("dis")
     good = encode([s.bridge()])
     bid, tree, ov, seq, b = s.bridge()
@@ -260,17 +218,17 @@ def dishonest():
     # a leaf beyond 2^D counts in total() but not in the root: phantom balance
     t2 = tree.copy()
     t2.set(1 << tree.D, k("phantom")[1], 0, 0)
-    rows.append(("leaf index beyond 2^D (phantom account)", encode([(bid, t2, ov, seq, b)]), (bid, t2, ov, seq, b)))
+    rows.append(("leaf index beyond 2^D (phantom account)", encode([(bid, t2, ov, seq, b)])))
     # the same key twice: by_pk would depend on the order the prover lists leaves
     t3 = tree.copy()
     t3.set(5, tree.leaves[0][0], 0, 0)
-    rows.append(("duplicate account key", encode([(bid, t3, ov, seq, b)]), (bid, t3, ov, seq, b)))
+    rows.append(("duplicate account key", encode([(bid, t3, ov, seq, b)])))
     b4 = copy.deepcopy(b)
     op, a, d = b4.deposits[0]
     b4.deposits[0] = (op, a, d + b"\x00")
-    rows.append(("deposit record of 101 bytes", encode([(bid, tree, ov, seq, b4)]), (bid, tree, ov, seq, b4)))
-    rows.append(("trailing byte after the batches", good + b"\x00", None))
-    rows.append(("unsorted leaves", None, None))
+    rows.append(("deposit record of 101 bytes", encode([(bid, tree, ov, seq, b4)])))
+    rows.append(("trailing byte after the batches", good + b"\x00"))
+    rows.append(("unsorted leaves", unsorted_input()))
     return rows
 
 
@@ -302,45 +260,35 @@ def main():
     image = subprocess.run([str(HOST), "id"], capture_output=True, text=True, check=True).stdout.strip()
     rows, ok_all = [], True
     for label, bridges in recorded() + synthetic():
-        assert all(by_pk_is_canonical(t) for _, t, _, _, _ in bridges), label
         raw = encode(bridges)
         path = CASES / f"case{len(rows):02d}.bin"
         path.write_bytes(raw)
-        py, nat, gst = oracle(bridges), run([str(DUMP), str(path)]), run([str(HOST), "exec", str(path)])
-        row = {"case": label, "input": path.name, "input_bytes": len(raw), "python": py["ok"], "native": nat["ok"],
-               "guest": gst["ok"]}
-        ok = py["ok"] == nat["ok"] == gst["ok"]
-        if py["ok"] and ok:
-            nb = nat["bridges"]
-            row["t_rest_equal"] = [b["t_rest"] for b in nb] == py["t_rest"]
-            row["th_equal"] = [b["th"] for b in nb] == py["th"]
-            journal = "".join(py["pi"])
-            row["journal_equal"] = gst["journal"] == journal == "".join(b["pi"] for b in nb)
+        nat, gst = ledger.native(raw), run([str(HOST), "exec", str(path)])
+        row = {"case": label, "input": path.name, "input_bytes": len(raw), "native": nat["ok"], "guest": gst["ok"]}
+        ok = nat["ok"] == gst["ok"]
+        if nat["ok"] and ok:
+            journal = "".join(b["pi"] for b in nat["bridges"])
+            row["journal_equal"] = gst["journal"] == journal
             row["PI"] = sha(bytes.fromhex(journal)).hex()
-            row["honoured"] = py["honoured"]
-            ok &= row["t_rest_equal"] and row["th_equal"] and row["journal_equal"]
+            row["honoured"] = [b["honoured"] for b in nat["bridges"]]
+            ok &= row["journal_equal"]
             row.update({k2: gst[k2] for k2 in ("cycles_user", "cycles_total", "segments", "execute_seconds")})
         else:
-            row["python_error"], row["native_error"] = py.get("error"), nat.get("error")
-            row["guest_error"] = (gst.get("error") or "")[-300:]
+            row["native_error"], row["guest_error"] = nat.get("error"), (gst.get("error") or "")[-300:]
         row["ok"] = ok
         ok_all &= ok
         rows.append(row)
-        print(f"{'ok' if ok else 'XX'} {label[:72]:72} py={py['ok']!s:5} guest={gst['ok']!s:5} "
+        print(f"{'ok' if ok else 'XX'} {label[:72]:72} native={nat['ok']!s:5} guest={gst['ok']!s:5} "
               f"{row.get('cycles_user', ''):>9} {row.get('segments', '')}", flush=True)
-    for label, raw, bridge in dishonest():
-        if raw is None:
-            raw = unsorted_input()
+    for label, raw in dishonest():
         path = CASES / f"case{len(rows):02d}.bin"
         path.write_bytes(raw)
-        nat, gst = run([str(DUMP), str(path)]), run([str(HOST), "exec", str(path)])
-        py = oracle([bridge]) if bridge else {"ok": None}
+        nat, gst = ledger.native(raw), run([str(HOST), "exec", str(path)])
         ok = not nat["ok"] and not gst["ok"]
         ok_all &= ok
-        rows.append({"case": "DISHONEST " + label, "input": path.name, "python": py["ok"], "native": nat["ok"],
-                     "guest": gst["ok"], "native_error": nat.get("error"), "guest_error": (gst.get("error") or "")[-300:],
-                     "ok": ok})
-        print(f"{'ok' if ok else 'XX'} DISHONEST {label[:62]:62} py={py['ok']!s:5} guest={gst['ok']!s:5}", flush=True)
+        rows.append({"case": "DISHONEST " + label, "input": path.name, "native": nat["ok"], "guest": gst["ok"],
+                     "native_error": nat.get("error"), "guest_error": (gst.get("error") or "")[-300:], "ok": ok})
+        print(f"{'ok' if ok else 'XX'} DISHONEST {label[:62]:62} native={nat['ok']!s:5} guest={gst['ok']!s:5}", flush=True)
     out = {"image_id": image, "all_ok": ok_all, "cases": rows}
     OUT.write_text(json.dumps(out, indent=1) + "\n")
     print("ALL OK" if ok_all else "MISMATCH", "->", OUT)

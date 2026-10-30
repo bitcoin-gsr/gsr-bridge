@@ -8,295 +8,151 @@
   "W_expand_k8_WU": 2197,
   "W_expand_per_withdrawal_WU": 314
  },
- "label": "derived from measured weights (real_v.json, cost_model.json)",
+ "label": "derived from measured weights (zkproof_v.json, measure_verifier_tx.json, cost_model.json)",
  "per_transfer": [
   {
-   "verifier": "stwo",
+   "verifier": "risc0 (bridge V)",
    "m": 1,
-   "V_WU": 365179,
-   "fixed_per_settlement_WU": 369634,
+   "V_WU": 307543,
+   "fixed_per_settlement_WU": 311998,
    "transfers_per_settlement": 10,
-   "WU_per_transfer": 37012.3,
-   "vB_per_transfer": 9253.1
+   "WU_per_transfer": 31248.7,
+   "vB_per_transfer": 7812.2
   },
   {
-   "verifier": "stwo",
+   "verifier": "risc0 (bridge V)",
    "m": 1,
-   "V_WU": 365179,
-   "fixed_per_settlement_WU": 369634,
+   "V_WU": 307543,
+   "fixed_per_settlement_WU": 311998,
    "transfers_per_settlement": 100,
-   "WU_per_transfer": 3745.3,
-   "vB_per_transfer": 936.3
+   "WU_per_transfer": 3168.9,
+   "vB_per_transfer": 792.2
   },
   {
-   "verifier": "stwo",
+   "verifier": "risc0 (bridge V)",
    "m": 1,
-   "V_WU": 365179,
-   "fixed_per_settlement_WU": 369634,
+   "V_WU": 307543,
+   "fixed_per_settlement_WU": 311998,
    "transfers_per_settlement": 1000,
-   "WU_per_transfer": 418.6,
-   "vB_per_transfer": 104.6
+   "WU_per_transfer": 360.9,
+   "vB_per_transfer": 90.2
   },
   {
-   "verifier": "stwo",
+   "verifier": "risc0 (bridge V)",
    "m": 1,
-   "V_WU": 365179,
-   "fixed_per_settlement_WU": 369634,
+   "V_WU": 307543,
+   "fixed_per_settlement_WU": 311998,
    "transfers_per_settlement": 10000,
-   "WU_per_transfer": 85.9,
-   "vB_per_transfer": 21.5
+   "WU_per_transfer": 80.1,
+   "vB_per_transfer": 20.0
   },
   {
-   "verifier": "stwo",
+   "verifier": "risc0 (bridge V)",
    "m": 4,
-   "V_WU": 366224,
-   "fixed_per_settlement_WU": 96011,
+   "V_WU": 308598,
+   "fixed_per_settlement_WU": 81604,
    "transfers_per_settlement": 10,
-   "WU_per_transfer": 9650.0,
-   "vB_per_transfer": 2412.5
+   "WU_per_transfer": 8209.4,
+   "vB_per_transfer": 2052.3
   },
   {
-   "verifier": "stwo",
+   "verifier": "risc0 (bridge V)",
    "m": 4,
-   "V_WU": 366224,
-   "fixed_per_settlement_WU": 96011,
+   "V_WU": 308598,
+   "fixed_per_settlement_WU": 81604,
    "transfers_per_settlement": 100,
-   "WU_per_transfer": 1009.0,
-   "vB_per_transfer": 252.3
+   "WU_per_transfer": 865.0,
+   "vB_per_transfer": 216.2
   },
   {
-   "verifier": "stwo",
+   "verifier": "risc0 (bridge V)",
    "m": 4,
-   "V_WU": 366224,
-   "fixed_per_settlement_WU": 96011,
+   "V_WU": 308598,
+   "fixed_per_settlement_WU": 81604,
    "transfers_per_settlement": 1000,
-   "WU_per_transfer": 144.9,
-   "vB_per_transfer": 36.2
+   "WU_per_transfer": 130.5,
+   "vB_per_transfer": 32.6
   },
   {
-   "verifier": "stwo",
+   "verifier": "risc0 (bridge V)",
    "m": 4,
-   "V_WU": 366224,
-   "fixed_per_settlement_WU": 96011,
+   "V_WU": 308598,
+   "fixed_per_settlement_WU": 81604,
    "transfers_per_settlement": 10000,
-   "WU_per_transfer": 58.5,
-   "vB_per_transfer": 14.6
+   "WU_per_transfer": 57.1,
+   "vB_per_transfer": 14.3
   },
   {
-   "verifier": "stwo_c",
+   "verifier": "stwo_c (comparison)",
    "m": 1,
-   "V_WU": 269701,
-   "fixed_per_settlement_WU": 274156,
+   "V_WU": 259997,
+   "fixed_per_settlement_WU": 264452,
    "transfers_per_settlement": 10,
-   "WU_per_transfer": 27464.5,
-   "vB_per_transfer": 6866.1
+   "WU_per_transfer": 26494.1,
+   "vB_per_transfer": 6623.5
   },
   {
-   "verifier": "stwo_c",
+   "verifier": "stwo_c (comparison)",
    "m": 1,
-   "V_WU": 269701,
-   "fixed_per_settlement_WU": 274156,
+   "V_WU": 259997,
+   "fixed_per_settlement_WU": 264452,
    "transfers_per_settlement": 100,
-   "WU_per_transfer": 2790.5,
-   "vB_per_transfer": 697.6
+   "WU_per_transfer": 2693.5,
+   "vB_per_transfer": 673.4
   },
   {
-   "verifier": "stwo_c",
+   "verifier": "stwo_c (comparison)",
    "m": 1,
-   "V_WU": 269701,
-   "fixed_per_settlement_WU": 274156,
+   "V_WU": 259997,
+   "fixed_per_settlement_WU": 264452,
    "transfers_per_settlement": 1000,
-   "WU_per_transfer": 323.1,
-   "vB_per_transfer": 80.8
+   "WU_per_transfer": 313.4,
+   "vB_per_transfer": 78.3
   },
   {
-   "verifier": "stwo_c",
+   "verifier": "stwo_c (comparison)",
    "m": 1,
-   "V_WU": 269701,
-   "fixed_per_settlement_WU": 274156,
+   "V_WU": 259997,
+   "fixed_per_settlement_WU": 264452,
    "transfers_per_settlement": 10000,
-   "WU_per_transfer": 76.4,
-   "vB_per_transfer": 19.1
+   "WU_per_transfer": 75.4,
+   "vB_per_transfer": 18.8
   },
   {
-   "verifier": "stwo_c",
+   "verifier": "stwo_c (comparison)",
    "m": 4,
-   "V_WU": 270752,
-   "fixed_per_settlement_WU": 72143,
+   "V_WU": 261048,
+   "fixed_per_settlement_WU": 69717,
    "transfers_per_settlement": 10,
-   "WU_per_transfer": 7263.2,
-   "vB_per_transfer": 1815.8
+   "WU_per_transfer": 7020.6,
+   "vB_per_transfer": 1755.2
   },
   {
-   "verifier": "stwo_c",
+   "verifier": "stwo_c (comparison)",
    "m": 4,
-   "V_WU": 270752,
-   "fixed_per_settlement_WU": 72143,
+   "V_WU": 261048,
+   "fixed_per_settlement_WU": 69717,
    "transfers_per_settlement": 100,
-   "WU_per_transfer": 770.4,
-   "vB_per_transfer": 192.6
+   "WU_per_transfer": 746.1,
+   "vB_per_transfer": 186.5
   },
   {
-   "verifier": "stwo_c",
+   "verifier": "stwo_c (comparison)",
    "m": 4,
-   "V_WU": 270752,
-   "fixed_per_settlement_WU": 72143,
+   "V_WU": 261048,
+   "fixed_per_settlement_WU": 69717,
    "transfers_per_settlement": 1000,
-   "WU_per_transfer": 121.1,
-   "vB_per_transfer": 30.3
+   "WU_per_transfer": 118.7,
+   "vB_per_transfer": 29.7
   },
   {
-   "verifier": "stwo_c",
+   "verifier": "stwo_c (comparison)",
    "m": 4,
-   "V_WU": 270752,
-   "fixed_per_settlement_WU": 72143,
+   "V_WU": 261048,
+   "fixed_per_settlement_WU": 69717,
    "transfers_per_settlement": 10000,
-   "WU_per_transfer": 56.2,
+   "WU_per_transfer": 55.9,
    "vB_per_transfer": 14.0
-  },
-  {
-   "verifier": "risc0",
-   "m": 1,
-   "V_WU": 390994,
-   "fixed_per_settlement_WU": 395449,
-   "transfers_per_settlement": 10,
-   "WU_per_transfer": 39593.8,
-   "vB_per_transfer": 9898.5
-  },
-  {
-   "verifier": "risc0",
-   "m": 1,
-   "V_WU": 390994,
-   "fixed_per_settlement_WU": 395449,
-   "transfers_per_settlement": 100,
-   "WU_per_transfer": 4003.4,
-   "vB_per_transfer": 1000.9
-  },
-  {
-   "verifier": "risc0",
-   "m": 1,
-   "V_WU": 390994,
-   "fixed_per_settlement_WU": 395449,
-   "transfers_per_settlement": 1000,
-   "WU_per_transfer": 444.4,
-   "vB_per_transfer": 111.1
-  },
-  {
-   "verifier": "risc0",
-   "m": 1,
-   "V_WU": 390994,
-   "fixed_per_settlement_WU": 395449,
-   "transfers_per_settlement": 10000,
-   "WU_per_transfer": 88.5,
-   "vB_per_transfer": 22.1
-  },
-  {
-   "verifier": "risc0",
-   "m": 4,
-   "V_WU": 392039,
-   "fixed_per_settlement_WU": 102465,
-   "transfers_per_settlement": 10,
-   "WU_per_transfer": 10295.4,
-   "vB_per_transfer": 2573.8
-  },
-  {
-   "verifier": "risc0",
-   "m": 4,
-   "V_WU": 392039,
-   "fixed_per_settlement_WU": 102465,
-   "transfers_per_settlement": 100,
-   "WU_per_transfer": 1073.6,
-   "vB_per_transfer": 268.4
-  },
-  {
-   "verifier": "risc0",
-   "m": 4,
-   "V_WU": 392039,
-   "fixed_per_settlement_WU": 102465,
-   "transfers_per_settlement": 1000,
-   "WU_per_transfer": 151.4,
-   "vB_per_transfer": 37.9
-  },
-  {
-   "verifier": "risc0",
-   "m": 4,
-   "V_WU": 392039,
-   "fixed_per_settlement_WU": 102465,
-   "transfers_per_settlement": 10000,
-   "WU_per_transfer": 59.2,
-   "vB_per_transfer": 14.8
-  },
-  {
-   "verifier": "risc0_c",
-   "m": 1,
-   "V_WU": 331795,
-   "fixed_per_settlement_WU": 336250,
-   "transfers_per_settlement": 10,
-   "WU_per_transfer": 33673.9,
-   "vB_per_transfer": 8418.5
-  },
-  {
-   "verifier": "risc0_c",
-   "m": 1,
-   "V_WU": 331795,
-   "fixed_per_settlement_WU": 336250,
-   "transfers_per_settlement": 100,
-   "WU_per_transfer": 3411.4,
-   "vB_per_transfer": 852.9
-  },
-  {
-   "verifier": "risc0_c",
-   "m": 1,
-   "V_WU": 331795,
-   "fixed_per_settlement_WU": 336250,
-   "transfers_per_settlement": 1000,
-   "WU_per_transfer": 385.2,
-   "vB_per_transfer": 96.3
-  },
-  {
-   "verifier": "risc0_c",
-   "m": 1,
-   "V_WU": 331795,
-   "fixed_per_settlement_WU": 336250,
-   "transfers_per_settlement": 10000,
-   "WU_per_transfer": 82.6,
-   "vB_per_transfer": 20.6
-  },
-  {
-   "verifier": "risc0_c",
-   "m": 4,
-   "V_WU": 332846,
-   "fixed_per_settlement_WU": 87666,
-   "transfers_per_settlement": 10,
-   "WU_per_transfer": 8815.6,
-   "vB_per_transfer": 2203.9
-  },
-  {
-   "verifier": "risc0_c",
-   "m": 4,
-   "V_WU": 332846,
-   "fixed_per_settlement_WU": 87666,
-   "transfers_per_settlement": 100,
-   "WU_per_transfer": 925.6,
-   "vB_per_transfer": 231.4
-  },
-  {
-   "verifier": "risc0_c",
-   "m": 4,
-   "V_WU": 332846,
-   "fixed_per_settlement_WU": 87666,
-   "transfers_per_settlement": 1000,
-   "WU_per_transfer": 136.6,
-   "vB_per_transfer": 34.2
-  },
-  {
-   "verifier": "risc0_c",
-   "m": 4,
-   "V_WU": 332846,
-   "fixed_per_settlement_WU": 87666,
-   "transfers_per_settlement": 10000,
-   "WU_per_transfer": 57.7,
-   "vB_per_transfer": 14.4
   }
  ],
  "min_exitable_balance": [

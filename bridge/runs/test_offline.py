@@ -7,12 +7,14 @@ same code consensus runs) and prints weight / varops. Also runs negative cases.
 """
 import json
 import sys
+from pathlib import Path
 
-import covenants
-import ledger
-import transactions
-from gsrlib import sha, measure_txs, num, HERE, CTxOut
-from transactions import Utxo
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bridge/
+import covenants  # noqa: E402
+import ledger  # noqa: E402
+import transactions  # noqa: E402
+from gsrlib import sha, measure_txs, num, HERE, CTxOut  # noqa: E402
+from transactions import Utxo  # noqa: E402
 
 D = 8
 results = []

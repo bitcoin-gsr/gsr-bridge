@@ -8,13 +8,17 @@
 Writes measurements/cost_model.json.
 """
 import json
+import sys
+from pathlib import Path
 
-import covenants
-import ledger
-import transactions
-from gsrlib import HERE, measure_txs, sha
-from test_framework.key import sign_schnorr
-from transactions import Utxo
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bridge/
+
+import covenants  # noqa: E402
+import ledger  # noqa: E402
+import transactions  # noqa: E402
+from gsrlib import HERE, measure_txs, sha  # noqa: E402
+from test_framework.key import sign_schnorr  # noqa: E402
+from transactions import Utxo  # noqa: E402
 
 
 def wallet(n):

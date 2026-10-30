@@ -8,7 +8,7 @@ code is authoritative and the difference is a bug in this file). Attack IDs
 
 Node: gsr-net (Bitcoin Core 32.99, gsr 2154bf5514 consensus). Opcodes used:
 restored BIP 441 opcodes (CAT, SUBSTR, LEFT, RIGHT, AND, MUL, DIV, MOD,
-LESSTHAN…), OP_TX = **0xbf** (verified live, `measurements/optx_opcode_check.json`),
+LESSTHAN…), OP_TX = **0xbf** (verified live, `measurements/optx_opcode_check.json`; the check script is in git at 068d104),
 OP_TWEAKADD 0xbe, OP_CHECKSIGFROMSTACK 0xcc, OP_MACRO 0xd0 / OP_CALLMACRO 0xd1.
 No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 
@@ -63,8 +63,8 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 
 ## 3. Constants per code version (embedded in leaves)
 
-`HEAD_ROOT`, `F_ROOT`, `W_ROOT`, `N_*`, `ORACLE_PK` (stand-in only, §5.1),
-`P2A = 0x51024e73`. `DEP_ROOT`, `REQ_ROOT`, `CERT_ROOT` and `VERIFY_ROOT` embed
+`HEAD_ROOT`, `F_ROOT`, `W_ROOT`, `N_*`, `P2A = 0x51024e73`; in V's leaf, the image ID and RISC Zero's control
+constants (§5.1). `DEP_ROOT`, `REQ_ROOT`, `CERT_ROOT` and `VERIFY_ROOT` embed
 `HEAD_ROOT`, so the head reads them from its **config** instead of embedding
 them (breaks the cycle; D-4).
 
@@ -273,13 +273,11 @@ leaf verify_m (m ∈ {1, 2, 4}): [prover_sig, proof…, c_1 … c_m, prover_pk] 
   n_in = 1; n_out = m + 1; out_j = (330 sat, form(N_cert, H(c_j), CERT_ROOT)) for j < m; out_m = change
 ```
 
-`STARK_VERIFY` is the verifier script (Ekrem's Stwo or RISC Zero verifier ported
-to gsr-net, `bridge/stark_verifier/`). The regtest runs use the real RISC Zero
-verifier with a real receipt of the side-system program (`bridge/zkproof/`,
-REPORT §1). The offline suite and the gsr-net run use a **stand-in** instead:
-`CSFS(oracle_sig, PI, ORACLE_PK)`, where the off-chain prover holds
-`ORACLE_PK`'s key and signs `PI` only after executing the side-system program on
-the batch. The stand-in is trusted and is labelled wherever it appears.
+`STARK_VERIFY` is RISC Zero's v3.0.6 succinct-receipt verifier in gsr-net Script (Ekrem's generator,
+gsr-stark-verifier `risc0-succinct/tools`, with the padded-SHA hash suite). The leaf derives the receipt claim
+from `PI` and the side-system program's image ID, so a receipt verifies only for that program and these
+certificates; the inner control root is RISC Zero's stock `a54dc85a…1f56` (`bridge/zkproof/`, REPORT §1).
+The proof items are the seal (762 items, 227,724 B).
 
 ### 5.2 Certificate
 
@@ -292,7 +290,7 @@ leaf with_head: [bridge_id, th, head_state] -> DATATWEAK(N_cert, H(bridge_id ‖
 The last condition (review H-3) keeps a certificate out of every 2-input
 transaction, in particular `freeze_timeout` on a fake head with the real
 `bridge_id`, which needs no lineage and would otherwise destroy the cert (and
-waste the ≈ 68–91 kvB verifier transaction) for 330 sat.
+waste the ≈ 77 kvB verifier transaction) for 330 sat.
 
 ### 5.3 Certificate authentication in S (T3)
 

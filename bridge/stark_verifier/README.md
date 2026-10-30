@@ -2,7 +2,8 @@
 
 **Origin.** The verifiers are Ekrem's: the committed spends of
 [ekrembal/gsr-stark-verifier](https://github.com/ekrembal/gsr-stark-verifier) @ e555d6c, built for jmoik
-gsr-full @ d279905. The converter, the checks and the macro compressor in this directory are written here.
+gsr-full @ d279905. The converter and the checks in this directory are written here. Compression is gsr-tooling's
+(`gsr anchor` + `gsr compress`, run by `bridge/measure/measure_verifier_tx.py`; until 2026-10-30 our own `compress.py`).
 Until 2026-10-30 this directory was `prototype/verifier_port/`.
 
 This directory ports the two committed single-spend STARK verifiers from ekrembal/gsr-stark-verifier (e555d6c) to
@@ -21,23 +22,24 @@ Labels used below:
 - **cited**: from the external repo, with the source given.
 - **derived**: arithmetic on the above.
 
-The full record is `projects/gsr-trustless-bridge/measurements/verifier_port.json`.
+The full record is `measurements/stark_verifier.json`.
 
 ## Reproduce
 
-Paths are relative to `/Users/julian/Code/bitcoin`. `VP_EXT` defaults to the scratchpad clone; `VP_SCRATCH` holds
-`state.json` and the regtest datadir.
+Run from the repository root. The two spends are copied in `fixtures/`; `VP_EXT` (default: the local
+gsr-stark-verifier checkout, `gsrlib.SV`) is read only if they are missing. `VP_SCRATCH` (default `bridge/build/vp`)
+holds `state.json` and the regtest datadir.
 
 ```sh
-P=projects/gsr-trustless-bridge/bridge/stark_verifier
-python3 $P/convert.py $VP_EXT/recursive-stwo/reports/spend.hex -o stwo.hex   # converter report (JSON)
+P=bridge/stark_verifier
+python3 $P/convert.py $P/fixtures/stwo-spend.hex -o stwo.hex   # converter report (JSON)
 python3 $P/port.py measure        # consensus: gsr test_bitcoin vector runner (gsrlib.measure_tx)
 python3 $P/checks.py              # negatives + inline-vs-macro equivalence + unconverted control
 python3 $P/port.py gsrnet-fund    # 2 x 0.001 BTC sendtoaddress from wallet "miner" on gsr-net, waits for conf
 python3 $P/port.py gsrnet-accept  # testmempoolaccept on gsr-net (never broadcast)
 python3 $P/port.py regtest        # private regtest (gsr-net binary, rpc 28543, p2p 28544): fund, send, mine, stop
 python3 $P/histogram.py           # static opcode/byte histogram
-python3 $P/report.py              # writes measurements/verifier_port.json
+python3 $P/report.py              # writes measurements/stark_verifier.json
 ```
 
 Files:
@@ -217,7 +219,7 @@ In the unrolled script, which is what executes:
 - SHA256 is under 0.5% of committed script bytes, and all splice ops together are 0.9% (Stwo) and 4.7% (RISC Zero).
   Hashing weight is in the witness: Merkle paths and openings.
 - The next weight lever is compressing the routing: macro-izing recurring PICK/ROLL patterns and repeated
-  `ADD×5` chains.
+  `ADD×5` chains. (Done since with gsr-tooling: `docs/VERIFIER_SIZE.md` §C1, §C7.)
 - RISC Zero's unrolled size (84% of 4 MB) limits how far its bodies can grow.
 
 ## Side effects

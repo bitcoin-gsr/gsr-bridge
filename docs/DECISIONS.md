@@ -21,14 +21,14 @@ issue found in `docs/notes/weikeng-bitcoinl2-gsr.md`).
 V runs the STARK verifier once and mints a certificate output per verified `pi`; S
 spends head + cert. S authenticates the cert by reflecting V and V's funding
 transaction (parent/grandparent).
-Why: the verifier alone is 364,611 WU (Stwo, measured on gsr-net); a single-tx
-settlement leaves ≈ 35 kWU for everything else and is ≈ 91 kvB, so no other
+Why: V alone is 307,543 WU (RISC Zero, compressed, m = 1; 391 kWU before compression;
+measured on gsr-net consensus); a single-tx settlement is ≈ 78–98 kvB, so no other
 head transaction can share its mempool cluster (101 kvB). With V separate, S is
 7–8 kWU (measured), carries the DA blob, deposits and requests, can be chained,
 and one V can serve several bridges (#21, verify2 leaf).
 Cost: ≈ 2.5 kWU per settlement for cert reflection and the cert input/output
 (measured, REPORT §6). Rejected: single-tx (above); hub input in the same tx
-(still 91 kvB); certs without reflection (T3: anyone can pay to cert form).
+(still ≈ 78 kvB); certs without reflection (T3: anyone can pay to cert form).
 
 ## D-4 Lineage by parent/grandparent reflection; config in state (T2, T8, L9)
 Head leaves that output a head or consume foreign inputs reflect the parent and
@@ -92,20 +92,18 @@ for an offline user and anyone can rebuild an exit against the newest frozen out
 Sums make splitting a frozen output into child subtrees checkable in Script, so
 mass exit is parallel across subtrees instead of one 101 kvB cluster per block.
 
-## D-14 Prototype verifier: stand-in in V, real verifier measured in V's shape
-Round 2 note: the stand-in keys (`ORACLE_SK`, operator, prover) are derived from
-public label strings, so anyone with the repository can authorise a transition in
-the prototype (review I-1). That is acceptable only because the stand-in is the
-declared trusted element; a deployment has no such key (the real verifier).
-End-to-end runs use `CSFS(oracle_sig, PI, ORACLE_PK)` as `STARK_VERIFY(PI)` because
-producing new STARK proofs for our program needs a prover toolchain that is not
-installed (RISC Zero with Ekrem's padded-SHA suite, or Stwo with a custom AIR).
-The real verifiers (Ekrem's Stwo and RISC Zero) were ported to gsr-net and measured
-standalone and inside a V template (`bridge/stark_verifier/`).
-Update (2026-10-29, Q1): the regtest runs now prove each batch with RISC Zero
-(`bridge/zkproof/`) and verify the receipt in V; no oracle key is involved. The
-stand-in remains in the offline suite and in the gsr-net run, whose 3,200 WU blocks
-cannot hold a real V.
+## D-14 Verifier: RISC Zero in V; a stand-in only in tests
+Revised 2026-10-30. `STARK_VERIFY` is RISC Zero's succinct verifier with the claim bound to PI
+(SPEC §5.1, `bridge/zkproof/`): it is the only verifier with a real proof of our program (the Rust
+transition program as a RISC Zero guest), and every regtest run uses it.
+The offline suite and the gsr-net run use a test stand-in, `CSFS(oracle_sig, PI, ORACLE_PK)`, with keys
+derived from public strings (review I-1): fast, and small enough for gsr-net's 3,200 WU blocks. It is a test
+fixture, not part of the design.
+Rejected for now: Stwo. Ekrem's Stwo verifier is 15% lighter in V (VERIFIER_SIZE §C7), but it verifies a fixed
+upstream proof; proving our program with Stwo needs a Stwo circuit for it, or a Stwo-based zkVM, plus the
+recursion down to a SHA-256 final proof.
+History: until 2026-10-20 the stand-in was in every end-to-end run, because no prover toolchain for our
+program was installed; the real verifiers were measured in V's shape only (`bridge/stark_verifier/`).
 
 ## D-15 Networks
 Round 2: the private regtest node now runs with `-acceptnonstdtxn=0` (regtest
@@ -166,14 +164,16 @@ from 3,223 B (8 + 8 slots) to 1,990 B (32 + 32 slots), and the base settlement f
 program rejects withdrawals and requests to anything but P2WPKH/P2WSH/P2TR or below
 330 sat, so each withdrawal-tree expansion is standard.
 
-## D-23 Verifier script compression with macros (round 2; workstream C2)
-The ported verifiers' main scripts are straight-line. Extracting repeated
-instruction sequences into more OP_MACRO declarations keeps the unrolled script
-byte-identical (checked) and cuts the Stwo verifier from 364,611 to 269,125 WU
-and RISC Zero from 390,426 to 331,219 WU (measured, consensus pass,
-`bridge/stark_verifier/compress.py`). The cost is the unrolling charge
-(+300 varops per substituted instruction), which the budget covers. V uses the
-compressed Stwo verifier.
+## D-23 Verifier script compression with gsr-tooling (round 2; revised 2026-10-30; workstream C2)
+The ported verifier's main script is straight-line, and most of it is operand routing. gsr-tooling's
+`gsr anchor` rewrites deep `PICK`/`ROLL` reads to address the stack from the bottom where it can prove the
+stack height, so the same reads repeat across queries; `gsr compress` then moves repeated sequences into
+macros and writes a script that unrolls to exactly its input. RISC Zero's verifier goes from 160,600 to
+77,321 B and V from 390,994 to 307,723 WU; the bridge's V is 307,543 WU (measured, consensus pass on a real
+seal; VERIFIER_SIZE §C1). The cost is the unrolling charge (+64 M varops) and 2 B more unrolled script per
+anchored read; varops use rises from 45% to 60% of the budget.
+Superseded: our own greedy compressor (`bridge/stark_verifier/compress.py`, in git at 068d104): 101,393 B and
+331,795 WU for RISC Zero, 269,701 WU for Stwo (then the chosen verifier).
 
 ## D-24 freeze_request returns the bond to the requester (round 2; review-2 H-1; L10, P1)
 Outputs `[F, (request amount, 0x5120 ‖ req.pk), change]`. Anyone can still freeze for

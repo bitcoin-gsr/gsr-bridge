@@ -18,13 +18,14 @@ import sys
 import time
 from pathlib import Path
 
-import covenants
-import ledger
-import transactions
-from gsrlib import (COIN, GSRNET, GSRNET_WALLET, HERE, Regtest, fund, measure_tx, sha)
-from test_framework.key import sign_schnorr
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bridge/
+import covenants  # noqa: E402
+import ledger  # noqa: E402
+import transactions  # noqa: E402
+from gsrlib import (BUILD, COIN, GSRNET, GSRNET_WALLET, HERE, Regtest, fund, measure_tx, sha)  # noqa: E402
+from test_framework.key import sign_schnorr  # noqa: E402
 
-SCRATCH = Path("/private/tmp/claude-501/-Users-julian-Code-bitcoin/5b5decdd-3580-4e00-b5f6-977fa90c9f95/scratchpad/live")
+SCRATCH = BUILD / "live"
 LOG = []
 
 

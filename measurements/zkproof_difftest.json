@@ -1,117 +1,100 @@
 {
- "image_id": "1c456dc1f8e19e52b5636f49b3d84178a78db856c27d54f2a0f31a953348924b",
+ "image_id": "812d95807c1ab65d7e58c6cffa0acccbd92b4860047dc898c81c6de4a3540401",
  "all_ok": true,
  "cases": [
   {
    "case": "test_offline run_program #1",
    "input": "case00.bin",
    "input_bytes": 675,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "7bbf433d1ff47e95182f1c22f98c367f8a75fa6d3ed679b638d2e3e2c97347c0",
    "honoured": [
     []
    ],
-   "cycles_user": 674639,
+   "cycles_user": 674653,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.04459375,
+   "execute_seconds": 0.039873958,
    "ok": true
   },
   {
    "case": "test_offline run_program #2",
    "input": "case01.bin",
    "input_bytes": 516,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "99b48eeef8fb4c1f3cb23970a152b5dc25b0dd05aefde8b5a8adbe63fe1413dd",
    "honoured": [
     [
-     "honoured"
+     true
     ]
    ],
-   "cycles_user": 405163,
+   "cycles_user": 405177,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.035214709,
+   "execute_seconds": 0.033983291,
    "ok": true
   },
   {
    "case": "test_offline run_program #3",
    "input": "case02.bin",
    "input_bytes": 297,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "47420ce5daa876a028872a9f37e9a5ed9d19688d9e122efe64762405cdb2c9ee",
    "honoured": [
     []
    ],
-   "cycles_user": 62668,
+   "cycles_user": 62682,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.027420833,
+   "execute_seconds": 0.025666041,
    "ok": true
   },
   {
    "case": "test_offline run_program #4",
    "input": "case03.bin",
    "input_bytes": 297,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "f20fd8de85885ccda115a07d3464115381df2dd80b986be24103508bb6970659",
    "honoured": [
     []
    ],
-   "cycles_user": 62793,
+   "cycles_user": 62807,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.026802166,
+   "execute_seconds": 0.025962916,
    "ok": true
   },
   {
    "case": "test_offline run_program #5",
    "input": "case04.bin",
    "input_bytes": 297,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "9a1deb02180dc0aea713414a1753d1ba4999f07f30d069cff2ba06417fc2e15c",
    "honoured": [
     []
    ],
-   "cycles_user": 62793,
+   "cycles_user": 62807,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.026871208,
+   "execute_seconds": 0.025511208,
    "ok": true
   },
   {
    "case": "test_offline run_program #6",
    "input": "case05.bin",
    "input_bytes": 405,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "BatchRejected: dust balance",
    "native_error": "dust balance",
    "guest_error": "Guest panicked: rejected: dust balance",
    "ok": true
@@ -120,10 +103,8 @@
    "case": "test_offline run_program #7",
    "input": "case06.bin",
    "input_bytes": 405,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "BatchRejected: dust balance",
    "native_error": "dust balance",
    "guest_error": "Guest panicked: rejected: dust balance",
    "ok": true
@@ -132,161 +113,138 @@
    "case": "test_offline run_program #8",
    "input": "case07.bin",
    "input_bytes": 411,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "356677657e4e2519785e937e586df925ab3e0c34aed565657f1b610bb57eb649",
    "honoured": [
     []
    ],
-   "cycles_user": 388173,
+   "cycles_user": 388187,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.035544208,
+   "execute_seconds": 0.033007041,
    "ok": true
   },
   {
    "case": "test_offline run_program #9",
    "input": "case08.bin",
    "input_bytes": 516,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "ba9e0e4f8a43fb04ece74811a4f527f267785dfa7fca767173c811d358c9293e",
    "honoured": [
     [
-     "honoured"
+     true
     ]
    ],
-   "cycles_user": 405214,
+   "cycles_user": 405228,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.033974375,
+   "execute_seconds": 0.033149,
    "ok": true
   },
   {
    "case": "test_offline run_program #10",
    "input": "case09.bin",
    "input_bytes": 628,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "5e67c155a51e8b4e3b73b8abc139d17427879ddc5e81f81364b2176b9166b913",
    "honoured": [
     [
-     "honoured"
+     true
     ]
    ],
-   "cycles_user": 710251,
+   "cycles_user": 710265,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.042733875,
+   "execute_seconds": 0.041371916,
    "ok": true
   },
   {
    "case": "synthetic mixed: 12 deposits, 5 transfers, 17 withdrawals, 5 requests",
    "input": "case10.bin",
    "input_bytes": 5534,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "f011b12fd7c1a77c886ca5f79d8625f46366d1cccd59bfb530e561aa2af90555",
    "honoured": [
     [
-     "honoured",
-     "rejected",
-     "rejected",
-     "rejected",
-     "rejected"
+     true,
+     false,
+     false,
+     false,
+     false
     ]
    ],
-   "cycles_user": 8902775,
+   "cycles_user": 8902789,
    "cycles_total": 9568256,
    "segments": 10,
-   "execute_seconds": 0.237219291,
+   "execute_seconds": 0.228136041,
    "ok": true
   },
   {
    "case": "synthetic wide: 70 withdrawals (3-level withdrawal tree)",
    "input": "case11.bin",
    "input_bytes": 9033,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "28866b6a7af0bc07eaf89ec505c239053405babbbc0063e7ecf5f15aea68b7e2",
    "honoured": [
     []
    ],
-   "cycles_user": 25523287,
+   "cycles_user": 25523301,
    "cycles_total": 27262976,
    "segments": 26,
-   "execute_seconds": 0.632442833,
+   "execute_seconds": 0.604031584,
    "ok": true
   },
   {
    "case": "synthetic m = 2: two bridges in one journal",
    "input": "case12.bin",
    "input_bytes": 1026,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "335ec7519cd379e8c031e227665a1c2a4ae08816e95cb10769ca39289d55a559",
    "honoured": [
     [],
     []
    ],
-   "cycles_user": 1314790,
+   "cycles_user": 1314818,
    "cycles_total": 1572864,
    "segments": 2,
-   "execute_seconds": 0.057602292,
+   "execute_seconds": 0.054979333,
    "ok": true
   },
   {
    "case": "control for the INVALID cases (valid)",
    "input": "case13.bin",
    "input_bytes": 457,
-   "python": true,
    "native": true,
    "guest": true,
-   "t_rest_equal": true,
-   "th_equal": true,
    "journal_equal": true,
    "PI": "3112ef066a4329c055df2bc467e251abc3e3f58431cc8e3a88351b476bf3ee14",
    "honoured": [
     []
    ],
-   "cycles_user": 381695,
+   "cycles_user": 381709,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.033873959,
+   "execute_seconds": 0.033104875,
    "ok": true
   },
   {
    "case": "INVALID bad transfer signature",
    "input": "case14.bin",
    "input_bytes": 457,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "BatchRejected: bad transfer",
    "native_error": "bad transfer",
    "guest_error": "Guest panicked: rejected: bad transfer",
    "ok": true
@@ -295,10 +253,8 @@
    "case": "INVALID wrong transfer nonce",
    "input": "case15.bin",
    "input_bytes": 457,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "BatchRejected: bad transfer",
    "native_error": "bad transfer",
    "guest_error": "Guest panicked: rejected: bad transfer",
    "ok": true
@@ -307,10 +263,8 @@
    "case": "INVALID transfer overdraft",
    "input": "case16.bin",
    "input_bytes": 457,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "BatchRejected: bad transfer",
    "native_error": "bad transfer",
    "guest_error": "Guest panicked: rejected: bad transfer",
    "ok": true
@@ -319,10 +273,8 @@
    "case": "INVALID transfer from an unknown index",
    "input": "case17.bin",
    "input_bytes": 569,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "KeyError: 200",
    "native_error": "unknown account",
    "guest_error": "Guest panicked: rejected: unknown account",
    "ok": true
@@ -331,10 +283,8 @@
    "case": "INVALID withdrawal to P2PKH (non-standard)",
    "input": "case18.bin",
    "input_bytes": 454,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "BatchRejected: non-standard withdrawal",
    "native_error": "non-standard withdrawal",
    "guest_error": "Guest panicked: rejected: non-standard withdrawal",
    "ok": true
@@ -343,10 +293,8 @@
    "case": "INVALID withdrawal below dust",
    "input": "case19.bin",
    "input_bytes": 463,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "BatchRejected: non-standard withdrawal",
    "native_error": "non-standard withdrawal",
    "guest_error": "Guest panicked: rejected: non-standard withdrawal",
    "ok": true
@@ -355,10 +303,8 @@
    "case": "INVALID deposit for another bridge",
    "input": "case20.bin",
    "input_bytes": 493,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "BatchRejected: deposit for another bridge",
    "native_error": "deposit for another bridge",
    "guest_error": "Guest panicked: rejected: deposit for another bridge",
    "ok": true
@@ -367,10 +313,8 @@
    "case": "INVALID transfer creating a 1-sat account",
    "input": "case21.bin",
    "input_bytes": 457,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "BatchRejected: dust balance",
    "native_error": "dust balance",
    "guest_error": "Guest panicked: rejected: dust balance",
    "ok": true
@@ -379,10 +323,8 @@
    "case": "INVALID transfer leaving the sender 1 sat",
    "input": "case22.bin",
    "input_bytes": 457,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "BatchRejected: dust balance",
    "native_error": "dust balance",
    "guest_error": "Guest panicked: rejected: dust balance",
    "ok": true
@@ -391,10 +333,8 @@
    "case": "INVALID old value mismatch",
    "input": "case23.bin",
    "input_bytes": 345,
-   "python": false,
    "native": false,
    "guest": false,
-   "python_error": "BatchRejected: old value mismatch",
    "native_error": "old value mismatch",
    "guest_error": "Guest panicked: rejected: old value mismatch",
    "ok": true
@@ -402,7 +342,6 @@
   {
    "case": "DISHONEST leaf index beyond 2^D (phantom account)",
    "input": "case24.bin",
-   "python": true,
    "native": false,
    "guest": false,
    "native_error": "leaf index beyond depth",
@@ -412,7 +351,6 @@
   {
    "case": "DISHONEST duplicate account key",
    "input": "case25.bin",
-   "python": true,
    "native": false,
    "guest": false,
    "native_error": "duplicate account key",
@@ -422,7 +360,6 @@
   {
    "case": "DISHONEST deposit record of 101 bytes",
    "input": "case26.bin",
-   "python": true,
    "native": false,
    "guest": false,
    "native_error": "deposit length",
@@ -432,7 +369,6 @@
   {
    "case": "DISHONEST trailing byte after the batches",
    "input": "case27.bin",
-   "python": null,
    "native": false,
    "guest": false,
    "native_error": "trailing input",
@@ -442,7 +378,6 @@
   {
    "case": "DISHONEST unsorted leaves",
    "input": "case28.bin",
-   "python": null,
    "native": false,
    "guest": false,
    "native_error": "leaf indices not ascending",

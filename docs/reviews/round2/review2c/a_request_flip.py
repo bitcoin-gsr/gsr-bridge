@@ -1,7 +1,7 @@
 """2c: a batch builder flips a forced full-balance request to 'rejected' with a sub-dust credit."""
 import sys
 sys.dont_write_bytecode = True
-sys.path.insert(0, "/Users/julian/Code/bitcoin/projects/gsr-trustless-bridge/bridge")
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[4] / "bridge"))
 import covenants
 import ledger
 from gsrlib import sha, sign_schnorr
@@ -32,5 +32,5 @@ tb, trb = ledger.run_program(bid, ta, 20_000, 1, ledger.Batch(requests=[rq], ben
 print("prior-batch credit:", trb.request_results, "wd_total", trb.wd_total)
 
 # before the fix (rule removed) the same request was honoured despite the credit
-src = open("/Users/julian/Code/bitcoin/projects/gsr-trustless-bridge/bridge/ledger.py").read()
+src = open(__import__("pathlib").Path(__file__).resolve().parents[4] / "bridge/ledger.py").read()
 assert "(bal - amount == 0 or bal - amount >= DUST)" in src

@@ -23,7 +23,15 @@ import tempfile
 import time
 from pathlib import Path
 
-G = Path("/Users/julian/Code/bitcoin/core/gsr/gsr-net")
+HERE = Path(__file__).resolve().parent                                    # bridge/
+BUILD = HERE / "build"                                                    # scratch: regtest datadirs, caches
+# Sibling checkouts, found from this repo's location (<root>/projects/gsr-trustless-bridge); each can be overridden.
+ROOT = Path(os.environ.get("GSR_BITCOIN_ROOT", HERE.parents[2]))           # holds core/ and projects/
+G = Path(os.environ.get("GSRNET_DIR", ROOT / "core/gsr/gsr-net"))          # gsr-net worktree (bitcoind, test_framework)
+TEST_BITCOIN = Path(os.environ.get("GSR_TEST_BITCOIN", ROOT / "core/gsr/gsr/build/bin/test_bitcoin"))  # vector runner
+SV = Path(os.environ.get("GSR_STARK_VERIFIER", ROOT / "projects/gsr-stark-verifier"))  # ekrembal/gsr-stark-verifier
+RISC0 = Path(os.environ.get("RISC0_STOCK", ROOT / "projects/risc0-stock"))  # RISC Zero v3.0.6 + risc0-v3.0.6.patch
+GSR_TOOL = Path(os.environ.get("GSR_TOOL", ROOT / "projects/gsr-tooling/target/release/gsr"))  # bitcoin-gsr/gsr-tooling
 BIN = G / "build/bin"
 sys.dont_write_bytecode = True  # never write __pycache__ into the gsr-net worktree
 sys.path.insert(0, str(G / "test/functional"))
@@ -33,7 +41,6 @@ from test_framework.messages import COIN, COutPoint, CTransaction, CTxIn, CTxInW
 from test_framework.script import *  # noqa: E402,F401,F403
 from test_framework.segwit_addr import encode_segwit_address  # noqa: E402
 
-HERE = Path(__file__).resolve().parent
 NUMS = bytes.fromhex(H_POINT)
 
 
@@ -99,11 +106,6 @@ def c2tree(internal, leaves):
 def leaf_witness(info, name, *args):
     lf = info.leaves[name]
     return [*args, bytes(lf.script), bytes([lf.version + info.negflag]) + info.internal_pubkey + lf.merklebranch]
-
-
-def leaf_sighash(tx, spent_outputs, idx, info, name, hashtype=0):
-    return TaprootSignatureHash(tx, spent_outputs, hashtype, idx, scriptpath=True, leaf_script=info.leaves[name].script,
-                                leaf_ver=LEAF_VERSION_0XC2, codeseparator_pos=0xffffffff)
 
 
 def key(label):
@@ -251,7 +253,6 @@ def fund(node, spk, sats, wallet):
 # Varops measurement with gsr-net's vector runner
 # gsr-net's own test_bitcoin is stale (built Sep 12, before the vector suite). gsr-net is gsr 2154bf5514 plus
 # contrib/chainparams-only commits, so gsr's test_bitcoin (built at 2154bf5514) runs the identical consensus code.
-TEST_BITCOIN = Path("/Users/julian/Code/bitcoin/core/gsr/gsr/build/bin/test_bitcoin")
 
 
 def _fill(group, vectors):
@@ -298,3 +299,27 @@ def rec(tx, spent, node=None, **extra):
     if node is not None:
         r["network"] = node.name
     return r
+
+
+def gsr(cmd, script, *args):
+    """Run a gsr-tooling command on a script; returns (output script, its JSON summary)."""
+    p = subprocess.run([str(GSR_TOOL), cmd, *args], input=script.hex(), capture_output=True, text=True)
+    if p.returncode:
+        raise RuntimeError(f"gsr {cmd}: {p.stderr[-2000:]}")
+    return bytes.fromhex(p.stdout.strip()), json.loads(p.stderr.strip().splitlines()[-1])
+
+
+def gsr_compress(script, cache_dir):
+    """Address the script's deep stack reads from the bottom (`gsr anchor`, depth chosen by the tool), then compress
+    it with macros (`gsr compress`; it unrolls to the anchored script). Cached in cache_dir by the input's hash.
+    Returns (script, summary)."""
+    cache = Path(cache_dir) / f"gsr-{sha(script).hex()[:16]}.hex"
+    if cache.exists():
+        return bytes.fromhex(cache.read_text()), json.loads(cache.with_suffix(".json").read_text())
+    anchored, ainfo = gsr("anchor", script)
+    out, cinfo = gsr("compress", anchored)
+    info = {"anchor": ainfo, "compress": cinfo, "anchored_bytes": len(anchored)}
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(out.hex())
+    cache.with_suffix(".json").write_text(json.dumps(info))
+    return out, info

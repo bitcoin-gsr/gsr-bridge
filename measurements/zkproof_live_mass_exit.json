@@ -1,12 +1,12 @@
 {
- "image_id": "1c456dc1f8e19e52b5636f49b3d84178a78db856c27d54f2a0f31a953348924b",
- "verify_root": "3534f80e26b45dcf8f6694a337abdfc76b7d84aa186705e1cbd616c9f2d0ea48",
+ "image_id": "812d95807c1ab65d7e58c6cffa0acccbd92b4860047dc898c81c6de4a3540401",
+ "verify_root": "ae9d78bc70a6f97b216b6f9701af47797cd8c7ba6829848cdafafb5f0f6ae0a7",
  "inner_control_root": "a54dc85ac99f851c92d7c96d7318af41dbe7c0194edfcc37eb4d422a998c1f56",
- "seconds_total": 611.1828339099884,
+ "seconds_total": 576.6525588035583,
  "log": [
   {
    "label": "M fan-out of sponsor coins",
-   "txid": "0fec94769ddfbace428def0580b74aa5890652e5e0814d08a95ce4a11f859712",
+   "txid": "1c4afa3f7f046539147333d9b811d01c2fa0fcc9d5330cd87c2efad035635d06",
    "weight": 26244,
    "vsize": 6561,
    "varops": 0,
@@ -19,7 +19,7 @@
   },
   {
    "label": "M genesis with 64 funded accounts",
-   "txid": "38209d80b8692f57a80ce7a1cf467e3e1aa844c8217b6dabb8dceb50537892b4",
+   "txid": "f51678bc9ba1d236d8524b8c3bd94bff0c726043385efa588bd4dad9e3ff1e08",
    "weight": 12980,
    "vsize": 3245,
    "varops": 0,
@@ -32,7 +32,7 @@
   },
   {
    "label": "M deposit alice 50k",
-   "txid": "d668d131e4f726417526e9afdef9362d2dc31bce30ee00cb14387e0cc1fa4fc6",
+   "txid": "6971e059a9b0c75dd35a21821d51dc79d115f6ac0636f9f6ba22a7f82e2ce0b9",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -45,7 +45,7 @@
   },
   {
    "label": "M batch 1: G_v (VSPK funding)",
-   "txid": "ff2940706fa8794c7dfa86116f77c2030e4b14fdb98c015b863d75e725ea1d80",
+   "txid": "e770becf007998e0bc883a392d085e98273c96502925c2dfbd2d5453457a520d",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -57,11 +57,11 @@
   },
   {
    "label": "M batch 1: V verifier tx (real RISC Zero proof)",
-   "txid": "1ed59d99fedd5887c44545298d9b8f6f7ab48e72715eca8625cd44a01f56c5f5",
-   "weight": 331708,
-   "vsize": 82927,
-   "varops": 1796225415,
-   "varops_budget": 3316580000,
+   "txid": "3c7409bf72493b41a93f9f6e342315d05fc2523f96eba9598a055f8411023f20",
+   "weight": 307575,
+   "vsize": 76894,
+   "varops": 1853304519,
+   "varops_budget": 3075250000,
    "consensus_error": null,
    "accepted": true,
    "reject": null,
@@ -70,7 +70,7 @@
   },
   {
    "label": "M S1 settlement (proven; 1 deposit, 1 transfer)",
-   "txid": "73bdd2dbb7be13689c1d09cc9923fc6356d8714dc22b489d88db7142f8c45dfa",
+   "txid": "c2e7a9040a98e82e73378bc8e761d0493eaa21b81b27718393e473951c66ed1d",
    "weight": 8379,
    "vsize": 2095,
    "varops": 13011351,
@@ -84,7 +84,7 @@
   },
   {
    "label": "M freeze_timeout",
-   "txid": "8e21adffa3c57ecff5a0dc1b4125596215c13576334f2883036ebc05306f62b8",
+   "txid": "982b44a44e589db5d70ab45703e7fd795964bbe6ea90ab920adff0a6458e2346",
    "weight": 1432,
    "vsize": 358,
    "varops": 1693906,
@@ -97,7 +97,7 @@
   },
   {
    "label": "M split (8,0)",
-   "txid": "9555d95dd4c845d7ee741ef5bb54c05fce6f56f390a5403de39fb9763c7435de",
+   "txid": "de1dbb3f83f19428ad49307359f904ca67129944b57c4eef4dc58bade10af90b",
    "weight": 1610,
    "vsize": 403,
    "varops": 2886955,
@@ -110,7 +110,7 @@
   },
   {
    "label": "M split (7,0)",
-   "txid": "68340c2dba2b9223b3b3d9480a278c2d65067a630d475028893b758c2ed09ed0",
+   "txid": "9898fe0283a72f58302391925770a0d6d7262fedeb15cb1cb9297b1e120ec2e5",
    "weight": 1610,
    "vsize": 403,
    "varops": 2886955,
@@ -122,7 +122,7 @@
   },
   {
    "label": "M split (7,1)",
-   "txid": "3e59eca7ef6a633c910dd6ea8782ca267bb8b8a9a75d8ebb6c88831ef0435c85",
+   "txid": "b7cf6b3e69aad4c692b8eff7a58b037e6af53cbe54f164d9e5012146c0eb9bf4",
    "weight": 1610,
    "vsize": 403,
    "varops": 2886955,
@@ -134,7 +134,7 @@
   },
   {
    "label": "M exit 0",
-   "txid": "be051a248f54bd48a31a8e7d7f43e35eaf3f8557302a56dbfb02a94e3e0de2f7",
+   "txid": "f575f18ddd3d515c9351cc77ef0be0ad6f2a41a330a37c7352d809de78dfc100",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606681,
@@ -143,7 +143,7 @@
   },
   {
    "label": "M exit 1",
-   "txid": "3b5d8875f76566b91ba574770673eb108851ada4ded14250a6175ce161d0101e",
+   "txid": "b78d2006aef96ee3c0b4317a62f51094dc98459da55e8748b02f5000a63fdac4",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606265,
@@ -152,7 +152,7 @@
   },
   {
    "label": "M exit 4",
-   "txid": "dd48e6e8bf4565dbacc2fa742be4cf731b0d8e76c8dbf709cb8ea02d62ed5186",
+   "txid": "ecbbe209227084ae32a5fe0e006f11fb039634fc1803ebef6ee5b003caa422b9",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606089,
@@ -161,7 +161,7 @@
   },
   {
    "label": "M exit 8",
-   "txid": "35e5cca4b5d024b2be4d283eebebe5d4c2e3c9f85fc994501d1a8aff3dcc5a1d",
+   "txid": "df3fec51af35ad8e685a667607759f234f932dd0c393e70337c4e50b4ed6a5a2",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606385,
@@ -170,7 +170,7 @@
   },
   {
    "label": "M exit 12",
-   "txid": "ec611b4d51c43b1fc7037f33990a35401e23f6446b05e53cbce01e7bad723be6",
+   "txid": "f1e5755252de45eb543b175cb7a9ede92676892b156a28c499f55f19e436b710",
    "weight": 2249,
    "vsize": 563,
    "varops": 4605937,
@@ -179,7 +179,7 @@
   },
   {
    "label": "M exit 16",
-   "txid": "649713adc5e10bb8890d6de0a8f9477afff3bd58cec0def3723accc1ebdc9a61",
+   "txid": "dc07359643351574bbc31f40ec3cbb6c1a592b1e6a2bb9fb7f97620f2bfc633f",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606473,
@@ -188,7 +188,7 @@
   },
   {
    "label": "M exit 20",
-   "txid": "8e0123fc230e891f5637e0d72b9f149c9ab1f382ff5fe31d9b6f84a817c0bb71",
+   "txid": "ae989de461d2d7ed11a628640be2acd0d656d3e00e13dbf1fedaecc1f42a6894",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606233,
@@ -197,7 +197,7 @@
   },
   {
    "label": "M exit 24",
-   "txid": "bb93eb615db3a622533f3f4ac17e83371dfa75417712aba4ca6681c2013463ca",
+   "txid": "63f30c52efb8854313184617c0d2313b7e7d31faad6cf920a6d9b7764e0a164b",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606441,
@@ -206,7 +206,7 @@
   },
   {
    "label": "M exit 28",
-   "txid": "07e0d8b5179cf2bbca0a82daf847fb62641d8458a09d7c603bf8b37e9b13e754",
+   "txid": "40dcaeacf0c9700ad6357a5a93133ab5999670ceb9ad2480b0cddd35fb3f0a8d",
    "weight": 2249,
    "vsize": 563,
    "varops": 4605785,
@@ -215,7 +215,7 @@
   },
   {
    "label": "M exit 32",
-   "txid": "bf4f8d940a49fec5230bb4b72f1a0b8289b022d5150dac4437775f968876a20f",
+   "txid": "d400510bf658e495cd507c349c5b57b1d2ae7779c69c0ac260c0fe5ace588218",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606561,
@@ -224,7 +224,7 @@
   },
   {
    "label": "M exit 36",
-   "txid": "26b4a16725a0eaad5764350541f5aa9bd842235079455e7de18e4655f52fb792",
+   "txid": "363cabc5a505c61c5a04d628d765b109a61702c3fb2f9b74bd5c1975c5bdc659",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606321,
@@ -233,7 +233,7 @@
   },
   {
    "label": "M exit 40",
-   "txid": "c92d49abf72aa7ead0a359d39fba6ea2b2ea634e98c3a5588491409c00280510",
+   "txid": "225485580b40518e8900a925b160aef327e2b1a75827ce1de4849cdac933575d",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606529,
@@ -242,7 +242,7 @@
   },
   {
    "label": "M exit 44",
-   "txid": "71f53740277909be5c22fb0bd7f08aab3faa47d59f33621c5009ed5cbe7f0747",
+   "txid": "afaa4da557b272168d07d2a8f6302ef50c4f67c5639ed250d71e730f9f4c3296",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606081,
@@ -251,7 +251,7 @@
   },
   {
    "label": "M exit 48",
-   "txid": "14c9639c0628ee439c2cf1f6fc8430b9e0034d6f9fa9a20c958b667005b1f945",
+   "txid": "94bee3926b146c2dccb65ac4333715b7013b16436fb9cbd47caa629663be2e94",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606529,
@@ -260,7 +260,7 @@
   },
   {
    "label": "M exit 52",
-   "txid": "a4040e45f13a9326cafb21922611d753b0490055a71cd0d5886135e0d91a5f13",
+   "txid": "070dc4dba2ad090b47ca680b390054a6db32088235fad90de9467fce0ad43170",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606289,
@@ -269,7 +269,7 @@
   },
   {
    "label": "M exit 56",
-   "txid": "ef5661a0b11fee5b317956a79d72ad16b7bd515d82c0556875cbb4993f46219f",
+   "txid": "747f8596a8dfc7e2e9b4c2f6cec3d86de5b76cee0e51408f4935bc08dc0b9930",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606497,
@@ -278,7 +278,7 @@
   },
   {
    "label": "M exit 60",
-   "txid": "57e842539b5bb019d1e388a240b9b6aeaf2a353f65110f3d887d56240bc7ae11",
+   "txid": "df0b40ac1000bf4a014481ce1067d8fd1c5ab4856d0cc9c12b8a8007dcb691a4",
    "weight": 2077,
    "vsize": 520,
    "varops": 3519183,
@@ -287,7 +287,7 @@
   },
   {
    "label": "M exit 64",
-   "txid": "b77cf7c167bbcecdcbf499cb671a3d532035d10b014fa5faba3ce81ae05f3230",
+   "txid": "d1e2888ee361c4f7a58d77c636d3798050ce5ac8a2abdec909208a043bb421ae",
    "weight": 2248,
    "vsize": 562,
    "varops": 4605769,
@@ -296,7 +296,7 @@
   },
   {
    "label": "M exit 68",
-   "txid": "eecc6c3ee2b791c653ad609d9a49b9b45eec906f7bbfba1435f5a5828ffb6aae",
+   "txid": "a9978299dfda0fc7e237b276a15c47cde1701d115b6cb6a32c64077da41ab71c",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606089,
@@ -305,7 +305,7 @@
   },
   {
    "label": "M exit 72",
-   "txid": "949ff4e9e537ec3249a9cd9ad08758b4ae3ec90c99238b0855c06b51531170d6",
+   "txid": "5ec109a9e91df372466e83b2b1f60961eda583c3a6a7a8c28a1c46551af9e79a",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606385,
@@ -314,7 +314,7 @@
   },
   {
    "label": "M exit 76",
-   "txid": "843cb423fd4b09c1e4a9e35eedd46427ae7e73c6fe88f2dd35e8b16f1687b8a5",
+   "txid": "86ed9fbe69473e985e00eaca5eae1cd7815ee47d12abbe56847f8f34fde69159",
    "weight": 2249,
    "vsize": 563,
    "varops": 4605937,
@@ -323,7 +323,7 @@
   },
   {
    "label": "M exit 80",
-   "txid": "2972221dce89879eb47ade97ff496eb630c7afe415573313118c341b2b889626",
+   "txid": "2b6d27b31115b75faa1749d5344fe3e11c13c1e01ff02ac47d3e9af3738b1dd8",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606473,
@@ -332,7 +332,7 @@
   },
   {
    "label": "M exit 84",
-   "txid": "babbb78397c043ce377a0a9928c25fa58ac1dbd660913a41f897cb9c999afac8",
+   "txid": "d87180bffba288b019cf4709c88fb67d1ec2df0d4895a75a9deb014f530ad93b",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606233,
@@ -341,7 +341,7 @@
   },
   {
    "label": "M exit 88",
-   "txid": "4cfcd68b0fb2c059f10f07a93c6234ff27f1722c0e0697c3ec1163eb8af35183",
+   "txid": "9ca7da621070e6e49800b1fb59026823f7dec1aa1ab7a6da90d2bfa3cad37b03",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606441,
@@ -350,7 +350,7 @@
   },
   {
    "label": "M exit 92",
-   "txid": "054062f2e4f5af02cb522b76b434477c9ceab12553712063e67f686e501b308c",
+   "txid": "2f2bf357bbf34376e52f50652ad298cf56d024c28fbcfbca30f53d03545bd298",
    "weight": 2249,
    "vsize": 563,
    "varops": 4605785,
@@ -359,7 +359,7 @@
   },
   {
    "label": "M exit 96",
-   "txid": "f1384a4fe2d99a66fe289091cdcf09721e9029557a4317d1ce7820c2a58d4830",
+   "txid": "d498ee4b993998652b0a84adab18baae8e28cceb148999210292072f681b41bb",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606561,
@@ -368,7 +368,7 @@
   },
   {
    "label": "M exit 100",
-   "txid": "4ae55994eda31f1440486ee55631d02434762a672a363f270bd48136e6a2803d",
+   "txid": "e68d5cbf258be2f42a3768f988de784ca8339cc94209b4bce2d9344fae6b956d",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606321,
@@ -377,7 +377,7 @@
   },
   {
    "label": "M exit 104",
-   "txid": "bcfe421984189b05ea129f8e02feef3389ed1cf05c77ecc581bb81e1ce682f00",
+   "txid": "233ee81e864aa9627235f7e358e889b22ca66c43925809c3c4a17daaccc469a1",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606529,
@@ -386,7 +386,7 @@
   },
   {
    "label": "M exit 108",
-   "txid": "e005c4a0c8c97dcb65bbf978de278d12b6590ecf6926119c322c0df0145dd117",
+   "txid": "2ac24b2fae093f70550e860e28c938ba3e3ba21e76261599a92fe188114c4fc7",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606081,
@@ -395,7 +395,7 @@
   },
   {
    "label": "M exit 112",
-   "txid": "41931f94571ca6fb0e2dc57aa1e01a5856193a85b92729b505ee9c6455097e25",
+   "txid": "5459185ce44b76a26acfccb919ba36f6b564d11aac199b2f62f1c1a9faeaf675",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606529,
@@ -404,7 +404,7 @@
   },
   {
    "label": "M exit 116",
-   "txid": "fd3b3ee5b679cb13ccda736b0dc0b3abfd1fac540932170432b20c5fc4ef9d28",
+   "txid": "add8dbd204fda6c805de469ee5e756818498c8222f74fb5bf5c49e7095ac6e69",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606289,
@@ -413,7 +413,7 @@
   },
   {
    "label": "M exit 120",
-   "txid": "1917566f11ac8be5cc16bf8ce00b855f93e522af977afb38beccff0421106a88",
+   "txid": "79cc19a096bb0481b0c4136e6380482bbe5b595f5205287bc9e3550a3db8c34d",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606497,
@@ -422,7 +422,7 @@
   },
   {
    "label": "M exit 124",
-   "txid": "f30bbc56cb3068b429aaf609846d316a925d58f085e7904ad08a0411cff03498",
+   "txid": "82af366ca13dfbdd70292412edcaa7fdebfa1da3ee22ff64c297559f7a62bd59",
    "weight": 2077,
    "vsize": 520,
    "varops": 3519183,
@@ -431,7 +431,7 @@
   },
   {
    "label": "M exit 128",
-   "txid": "3a74d09626b2ad93d6b36ca46436cf0192a8f4a5064c4ee630e125e1b6fbce12",
+   "txid": "5f0fd549efd33b21476b869563877ed82d3474b7bc79d92284bb5e651a727962",
    "weight": 2248,
    "vsize": 562,
    "varops": 4605769,
@@ -440,7 +440,7 @@
   },
   {
    "label": "M exit 132",
-   "txid": "15bd2a66d6d13366331c7599d44e9116c8d16264100741245bf9e069544c4fb4",
+   "txid": "f953e35b911cfb5b22092306d1f98db1af1b4f4b73deec37279d824eb1feb2a7",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606089,
@@ -449,7 +449,7 @@
   },
   {
    "label": "M exit 136",
-   "txid": "e5b55b649578f9619ce57160eba5dce09406d31f285cca152168f42cfbe01149",
+   "txid": "7a3b1cdd22da155bee9bb2e950ab3ed62268b542d41837385b180a5b5f19e7db",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606385,
@@ -458,7 +458,7 @@
   },
   {
    "label": "M exit 140",
-   "txid": "473f29709ccad00d7ef7981257bf7587433d7b02e2c05094df94dfc4f9f9a4dc",
+   "txid": "c3ef9139c691c8cc3ff8de65b644b2caada65d044098be7a2003d66cf0b88d9f",
    "weight": 2249,
    "vsize": 563,
    "varops": 4605937,
@@ -467,7 +467,7 @@
   },
   {
    "label": "M exit 144",
-   "txid": "9f1a5aaa5fc8ec5e2e8a91d4d36c330d3d46cceb3475f9ad5181585a23356c9e",
+   "txid": "c3475e92a88a0d6c12eed510149a8a6f4e6fcd46894e8db0bd525bbe4c7554c6",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606473,
@@ -476,7 +476,7 @@
   },
   {
    "label": "M exit 148",
-   "txid": "e9627da3f9145fdc11acc468d40f8221f0cebf5f116ebfb3c814f5ab485d7213",
+   "txid": "f8d8b7c1c68f88230a9f38d339715a51be39f7a6a92fedecbe61f0228945e037",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606233,
@@ -485,7 +485,7 @@
   },
   {
    "label": "M exit 152",
-   "txid": "173e1083649f0534c2b137b8380cbed237fabfc1a77b29bc9a4bbc6c91a092aa",
+   "txid": "e457d2dd792b007f0776ca7710e7fdf6c2132799fde2237f4f3e3bafcb6527db",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606441,
@@ -494,7 +494,7 @@
   },
   {
    "label": "M exit 156",
-   "txid": "215d1ecde0ffbc262800d26c2310d253c4b7354a8ad7e930b777b918da3cf224",
+   "txid": "ba4498c8b30ba2476fe3296e375fdb34ac73f11c1b183810f88a4512ae629386",
    "weight": 2249,
    "vsize": 563,
    "varops": 4605785,
@@ -503,7 +503,7 @@
   },
   {
    "label": "M exit 160",
-   "txid": "3730b5732333a3ded6129b143c303fe8ca7300052629af7af1ff310988fd7133",
+   "txid": "90d35f081234f6a978ee94742fe2b7c6bf55c3809c6aa2d82dc325a74adcbd5d",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606561,
@@ -512,7 +512,7 @@
   },
   {
    "label": "M exit 164",
-   "txid": "a8a40931240d571e87acb72252d5d594ec73e02f676f8da81bbcbd0100f94c6e",
+   "txid": "75a43590b21be82e3a353b0f300abcea15984e17f381f23bf248fef430e02c1d",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606321,
@@ -521,7 +521,7 @@
   },
   {
    "label": "M exit 168",
-   "txid": "f071e6e40faa9f6859e98033b5765b4e9212a40b2df35c0a618a19f17ec3dd2d",
+   "txid": "7d319a2ef37de13bd095820756978ff0d8459a0d6621673b13c0cb1c9589ac35",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606529,
@@ -530,7 +530,7 @@
   },
   {
    "label": "M exit 172",
-   "txid": "1fc297d1c9e2cbd68fe1c38a368814604ea0954accc938b827137c33f5b5dcb4",
+   "txid": "44525d54f1462c78187d77a66d9cc37b308860e744a17d8be9257703be9886f4",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606081,
@@ -539,7 +539,7 @@
   },
   {
    "label": "M exit 176",
-   "txid": "8e984b0aceb07fb3f09748d34e0a8584c332eef2dd0d4f614cbc5a703f646f2b",
+   "txid": "1a2c4f113ff97032d4bbcd46834fe4f3e8b19995cc0c71bb8605d079d2d4f753",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606529,
@@ -548,7 +548,7 @@
   },
   {
    "label": "M exit 180",
-   "txid": "28c001c3c624f4d9f7d976baa676f084ebd8b054b742b8761c9ecc1be466427a",
+   "txid": "c1cedfe533533fe67dcadf030d1ad0b6e42dc007e9542c011e1642be08e7a79c",
    "weight": 2249,
    "vsize": 563,
    "varops": 4606289,
@@ -557,7 +557,7 @@
   },
   {
    "label": "M exit 184",
-   "txid": "ae451f03e9f46b047bb089564a1a0a3a48deadd584b05f56a85b2cf3836f04d3",
+   "txid": "3125db02a2f0785c5097427db996abd8483a65ee909ac7c3699faecc3740855e",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606497,
@@ -566,7 +566,7 @@
   },
   {
    "label": "M exit 188",
-   "txid": "e329288994fc7e1d4ac98487a4e19c4d8d3c25626e85efe2849984f45c858937",
+   "txid": "c821bc903799f74efeade0c846f5c61e4e1ac40190dad25b7bb3b890e64bddc9",
    "weight": 2078,
    "vsize": 520,
    "varops": 3519183,
@@ -575,7 +575,7 @@
   },
   {
    "label": "M exit 192",
-   "txid": "5f726c91f38941cf8d033f81c98143bf8ddbd533f84eeb381b1f610e5c8b932a",
+   "txid": "71bdfca9947df3b3877d5ab5568d2646b88dae5a6e7b03c72ddef30088c8402d",
    "weight": 2249,
    "vsize": 563,
    "varops": 4605769,
@@ -584,7 +584,7 @@
   },
   {
    "label": "M exit 196",
-   "txid": "f4e5075af85f7752de12576e0ad02623e4fddd35b34ebd42a9ca079f1aa39039",
+   "txid": "d31e42d13de89996f435d3053fffbbe8ba3046fe4f641d75054a260d139e658e",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606089,
@@ -593,7 +593,7 @@
   },
   {
    "label": "M exit 200",
-   "txid": "834571f51c8d7b9a3c59beb78e1069dc61bb342c6fe73e64f061c2febbf9a7b7",
+   "txid": "c73f79f16447e82642d6e9e6e7cff5343a58d315713afb8a126e7612c19e3146",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606385,
@@ -602,7 +602,7 @@
   },
   {
    "label": "M exit 204",
-   "txid": "efd6521fc3889e189b4fc72b1a13ed20632b814c6253be160a5145203f636b8d",
+   "txid": "94da0e4fc6cb70e9f02782b0ce0cdd40f10425ff6dc8cc8d97032b31c1442fcb",
    "weight": 2250,
    "vsize": 563,
    "varops": 4605937,
@@ -611,7 +611,7 @@
   },
   {
    "label": "M exit 208",
-   "txid": "6985a859e830bf69a69d89491e658ab8df4999bbfa8072357db33ee05ee889b3",
+   "txid": "22ffe5387595e51e0d1ea615702cf440a0a81c1040ba833df77aa0d6bc7346f1",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606473,
@@ -620,7 +620,7 @@
   },
   {
    "label": "M exit 212",
-   "txid": "d721988b4ef7d0c5e89c267e9f72adb4adc50f25590b7661eed956cb27b28dd2",
+   "txid": "0e2518e9929bd08ca230a87358dfb5c25c6ba6f820f00fd7cfcbd18768e87479",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606233,
@@ -629,7 +629,7 @@
   },
   {
    "label": "M exit 216",
-   "txid": "71e429dec92c233fe87813ede5158f936b9d27cf4a61928bb46e6cae92d6177f",
+   "txid": "26b60c8cd3afad06ff7a67ef1f6b363d64c8e254ea2015bf4d71c5a7c29cb40b",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606441,
@@ -638,7 +638,7 @@
   },
   {
    "label": "M exit 220",
-   "txid": "52290f501f15dcc204c2b6b9904abc428a147f131b92c49dc0cbdf67353ae6c3",
+   "txid": "53e72cfc621efbbb7ae9a7c5d3a2fe2f325563e61373f0b4505e17441fa99e77",
    "weight": 2250,
    "vsize": 563,
    "varops": 4605785,
@@ -647,7 +647,7 @@
   },
   {
    "label": "M exit 224",
-   "txid": "c9e5ac4b6ce6cb0ada8312acf22b68e85ff1ee11dc37ac693b61992546cec6ab",
+   "txid": "957cf237bdc495314d788b27c5c80c6399f59c4e4f9f4e58264753b113a56214",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606561,
@@ -656,7 +656,7 @@
   },
   {
    "label": "M exit 228",
-   "txid": "dd385a76e8d6ba4442726addf3b2c535be4d9b8b62b9a07a70889a1e1bdbc4cc",
+   "txid": "deccf55390c4ff9abf69582261b25127f139b7085227e4229fd12cc1ec3aeb15",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606321,
@@ -665,7 +665,7 @@
   },
   {
    "label": "M exit 232",
-   "txid": "15385945f9bad32c9e0116116b725f1c639ab1db02483ea01578c2e73053a5a9",
+   "txid": "03600b4c6e05d882366750cb35a285e33a50766aa50d33b4bd370fce7da1a860",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606529,
@@ -674,7 +674,7 @@
   },
   {
    "label": "M exit 236",
-   "txid": "4cf07a0be44676c619150a6287036ac18389597b2b4ea96423aa61f2a32be703",
+   "txid": "efe228b304cceb50195a7f6d179b8e89b1e282327b549020af02d29a3fd1830b",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606081,
@@ -683,7 +683,7 @@
   },
   {
    "label": "M exit 240",
-   "txid": "5baff5ce4f0a44f27ce9dda70a1e21eba52fad514fd3ed6ac05796fe8907decc",
+   "txid": "f0e7342f5035ee49ae2cd5c1bc173cb6332e35e65522a96f87f25ced7eef60f3",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606529,
@@ -692,7 +692,7 @@
   },
   {
    "label": "M exit 244",
-   "txid": "c90145555abf77be29c1979aaa7c561d3aa5e0a3ae8e3aea32587dc220d27897",
+   "txid": "7dd615e27ed72f167c6a2abaa753366e4498f4fedc9851da406e8c5a203303ad",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606289,
@@ -701,7 +701,7 @@
   },
   {
    "label": "M exit 248",
-   "txid": "1701f91624e0bfe8221836733c782978f75aca5cf3a6d1bfea342f3addd48891",
+   "txid": "2b4348ce21ccf7d47fbb4d7cd334b85d2476664ba6de5ffe660bc72a74cf4e5b",
    "weight": 2250,
    "vsize": 563,
    "varops": 4606497,
@@ -710,7 +710,7 @@
   },
   {
    "label": "M exit 252",
-   "txid": "a4a3415f7ad6bba165d271dd819874a03b4a6b97be5f026139c3708bf0b05a9e",
+   "txid": "48f733d88f084cfb9f85d67cdca7468a2d47b80a3f07cb5a47c075c633ac4b1a",
    "weight": 2078,
    "vsize": 520,
    "varops": 3519183,
@@ -721,20 +721,20 @@
  "proofs": [
   {
    "label": "M batch 1",
-   "proof_dir": "99cd9ed88221332b",
+   "proof_dir": "147e3c7a13be4a5e",
    "cycles_total": 2097152,
-   "cycles_user": 1601561,
-   "identity_sha256_padded_seconds": 5.7022765,
-   "image_id": "1c456dc1f8e19e52b5636f49b3d84178a78db856c27d54f2a0f31a953348924b",
-   "lift_join_seconds": 28.122974208,
+   "cycles_user": 1595862,
+   "identity_sha256_padded_seconds": 5.4381085,
+   "image_id": "812d95807c1ab65d7e58c6cffa0acccbd92b4860047dc898c81c6de4a3540401",
+   "lift_join_seconds": 26.259296,
    "seal_words": 55667,
-   "segment_proving_seconds": 159.454469958,
+   "segment_proving_seconds": 148.502834375,
    "segments": 2,
-   "wall_seconds": 193.32819294929504,
-   "peak_memory_bytes": 9814187400,
+   "wall_seconds": 180.23499989509583,
+   "peak_memory_bytes": 9777225192,
    "seal_bytes": 222668,
    "inner_control_root": "a54dc85ac99f851c92d7c96d7318af41dbe7c0194edfcc37eb4d422a998c1f56",
-   "v_txid": "1ed59d99fedd5887c44545298d9b8f6f7ab48e72715eca8625cd44a01f56c5f5",
+   "v_txid": "3c7409bf72493b41a93f9f6e342315d05fc2523f96eba9598a055f8411023f20",
    "v_label": "M batch 1: V verifier tx (real RISC Zero proof)"
   }
  ],
