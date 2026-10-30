@@ -1,5 +1,5 @@
 //! Native run of the guest's code, used as the ledger by the Python side (`bridge/ledger.py::run_program`):
-//! `ledger <input.bin | ->` prints, per bridge, T_rest, th, pi, the DA blob and the request results as JSON,
+//! `ledger <input.bin | ->` prints, per bridge, T_rest, th, pi, the DA blob, the payouts and the request results as JSON,
 //! or the rejection.
 use bridge_core::{parse, run_program};
 use std::io::Read;
@@ -24,11 +24,12 @@ fn main() {
                 .map(|t| {
                     let honoured: Vec<&str> = t.honoured.iter().map(|&h| if h { "true" } else { "false" }).collect();
                     format!(
-                        r#"{{"t_rest":"{}","th":"{}","pi":"{}","da":"{}","honoured":[{}]}}"#,
+                        r#"{{"t_rest":"{}","th":"{}","pi":"{}","da":"{}","payouts":"{}","honoured":[{}]}}"#,
                         hex(&t.t_rest),
                         hex(&t.th),
                         hex(&t.pi),
                         hex(&t.da),
+                        hex(&t.payouts),
                         honoured.join(",")
                     )
                 })

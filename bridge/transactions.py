@@ -232,8 +232,7 @@ class Bridge:
         new_state = covenants.head_state(self.bid, tr.new_root, h.seq + 1)
         new_info = covenants.head_info(new_state)
         outs.append((tr.new_value, new_info.scriptPubKey))
-        if tr.wd_total:
-            outs.append((tr.wd_total, covenants.w_spk(tr.wd_kh)))
+        outs += tr.payouts
         outs.append((0, sponsor_wallet.spk))
         head_seq = head_nseq if head_nseq is not None else self.T_op if mode == "any" else NONFINAL
         ins = [(h.utxo, head_seq), (cert, NONFINAL)] + [(u, NONFINAL) for u in dep_utxos] + \
@@ -247,7 +246,7 @@ class Bridge:
         cinfo = covenants.cert_info(pi)
 
         def wit(t):
-            items = [tr.da, tr.req_blob, tr.dep_blob, tr.beneficiary, num(tr.wd_total), tr.wd_kh, tr.new_root,
+            items = [tr.da, tr.req_blob, tr.dep_blob, tr.beneficiary, num(tr.wd_total), tr.wd_hash, tr.new_root,
                      nowit(V), *gp_pieces(gv_tx), self.pv_pk, *self.lineage_items(), self.config, hstate]
             if mode == "op":
                 items = [sign_schnorr(self.op_sk, pi, aux=bytes(32))] + items
@@ -379,16 +378,3 @@ def apply_split(fz, lvl, i, tx):
             fz.utxos[(lvl - 1, c)] = utxo_of(tx, o)
             o += 1
 
-
-# ---------------------------------------------------------------------------
-# Withdrawal tree expansion
-def w_expand_tx(w_utxo, node, sponsor_wallet, feerate=1.0):
-    info = covenants.c2tree(covenants.datatweak(covenants.N_W, node.kh), [("expand", covenants.W_EXPAND)])
-    sponsor = sponsor_wallet.take(5_000)
-    tx = mk([(w_utxo, 0xffffffff), (sponsor, 0xffffffff)], [*node.outs, (0, sponsor_wallet.spk)])
-    spent = [w_utxo.txout(), sponsor.txout()]
-
-    def wit(tt):
-        tt.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "expand", node.kh)
-    finalize(tx, spent, sponsor_wallet, 1, feerate, wit)
-    return tx, spent

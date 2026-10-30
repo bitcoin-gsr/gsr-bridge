@@ -2,9 +2,8 @@
 """Offline cost model inputs (all measured with gsr consensus code via the vector runner):
 
 1. settlement S weight/varops vs number of deposits d and requests r (stand-in V)
-2. DA bytes and S weight vs number of changed accounts
-3. withdrawal-tree expansion weight vs fan-out k
-4. exit weight vs account-tree depth D (8, 16, 24, 32) and split weight
+2. DA bytes and S weight vs number of changed accounts and withdrawals
+3. exit weight vs account-tree depth D (8, 16, 24, 32) and split weight
 Writes measurements/cost_model.json.
 """
 import json
@@ -107,7 +106,7 @@ def exit_case(D, n_acc=4):
 
 def main():
     out = {"settle_vs_deposits": [], "settle_vs_requests": [], "settle_vs_transfers": [], "settle_vs_withdrawals": [],
-           "exit_vs_depth": [], "w_expand_vs_k": []}
+           "exit_vs_depth": []}
     items, keys = [], []
     for d in (0, 1, 2, 4, 8, 16, 32):
         S, Ss, tr = settle_case(8, max(d, 0), 0)
@@ -121,16 +120,10 @@ def main():
         S, Ss, tr = settle_case(10, 4, 0, n_transfers=n)
         items.append((S, Ss))
         keys.append(("settle_vs_transfers", {"transfers_to_new_accounts": n, "da_bytes": len(tr.da)}))
-    for n in (1, 8, 9, 64):
+    for n in (1, 8, 64):
         S, Ss, tr = settle_case(10, 4, 0, n_wd=n)
         items.append((S, Ss))
         keys.append(("settle_vs_withdrawals", {"withdrawals": n, "da_bytes": len(tr.da)}))
-        # expansion of the root node
-        ws = wallet("wx")
-        node = tr.wtree
-        X, Xs = transactions.w_expand_tx(transactions.utxo_of(S, 1), node, ws)
-        items.append((X, Xs))
-        keys.append(("w_expand_vs_k", {"withdrawals": n, "root_k": len(node.outs)}))
     for D in (8, 16, 20, 24, 32):
         for (tx, sp), kind in zip(exit_case(D), ("freeze_timeout", "split", "exit")):
             items.append((tx, sp))

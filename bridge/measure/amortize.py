@@ -3,7 +3,7 @@
 
 Inputs: measurements/zkproof_v.json (the bridge's V: RISC Zero verifier bound to PI, m = 1, 2, 4 certificates),
 measurements/measure_verifier_tx.json (only the compressed Stwo V, for comparison), measurements/cost_model.json (settlement S,
-withdrawal-tree expansion, exits).
+exits).
 Output: measurements/amortization.json and a printed table. Everything here is derived
 arithmetic on measured weights; fee rates are inputs.
 """
@@ -37,11 +37,9 @@ def main():
     per_req, _ = fit(cm["settle_vs_requests"], "r")
     per_tx, _ = fit(cm["settle_vs_transfers"], "transfers_to_new_accounts")
     per_wd, _ = fit(cm["settle_vs_withdrawals"], "withdrawals")
-    w8 = next(r for r in cm["w_expand_vs_k"] if r["root_k"] == 8)["weight"]
     exits = {r["D"]: r for r in cm["exit_vs_depth"] if r["kind"] == "exit"}
     out = {"inputs": {"S_base_WU": round(s_base), "S_per_deposit_WU": round(per_dep), "S_per_request_WU": round(per_req),
-                      "S_per_transfer_new_account_WU": round(per_tx), "S_per_withdrawal_WU": round(per_wd),
-                      "W_expand_k8_WU": w8, "W_expand_per_withdrawal_WU": round(w8 / 8 * 8 / 7)},
+                      "S_per_transfer_new_account_WU": round(per_tx), "S_per_withdrawal_WU": round(per_wd)},
            "label": "derived from measured weights (zkproof_v.json, measure_verifier_tx.json, cost_model.json)"}
     rows = []
     for v, weights in vs.items():

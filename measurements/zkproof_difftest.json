@@ -1,5 +1,5 @@
 {
- "image_id": "812d95807c1ab65d7e58c6cffa0acccbd92b4860047dc898c81c6de4a3540401",
+ "image_id": "54b76fb41a8621b25a2f7ebe8436fab66efe9f258e4f978a2415d4b51447a84a",
  "all_ok": true,
  "cases": [
   {
@@ -9,14 +9,14 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "7bbf433d1ff47e95182f1c22f98c367f8a75fa6d3ed679b638d2e3e2c97347c0",
+   "PI": "2828c1129b19efb85c061a1377652163b9ae7c5e765581689bff974732a18bcf",
    "honoured": [
     []
    ],
-   "cycles_user": 674653,
+   "cycles_user": 675338,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.061980209,
+   "execute_seconds": 0.062254,
    "ok": true
   },
   {
@@ -26,16 +26,16 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "99b48eeef8fb4c1f3cb23970a152b5dc25b0dd05aefde8b5a8adbe63fe1413dd",
+   "PI": "6e59c6088a0fc1e1c18dd18243354922cd029357a6cceb533dde78f270717ad4",
    "honoured": [
     [
      true
     ]
    ],
-   "cycles_user": 405177,
+   "cycles_user": 407236,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.051810334,
+   "execute_seconds": 0.051252334,
    "ok": true
   },
   {
@@ -45,14 +45,14 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "47420ce5daa876a028872a9f37e9a5ed9d19688d9e122efe64762405cdb2c9ee",
+   "PI": "da82fc22b7bebc545d348234219a679c90475396ee2335a398af04880eff644e",
    "honoured": [
     []
    ],
-   "cycles_user": 62682,
+   "cycles_user": 62591,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.040305791,
+   "execute_seconds": 0.038951125,
    "ok": true
   },
   {
@@ -62,14 +62,14 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "f20fd8de85885ccda115a07d3464115381df2dd80b986be24103508bb6970659",
+   "PI": "14296d3dc1a61a403f7c01d77ca293490178f6feb356382c239e9a1dd19a22c1",
    "honoured": [
     []
    ],
-   "cycles_user": 62807,
+   "cycles_user": 62716,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.040302416,
+   "execute_seconds": 0.039406417,
    "ok": true
   },
   {
@@ -79,14 +79,14 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "9a1deb02180dc0aea713414a1753d1ba4999f07f30d069cff2ba06417fc2e15c",
+   "PI": "d8c25a9443f6bd3c4119f7614952c93ab4105cf50fc2c46786bb034e5834a270",
    "honoured": [
     []
    ],
-   "cycles_user": 62807,
+   "cycles_user": 62716,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.040279666,
+   "execute_seconds": 0.039333792,
    "ok": true
   },
   {
@@ -116,14 +116,14 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "356677657e4e2519785e937e586df925ab3e0c34aed565657f1b610bb57eb649",
+   "PI": "3dfae30cc322749c559b1174e2e991cb00b6ec4104161687bb9dbcb1cdedc030",
    "honoured": [
     []
    ],
-   "cycles_user": 388187,
+   "cycles_user": 385845,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.051659166,
+   "execute_seconds": 0.050801459,
    "ok": true
   },
   {
@@ -133,16 +133,16 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "ba9e0e4f8a43fb04ece74811a4f527f267785dfa7fca767173c811d358c9293e",
+   "PI": "e7c44906b50e399c63daa610495eda3309a92bf4c84026f58a69f35150ac2639",
    "honoured": [
     [
      true
     ]
    ],
-   "cycles_user": 405228,
+   "cycles_user": 406277,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.052008167,
+   "execute_seconds": 0.050842375,
    "ok": true
   },
   {
@@ -152,16 +152,16 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "5e67c155a51e8b4e3b73b8abc139d17427879ddc5e81f81364b2176b9166b913",
+   "PI": "22bf615e12a4a600bce2b7681d990692a23f13cd7d504cbfaab07480a61f4437",
    "honoured": [
     [
      true
     ]
    ],
-   "cycles_user": 710265,
+   "cycles_user": 702006,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.062169417,
+   "execute_seconds": 0.067479417,
    "ok": true
   },
   {
@@ -171,14 +171,14 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "23ee3dadd7b357d0ca274f2b8396dcc4038c8be7f8d0ad87bb766e47a5d86bd1",
+   "PI": "ddf555faba62df406219b5c50e4a720295cab4ddc5143ce00865bf5d73c7a3bb",
    "honoured": [
     []
    ],
-   "cycles_user": 364524,
+   "cycles_user": 363852,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.051345083,
+   "execute_seconds": 0.050893667,
    "ok": true
   },
   {
@@ -188,16 +188,16 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "0f52c12a398d587ed10c804045383b72b55834fa616e2f73f98da94a574204b2",
+   "PI": "105c0251484a269150f89d9e83a12fac78d8dce6287647cb27509357cf9e97ae",
    "honoured": [
     [
      true
     ]
    ],
-   "cycles_user": 371567,
+   "cycles_user": 369490,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.051429167,
+   "execute_seconds": 0.050653208,
    "ok": true
   },
   {
@@ -207,7 +207,7 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "f011b12fd7c1a77c886ca5f79d8625f46366d1cccd59bfb530e561aa2af90555",
+   "PI": "2a3de8dcd45079eeac47d78c4b6ec0eab1a2e25484d100265acebc564f544fcf",
    "honoured": [
     [
      true,
@@ -217,27 +217,27 @@
      false
     ]
    ],
-   "cycles_user": 8902789,
-   "cycles_total": 9568256,
-   "segments": 10,
-   "execute_seconds": 0.349470916,
+   "cycles_user": 7548555,
+   "cycles_total": 8388608,
+   "segments": 8,
+   "execute_seconds": 0.306677625,
    "ok": true
   },
   {
-   "case": "synthetic wide: 70 withdrawals (3-level withdrawal tree)",
+   "case": "synthetic wide: 70 withdrawals",
    "input": "case13.bin",
    "input_bytes": 9033,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "28866b6a7af0bc07eaf89ec505c239053405babbbc0063e7ecf5f15aea68b7e2",
+   "PI": "f7c468b72ee09cee87be06b73a251720be3323509acc8889599773e54fa53e23",
    "honoured": [
     []
    ],
-   "cycles_user": 25523301,
-   "cycles_total": 27262976,
-   "segments": 26,
-   "execute_seconds": 0.926449125,
+   "cycles_user": 20559212,
+   "cycles_total": 22020096,
+   "segments": 21,
+   "execute_seconds": 0.783305625,
    "ok": true
   },
   {
@@ -247,15 +247,15 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "335ec7519cd379e8c031e227665a1c2a4ae08816e95cb10769ca39289d55a559",
+   "PI": "87601da96e9f64e29eff71dfafded3b98dce2dd29283914f11a07c1b45581d5a",
    "honoured": [
     [],
     []
    ],
-   "cycles_user": 1314818,
+   "cycles_user": 1309586,
    "cycles_total": 1572864,
    "segments": 2,
-   "execute_seconds": 0.084954125,
+   "execute_seconds": 0.081824459,
    "ok": true
   },
   {
@@ -265,14 +265,14 @@
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "3112ef066a4329c055df2bc467e251abc3e3f58431cc8e3a88351b476bf3ee14",
+   "PI": "f75c5e5bb46c1d4a45233b187d2d06bc8d2b9e44bc0482eb530c641d80d26038",
    "honoured": [
     []
    ],
-   "cycles_user": 381709,
+   "cycles_user": 381031,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.051499583,
+   "execute_seconds": 0.04962975,
    "ok": true
   },
   {

@@ -18,8 +18,8 @@ def base_key(name):
     return datatweak(NUMS, TAG_PREFIX + name.encode())
 
 
-N_HEAD, N_FROZEN, N_DEP, N_REQ, N_CERT, N_VER, N_W = (base_key(n) for n in
-                                                        ("head", "frozen", "deposit", "request", "cert", "verifier", "wtree"))
+N_HEAD, N_FROZEN, N_DEP, N_REQ, N_CERT, N_VER = (base_key(n) for n in
+                                                   ("head", "frozen", "deposit", "request", "cert", "verifier"))
 ORACLE_SK, ORACLE_PK = key("proof-oracle (stand-in for the STARK verifier)")
 CERT_VALUE = 330
 MIN_DEP = 10_000
@@ -238,40 +238,6 @@ def head_input0_check(b, cx, hstate_name):
     optx(b, S_IN_SPK, "_in0spk", operands=(0,))
     eqv(b, "_spk", "_in0spk")
     return b
-
-
-# ---------------------------------------------------------------------------
-# Withdrawal-tree node (W)
-def build_w_expand():
-    cx = Ctx()
-    b = ScriptBuilder(["kh"], cx.macros)
-    size_eq(b, "kh", 33)
-    own_key_check_raw(b, cx, N_W, "kh")
-    check_index(b, 0, exact=0)
-    check_count(b, S_NIN, 2)
-    substr(b, "kh", 0, 1, "k")
-    b.pick("k", as_="k1").op(OP_1ADD, 1, ["k+1"])
-    check_count(b, S_NOUT, "k+1")
-    # defence in depth (round-2 review I-1): outputs 0..k-1 carry exactly this node's value
-    optx(b, S_OUT_TOTAL, "_tot")
-    optx(b, S_OUT_AMT, "_chg", operands=("k",))
-    b.top("_tot", "_chg").op(OP_SUB, 2, ["_sum"])
-    optx(b, S_CUR_AMT, "_v")
-    b.top("_sum", "_v").op(OP_GREATERTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)   # >=: a sponsor may top up (2b I-4)
-    b.push(0, "_st").top("k").push(S_OUTS_RANGE, "_sel").op(OP_TX, 3, ["outs"]).op(OP_SHA256, 1, ["hout"])
-    substr(b, "kh", 1, 32, "h")
-    eqv(b, "hout", "h")
-    b.finish()
-    return b.script()
-
-
-W_EXPAND = build_w_expand()
-W_TREE = c2tree(N_W, [("expand", W_EXPAND)])
-W_ROOT = W_TREE.merkle_root
-
-
-def w_spk(kh):
-    return form_spk(N_W, kh, W_ROOT)
 
 
 # ---------------------------------------------------------------------------
@@ -719,7 +685,7 @@ def build_freeze_request():
     return b.script()
 
 
-SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_total", "wd_kh", "new_root",
+SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_total", "wd_hash", "new_root",
                 "V", "v5", "vi", "vn", "vo", "vr", "ppk", *LINEAGE_ITEMS, "config", "state"]
 
 
@@ -827,23 +793,26 @@ def build_settle(mode):
     optx(b, S_OUT_AMT, "_a0", operands=(0,))
     b.pick("newv", as_="_n")
     numeq(b, "_a0", "_n")
-    # withdrawal output
+    # withdrawal payouts: outputs 1..k, pinned by wd_hash; the last output is the sponsor change
     b.pick("wd_total", as_="_w").push(0, "_z").op(OP_ADD, 2, ["_w"]).op(OP_0NOTEQUAL, 1, ["haswd"])
 
     def wd(bb):
-        check_count(bb, S_NOUT, 3)
-        size_eq(bb, "wd_kh", 33)
-        bb.push(N_W, "_N").pick("wd_kh", as_="_k").push(W_ROOT, "_R")
-        bb.call(M_FORM(cx), ["_N", "_k", "_R"], ["_spk"])
-        optx(bb, S_OUT_SPK, "_o1", operands=(1,))
-        eqv(bb, "_spk", "_o1")
-        optx(bb, S_OUT_AMT, "_a1", operands=(1,))
+        size_eq(bb, "wd_hash", 32)
+        optx(bb, S_NOUT, "_no")
+        bb.pick("_no", as_="_k").push(2, "_2").op(OP_SUB, 2, ["_k"])
+        bb.push(1, "_st").top("_k").push(S_OUTS_RANGE, "_sel").op(OP_TX, 3, ["_outs"]).op(OP_SHA256, 1, ["_h"])
+        bb.pick("wd_hash", as_="_wh")
+        eqv(bb, "_h", "_wh")
+        # defence in depth (as round-2 I-1): the payouts carry exactly wd_total
+        optx(bb, S_OUT_TOTAL, "_tot")
+        bb.top("_no").op(OP_1SUB, 1, ["_ci"]).push(S_OUT_AMT, "_sel").op(OP_TX, 2, ["_chg"])
+        bb.top("_tot", "_chg").op(OP_SUB, 2, ["_s"]).pick("newv", as_="_n").op(OP_SUB, 2, ["_s"])
         bb.pick("wd_total", as_="_w")
-        numeq(bb, "_a1", "_w")
+        numeq(bb, "_s", "_w")
 
     def nowd(bb):
         check_count(bb, S_NOUT, 2)
-        bb.pick("wd_kh", as_="_k").push(bytes(33), "_z")
+        bb.pick("wd_hash", as_="_k").push(bytes(32), "_z")
         eqv(bb, "_k", "_z")
     b.if_("haswd", wd, nowd)
     # T_rest
@@ -856,7 +825,7 @@ def build_settle(mode):
     b.top("newv")
     b.call(u64m, ["newv"], ["n8"])
     b.top("T", "n8").op(OP_CAT, 2, ["T"]).top("seq4").op(OP_CAT, 2, ["T"])
-    b.top("dep_hash").op(OP_CAT, 2, ["T"]).top("req_hash").op(OP_CAT, 2, ["T"]).top("wd_kh").op(OP_CAT, 2, ["T"])
+    b.top("dep_hash").op(OP_CAT, 2, ["T"]).top("req_hash").op(OP_CAT, 2, ["T"]).top("wd_hash").op(OP_CAT, 2, ["T"])
     b.top("wd_total")
     b.call(u64m, ["wd_total"], ["w8"])
     b.top("T", "w8").op(OP_CAT, 2, ["T"]).top("da_hash").op(OP_CAT, 2, ["T"])
@@ -1082,7 +1051,7 @@ def leaf_sizes():
     return {"settle_op": len(SETTLE_OP), "settle_any": len(SETTLE_ANY), "freeze_timeout": len(FREEZE_TIMEOUT),
             "freeze_request": len(FREEZE_REQUEST), "dep_collect": len(DEP_COLLECT), "dep_refund": len(DEP_REFUND),
             "req_with_head": len(REQ_WITH_HEAD), "req_refund": len(REQ_REFUND), "cert_with_head": len(CERT_WITH_HEAD), "verify1": len(VERIFY1),
-            "verify2": len(VERIFY2), "verify4": len(VERIFY4), "w_expand": len(W_EXPAND), "f_exit": len(F_EXIT),
+            "verify2": len(VERIFY2), "verify4": len(VERIFY4), "f_exit": len(F_EXIT),
             "f_split": len(F_SPLIT)}
 
 

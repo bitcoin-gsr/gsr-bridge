@@ -24,7 +24,7 @@ This folder holds the side system's state-transition program in Rust (`core/`), 
 | Receipt | Seal 222,668 B. Claim `728a44bf…9a03`. Inner control root `a54dc85a…1f56`, as predicted: the leaf regenerated from the receipt equals the one committed at genesis. |
 | V (m = 1) | **307,575 WU**. 1,853,289,947 of 3,075,250,000 varops (60.3%). Mined at height 114 under standard policy. |
 | Altered V | **All 3 rejected**, by mempool and consensus (`OP_VERIFY`): the receipt with another `th`; the receipt as `verify2`; a receipt made under the old root `5edc9538…5b01`. |
-| Lifecycle | S1 (h 115) → withdrawal-tree expansion pays bob → `freeze_timeout` after T_freeze → users rebuild the tree from DA → 4 exits (h 122–125): alice's owner-signed exit, and 3 signature-free exits by a watcher (that leaf was removed on 2026-10-30, D-32; to be rerun). |
+| Lifecycle | S1 (h 115) → `freeze_timeout` after T_freeze → users rebuild the tree from DA → 4 exits (h 122–125): alice's owner-signed exit, and 3 signature-free exits by a watcher (that leaf was removed on 2026-10-30, D-32; to be rerun). |
 
 **All scenarios with real proofs** (`regtest_all_runs.py` → `measurements/zkproof_live_*.json`)
 
@@ -51,8 +51,8 @@ Only the gsr-net run keeps the stand-in: a real V does not fit gsr-net's 3,200 W
 | | Result |
 |---|---|
 | Differential test (`difftest.py`, native run vs guest executor) | **31/31 pass**:<br>• 14 valid batches: the guest's journal equals the native pi values;<br>• 12 invalid batches: both reject;<br>• 5 inputs only a dishonest prover could give: the guest rejects all of them. |
-| Guest cycles | 674,653 for the lifecycle batch S1; 8.9 M (10 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests; 25.5 M (26 segments) for 70 withdrawals. About 0.32 M per BIP 340 verification. |
-| Image ID | `812d95807c1ab65d7e58c6cffa0acccbd92b4860047dc898c81c6de4a3540401` (since 2026-10-30, when the program started returning the DA blob to the native caller; before: `1c456dc1…924b`) |
+| Guest cycles | 675,338 for the lifecycle batch S1; 7.5 M (8 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests; 20.6 M (21 segments) for 70 withdrawals. About 0.32 M per BIP 340 verification. |
+| Image ID | `54b76fb41a8621b25a2f7ebe8436fab66efe9f258e4f978a2415d4b51447a84a` (since 2026-10-30, D-33). The proofs above were made under `812d9580…0401` and are to be rerun; before that: `1c456dc1…924b` |
 | V leaf (`verifier_leaf.py measure` → `measurements/zkproof_v.json`) | m = 1: 307,543 WU, leaf 77,382 B; m = 2: 307,894 WU; m = 4: 308,598 WU. On a real seal (the twin, below): 1,853,313,384 varops; unrolled script 3,378,671 B (84% of 4 MB). V in the runs weighs 32 WU more because the control block carries one more branch hash. |
 | Old root (`verifier_leaf.py old-root` → `measurements/zkproof_old_root_check.json`) | The first run's receipt (2026-10-20, root `5edc9538`, kept in `fixtures/receipt-5edc9538/`) passes the old leaf (control: 1,853,356,063 varops). It fails both the same leaf with only the root changed and the current leaf, at the output-globals check 3,028 B into the verifier. |
 
@@ -93,7 +93,7 @@ Still assumed: the same toolchain (`rust-toolchain.toml`, the RISC Zero toolchai
 
 | File | |
 |---|---|
-| `core/src/lib.rs` | The program (`run_program`): account sum tree, transfers, withdrawals, requests, deposits, withdrawal tree (DATATWEAK/TAPTWEAK in k256), DA blob, T_rest, th, pi; input parser. `consts.rs` holds `N_W` and `W_ROOT`, checked against `covenants.py`. |
+| `core/src/lib.rs` | The program (`run_program`): account sum tree, transfers, withdrawals, requests, deposits, payouts (`wd_hash`), DA blob, T_rest, th, pi; input parser. |
 | `core/examples/ledger.rs` | Native run: prints T_rest, th, pi, the DA blob and the request results. `ledger.py::run_program` calls it (and builds it on first use). |
 | `methods/guest` | The guest: `journal(input)` → `commit_slice`. |
 | `methods/build.rs`, `remap-rustc.sh`, `guest/vendor/` | Reproducible image ID (above). |
@@ -115,7 +115,7 @@ python3 verifier_leaf.py measure       # ~1 min with gsr anchor/compress cached 
 python3 verifier_leaf.py old-root      # old receipt against old and stock-root leaves
 python3 regtest_one_batch.py prepare   # genesis committing to the real verify leaves, 2 deposits, input.bin
 /usr/bin/time -l target/release/bridge-host prove build/regtest-real/input.bin build/regtest-real/receipt 2> build/regtest-real/prove-time.txt
-python3 regtest_one_batch.py finish    # V → 3 altered V rejected → S1 → W expansion → freeze_timeout → DA replay → exits
+python3 regtest_one_batch.py finish    # V → 3 altered V rejected → S1 (pays bob) → freeze_timeout → DA replay → exits
 python3 regtest_all_runs.py            # live_runs's regtest scenarios, one proof per V (cached in build/proofs/)
 ```
 

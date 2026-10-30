@@ -22,7 +22,7 @@ The answer and its evidence are in [docs/REPORT.md](docs/REPORT.md).
 | [docs/WG_SUMMARY.md](docs/WG_SUMMARY.md) | Two-page summary for the working group |
 | [docs/BRIEF.md](docs/BRIEF.md) | The original research brief |
 | `docs/reviews/` | Adversarial reviews (rounds 1, 2, 2b, fix verification); their regression cases are in `bridge/runs/test_offline.py` |
-| `docs/notes/` | Research notes on Ekrem's verifiers and comparable systems |
+| `docs/notes/` | Research notes on Ekrem's verifiers, comparable systems and a design alternative |
 | [bridge/](bridge/README.md) | The implementation: covenant scripts, the ledger (side system), transactions, end-to-end runs |
 | [bridge/zkproof/](bridge/zkproof/README.md) | The ledger transition proven with RISC Zero (Rust), and V with the real verifier bound to the proof |
 | [bridge/stark_verifier/](bridge/stark_verifier/README.md) | Ekrem's STARK verifiers (RISC Zero, Stwo) ported to gsr-net Script, for measurement |
@@ -40,7 +40,7 @@ The answer and its evidence are in [docs/REPORT.md](docs/REPORT.md).
 | `bridge/zkproof` V leaf | The verifier generator and covenant-mode claim builder come from gsr-stark-verifier's `risc0-succinct/tools` (`generate.py`), imported read-only from the local checkout (8ce0bde at the time of the runs). The PI binding (`BridgeStatement`) is written here. |
 | `bridge/zkproof` prover | RISC Zero v3.0.6 with gsr-stark-verifier's `risc0-succinct/risc0-v3.0.6.patch`, checked out at `projects/risc0-stock`. It uses RISC Zero's sha2, k256 and crypto-bigint forks. `Cargo.lock` started from gsr-stark-verifier's `privacy-rollup/prover`. |
 | `bridge/zkproof` twin fixture | privacy-rollup's committed `full-joinsplit` receipt (in gsr-stark-verifier), used only to measure varops before our own receipt existed. |
-| `docs/notes/` | Notes on external projects; each cites its sources. |
+| `docs/notes/` | Notes on external projects, each citing its sources, and on a design alternative (`withdrawal-tree.md`). |
 
 ## Running
 
@@ -81,7 +81,7 @@ The reviews in `docs/reviews/` were written before the rename and use the old na
 | `verify_optx.py` | `check_optx_opcode.py` (removed on 2026-10-30; in git at 068d104) |
 | `guest/v_leaf.py`, `regtest_real.py`, `live_real.py` | `zkproof/verifier_leaf.py`, `regtest_one_batch.py`, `regtest_all_runs.py` |
 | `exit_owner` (the signature-free `exit` was removed, D-32) | `exit` |
-| `Tree`, `WNode`, `Reject`, `HeadPos`, `Frozen`, `Net`, `B` | `AccountTree`, `WithdrawalNode`, `BatchRejected`, `Head`, `FrozenPool`, `Network`, `ScriptBuilder` |
+| `Tree`, `Reject`, `HeadPos`, `Frozen`, `Net`, `B` | `AccountTree`, `BatchRejected`, `Head`, `FrozenPool`, `Network`, `ScriptBuilder` |
 | `measurements/guest_*.json` | `measurements/zkproof_*.json` |
 | `measurements/real_v.json`, `kernels.json`, `verifier_port.json` | `measure_verifier_tx.json`, `field_kernels.json`, `stark_verifier.json` |
 | `bridge/test_offline.py`, `live_runs.py` | `bridge/runs/` |

@@ -17,17 +17,17 @@ batches and call `ledger.run_program`.
 | `gsrlib.py` | OP_TX selectors, DATATWEAK/TAPTWEAK fragments, key helpers, node wrappers (`GSRNET`, private `Regtest` with standard policy), consensus measurement through gsr's `test_bitcoin` vector runner (`measure_txs`) |
 | `script_builder.py` | Symbolic-stack script builder: names instead of PICK indices, IF bodies checked to keep the stack, macros |
 | `covenants.py` | All covenant leaves (SPEC §4–§7) and spk/taptree helpers. `python3 covenants.py` prints leaf sizes |
-| `ledger.py` | Side system, Python side: account sum-tree, L2 messages, withdrawal trees, DA replay, public input T. `run_program` runs the Rust program (`zkproof/core`, the code the guest proves) natively; `prove()` is the stand-in prover |
-| `transactions.py` | Transaction builders and the `Bridge` object that tracks the head; frozen pool (exit, split); withdrawal-tree expansion |
+| `ledger.py` | Side system, Python side: account sum-tree, L2 messages, payouts, DA replay, public input T. `run_program` runs the Rust program (`zkproof/core`, the code the guest proves) natively; `prove()` is the stand-in prover |
+| `transactions.py` | Transaction builders and the `Bridge` object that tracks the head; frozen pool (exit, split) |
 
 | Runs (`runs/`) | What it does |
 |---|---|
-| `test_offline.py` | 67 consensus cases (lifecycle, attacks, review regressions, positive controls) and 6 program checks → `measurements/offline_lifecycle.json` |
+| `test_offline.py` | 66 consensus cases (lifecycle, attacks, review regressions, positive controls) and 6 program checks → `measurements/offline_lifecycle.json` |
 | `live_runs.py` | `regtest`: full lifecycle, fallback, censorship-forced freeze, attacks, reorg, mass exit. `gsrnet`: the operator-gone path on gsr-net |
 
 | Measurements (`measure/`) | What it does |
 |---|---|
-| `measure_costs.py` | Settlement / expansion / exit weights vs parameters → `measurements/cost_model.json` |
+| `measure_costs.py` | Settlement and exit weights vs parameters → `measurements/cost_model.json` |
 | `amortize.py` | Derived per-transfer costs and minimum exitable balance → `measurements/amortization.json` |
 | `measure_verifier_tx.py` | Verifier transaction V with Ekrem's ported verifiers on their own proofs (`stwo` and `risc0` as ported; `stwo_c` after `gsr anchor` + `gsr compress`): consensus measurement, gsr-net `testmempoolaccept`, regtest mining → `measurements/measure_verifier_tx.json` |
 

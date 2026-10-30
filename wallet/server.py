@@ -394,7 +394,7 @@ class Playground:
             self.refresh_batch(job["deposits"], job["intents"])
 
     def finish(self, job, make_v):
-        """G_v -> V -> S as one package, then the withdrawal payouts."""
+        """G_v -> V -> S as one package; S pays the withdrawals."""
         br, op, tr = self.bridge, self.op, job["tr"]
         coins = list(op.coins)
         try:
@@ -416,14 +416,6 @@ class Playground:
         self.settlements.append({"seq": br.head.seq, "txid": S.txid_hex, "weight": S.get_weight(),
                                  "ops": len(b.deposits) + len(b.transfers) + len(b.withdrawals),
                                  "proved_in": job.get("proved_in")})
-        # withdrawals: expand the withdrawal tree (breadth first) so the payouts reach the users' L1 wallets
-        q = [(transactions.utxo_of(S, 1), tr.wtree)] if tr.wtree else []
-        while q:
-            u, node = q.pop(0)
-            X, _ = transactions.w_expand_tx(u, node, op)
-            self.broadcast((f"withdrawal payout #{br.head.seq}", X))
-            op.coins.append(transactions.utxo_of(X, len(X.vout) - 1))
-            q += [(transactions.utxo_of(X, j), c) for j, c in enumerate(node.children) if c is not None]
         return V
 
     # ------------------------------------------------------------------ state

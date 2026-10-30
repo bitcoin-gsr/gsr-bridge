@@ -6,8 +6,7 @@ sha2/k256/crypto-bigint forks.
 Cases:
   * every run_program call that test_offline.py makes (recorded; its consensus runs are skipped);
   * synthetic batches that reach every branch: deposits, transfers (new account, self, chained nonces),
-    withdrawals (sweep, all three payout types, 17 and 70 payouts so the withdrawal tree has internal W
-    nodes and the guest computes their DATATWEAK/TAPTWEAK keys), requests (honoured, wrong nonce, other
+    withdrawals (sweep, all three payout types, 17 and 70 payouts), requests (honoured, wrong nonce, other
     bridge, unknown key), bond credit, and m = 2 bridges in one journal;
   * invalid batches, which both must reject;
   * inputs that only a dishonest prover can give the guest (ledger builds its own trees), which the guest
@@ -162,7 +161,7 @@ def s_mixed():
 
 
 def s_wide():
-    """70 payouts: the withdrawal tree has 9 + 2 internal W nodes below the root."""
+    """70 payouts in one settlement."""
     users = [k(f"wide{j}") for j in range(20)]
     s = Scenario("wide", leaves=[(u[1], 1_000_000, 0) for u in users], seq=7)
     for j in range(70):
@@ -190,7 +189,7 @@ def invalid(fn):
 
 def synthetic():
     out = [("synthetic mixed: 12 deposits, 5 transfers, 17 withdrawals, 5 requests", [s_mixed().bridge()]),
-           ("synthetic wide: 70 withdrawals (3-level withdrawal tree)", [s_wide().bridge()]),
+           ("synthetic wide: 70 withdrawals", [s_wide().bridge()]),
            ("synthetic m = 2: two bridges in one journal", [s_small("m2a").bridge(), s_small("m2b", 60_000).bridge()]),
            ("control for the INVALID cases (valid)", invalid(lambda s, a, b, c: s.transfer(a, b[1], 1_000)))]
     for label, fn in (
@@ -248,14 +247,7 @@ def run(cmd):
     return json.loads(p.stdout.strip().splitlines()[-1])
 
 
-def check_consts():
-    src = (HERE / "core/src/consts.rs").read_text()
-    for name, v in (("N_W", covenants.N_W), ("W_ROOT", covenants.W_ROOT)):
-        assert f'{name}: [u8; 32] = hex32("{v.hex()}")' in src, f"{name} in consts.rs differs from covenants.py"
-
-
 def main():
-    check_consts()
     CASES.mkdir(parents=True, exist_ok=True)
     image = subprocess.run([str(HOST), "id"], capture_output=True, text=True, check=True).stdout.strip()
     rows, ok_all = [], True

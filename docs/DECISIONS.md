@@ -110,7 +110,7 @@ otherwise accepts non-standard transactions), so every transaction accepted in
 the live regtest runs passed gsr-net's standardness policy.
 gsr-net mines at most 3,200 WU of transactions per block (`blockmaxweight=5200`
 in its config, which we may not change). Everything that fits runs on gsr-net
-(deposits, refunds, requests, freeze, exits, splits, small W expansions);
+(deposits, refunds, requests, freeze, exits, splits);
 settlements, verifier transactions, reorgs and the mass-exit run use a private
 regtest node started from the same gsr-net binary (`-vbparams=tapleaf_0xc2:-1:0`);
 large transactions are also checked with gsr-net's `testmempoolaccept`.
@@ -161,7 +161,7 @@ from 3,223 B (8 + 8 slots) to 1,990 B (32 + 32 slots), and the base settlement f
 ## D-22 Deposit refund delay floor; payout standardness (round 2; review M-3, M-4; L8, L11)
 `collect` requires `R_FLOOR ≤ R ≤ 0xffff` (block-based CSV, no flag bits). The
 program rejects withdrawals and requests to anything but P2WPKH/P2WSH/P2TR or below
-330 sat, so each withdrawal-tree expansion is standard.
+330 sat, so every payout output is standard.
 
 ## D-23 Verifier script compression with gsr-tooling (round 2; revised 2026-10-30; workstream C2)
 The ported verifier's main script is straight-line, and most of it is operand routing. gsr-tooling's
@@ -187,9 +187,10 @@ Fee drawn from `bal`, one input, owner CSFS over `(bridge_id, fee, dest)` (exten
 by D-29). A user with no L1 coin can exit. Named `exit_owner` until it became the only
 exit (D-32); at depth 24 it is 2,753 WU (measured).
 
-## D-26 Withdrawal-tree expansion checks its value (round 2; review-2 I-1; T5)
-`OUT_TOTAL − amount(change) = own value` (27 bytes). Defence in depth against a
-program bug that mints an inconsistent tree. Relaxed to `≥` by D-30.
+## D-26 The withdrawal payouts are summed on chain (round 2; review-2 I-1; T5)
+`OUT_TOTAL − out0 − amount(change) = wd_total` in S (D-33). Defence in depth against a
+program bug whose payouts do not add up to `wd_total`: the difference would otherwise go to
+the sponsor's change.
 
 ## D-27 Program dust floor (round 2b; review-2b M-1; G3, P2)
 The side-system program keeps every balance at 0 or ≥ 330 sat after every batch
@@ -219,11 +220,9 @@ users' exits, so watchers can rebuild it (G2). `TX_VERSION == 2` stops a v3 (TRU
 re-wrap. The exit requires `idx == 0` after the path loop (no high bits).
 Cost: leaf 941 → 963 B, so +22 WU per exit (measured).
 
-## D-30 Withdrawal-tree sum check is `≥` (round 2b; I-4; T5)
-`OUT_TOTAL − amount(change) ≥ own value`. Outputs are pinned by `h_out`, so an
-over-funded node still cannot leak; an under-funded node (only possible after a
-program bug) can now be completed by anyone instead of being locked with every
-payout under it. Tested both ways.
+## D-30 No separate fix for review-2b I-4 (T5)
+I-4 concerned payouts that a sum check could lock if a program bug under-funded them. S pins
+and sums its payouts in the transaction that pays them (D-26, D-33), so nothing is left to lock.
 
 ## D-31 REQ_MIN floor (round 2b; I-5, I-6)
 `REQ_MIN ≥ 330` is asserted so the returned bond is never a dust output. Until D-32,
@@ -241,3 +240,16 @@ requirement (I-5).
 Lost: a watcher can no longer exit an offline user without that user's signature, or pay
 the fee for a balance too small to cover it. Neither is needed for safety: the frozen pool
 has no expiry, and a wallet can hand a watcher a pre-signed exit.
+
+## D-33 Withdrawals paid directly in S (2026-10-30; B5, T5, L11)
+S pays every withdrawal and honoured request as its own output (outputs 1 .. k). They are pinned by `wd_hash` in T,
+the hash of their OP_TX collation, and their sum is checked against `wd_total` (D-26). OP_TX refuses an empty output
+range, so a settlement without withdrawals checks `n_out = 2` and `wd_hash = 0^32` instead.
+Why: a payout costs one output in S (172 WU for P2TR, 124 WU for P2WPKH): S with 1 / 8 / 64 withdrawals weighs
+5,075 / 6,423 / 16,055 WU (measured). No further transaction or fee sponsor is needed, and the money is in the
+user's wallet when S confirms.
+Limits: the 400,000 WU standardness limit caps S at about 1,800 payouts from distinct accounts; the batcher keeps S
+under it. In a fee spike every payout is paid at S's feerate.
+Alternative considered: a CTV-like withdrawal tree, which commits all payouts in one S output and delivers them in
+later transactions. It defers most of the cost of a burst but uses more block space in total;
+`docs/notes/withdrawal-tree.md` has the design and its measured costs.

@@ -1,4 +1,4 @@
-"""Side system for gsr-bridge/v1, Python side: account sum-tree, L2 messages, withdrawal trees, DA replay,
+"""Side system for gsr-bridge/v1, Python side: account sum-tree, L2 messages, payouts, DA replay,
 public input T and the stand-in prover.
 
 The state-transition program itself is Rust (`bridge/zkproof/core`, the code the guest proves);
@@ -10,7 +10,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from covenants import (EMPTY_LEAF, leaf_hash, node_hash, u32, u64, w_spk, ORACLE_SK, DEP_LEN, REQ_LEN)
+from covenants import (EMPTY_LEAF, leaf_hash, node_hash, u32, u64, ORACLE_SK, DEP_LEN, REQ_LEN)
 from gsrlib import sha, sign_schnorr
 
 DUST = 330                 # P2TR dust threshold; also used for P2WPKH/P2WSH payouts
@@ -109,49 +109,15 @@ def make_dep(bid, recipient_pk, refund_pk, R):
 
 
 # ---------------------------------------------------------------------------
-# Withdrawal trees
-def collate_outputs(outs):
-    b = b""
-    for amt, spk in outs:
-        assert len(spk) < 0xfd
-        b += u64(amt) + bytes([len(spk)]) + spk
-    return b
-
-
-@dataclass
-class WithdrawalNode:
-    outs: list                      # [(amount, spk)] for expansion outputs 0..k-1
-    children: list = field(default_factory=list)   # WithdrawalNode or None per output
-
-    @property
-    def kh(self):
-        return bytes([len(self.outs)]) + sha(collate_outputs(self.outs))
-
-    @property
-    def total(self):
-        return sum(a for a, _ in self.outs)
-
-
-def parse_wtree(layout):
-    """The withdrawal tree from its DA layout: breadth-first `k u8 ‖ (amount u64 ‖ spk_len u8 ‖ spk)*` per node."""
-    nodes, off = [], 0
-    while off < len(layout):
-        k, off, outs = layout[off], off + 1, []
-        for _ in range(k):
-            n = layout[off + 8]
-            outs.append((int.from_bytes(layout[off:off + 8], "little"), layout[off + 9:off + 9 + n]))
-            off += 9 + n
-        nodes.append(WithdrawalNode(outs))
-    if not nodes:
-        return None
-    nxt = 1                      # children follow in breadth-first order; an internal output pays the child's W form
-    for node in nodes:
-        for _, spk in node.outs:
-            child = nodes[nxt] if nxt < len(nodes) and spk == w_spk(nodes[nxt].kh) else None
-            node.children.append(child)
-            nxt += child is not None
-    assert nxt == len(nodes), "withdrawal-tree layout"
-    return nodes[0]
+# Withdrawal payouts
+def parse_payouts(blob):
+    """S's payout outputs from their OP_TX collation `(amount u64 ‖ spk_len u8 ‖ spk)*` (SPEC §6)."""
+    outs, off = [], 0
+    while off < len(blob):
+        n = blob[off + 8]
+        outs.append((int.from_bytes(blob[off:off + 8], "little"), blob[off + 9:off + 9 + n]))
+        off += 9 + n
+    return outs
 
 
 # ---------------------------------------------------------------------------
@@ -178,18 +144,18 @@ class Transition:
     seq: int
     dep_hash: bytes
     req_hash: bytes
-    wd_kh: bytes
+    wd_hash: bytes
     wd_total: int
     da: bytes
     beneficiary: bytes
-    wtree: object
+    payouts: list                  # [(amount, spk)]: S's outputs 1..k
     dep_blob: bytes
     req_blob: bytes
     request_results: list
 
     def T_rest(self):
         return (self.old_root + self.new_root + u64(self.old_value) + u64(self.new_value) + u32(self.seq)
-                + self.dep_hash + self.req_hash + self.wd_kh + u64(self.wd_total) + sha(self.da) + self.beneficiary)
+                + self.dep_hash + self.req_hash + self.wd_hash + u64(self.wd_total) + sha(self.da) + self.beneficiary)
 
     def th(self):
         return sha(self.T_rest())
@@ -252,12 +218,14 @@ def run_program(bid, tree, old_value, seq, batch):
     out = r["bridges"][0]
     T, da = bytes.fromhex(out["t_rest"]), bytes.fromhex(out["da"])
     t = tree.copy()
-    wtree = parse_wtree(apply_leaves(t, da))
+    apply_leaves(t, da)
+    payouts = bytes.fromhex(out["payouts"])
     num = lambda a, b: int.from_bytes(T[a:b], "little")  # noqa: E731
-    tr = Transition(T[0:32], T[32:64], num(64, 72), num(72, 80), num(80, 84), T[84:116], T[116:148], T[148:181],
-                    num(181, 189), da, T[221:253], wtree, b"".join(d for _, _, d in batch.deposits),
+    tr = Transition(T[0:32], T[32:64], num(64, 72), num(72, 80), num(80, 84), T[84:116], T[116:148], T[148:180],
+                    num(180, 188), da, T[220:252], parse_payouts(payouts), b"".join(d for _, _, d in batch.deposits),
                     b"".join(q for _, _, q in batch.requests), ["honoured" if h else "rejected" for h in out["honoured"]])
     assert tr.T_rest() == T and tr.th().hex() == out["th"] and t.root()[0] == tr.new_root
+    assert tr.wd_hash == (sha(payouts) if payouts else bytes(32))
     return t, tr
 
 
@@ -277,12 +245,12 @@ def leaves_blob(tree, idxs=None):
 
 
 def apply_leaves(t, da):
-    """Apply the changed leaves at the start of a DA blob to t; return the rest (the withdrawal-tree layout)."""
+    """Apply the changed leaves of a DA blob to t."""
     n = int.from_bytes(da[0:4], "little")
+    assert len(da) == 4 + 48 * n, "DA blob"
     for k in range(n):
         r = da[4 + 48 * k:52 + 48 * k]
         t.set(int.from_bytes(r[0:4], "little"), r[4:36], int.from_bytes(r[36:44], "little"), int.from_bytes(r[44:48], "little"))
-    return da[4 + 48 * n:]
 
 
 def replay_da(D, das):

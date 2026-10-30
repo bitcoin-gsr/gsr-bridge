@@ -16,7 +16,7 @@ Every design choice in `SPEC.md` and `DECISIONS.md` cites the attack IDs below.
 A Bitcoin-side covenant (Tapleaf 0xc2) holds all bridged BTC in one **head** UTXO
 whose internal key commits to the side-system state root. State changes are
 **settlements** authorised by a STARK proof. Users enter with **deposit**
-UTXOs, leave through **withdrawal trees**, can force service with **request**
+UTXOs, leave through **withdrawals** paid directly by the settlement, can force service with **request**
 UTXOs, and, if the system stops, anyone can **freeze** it so that every user
 exits with a Merkle proof checked in Script, without any prover. The design is
 specified in `SPEC.md`; this file lists what it must withstand.
@@ -35,7 +35,7 @@ brief's list; it is called out as R-PQ below).
 | Operator / sequencer | Orders L2 transactions, settles in the priority window | Operator signature on settlements; chooses batch contents and order | Fully malicious, or disappears |
 | Prover | Produces STARK proofs for batches | Can prove any valid transition | Any party; may be the operator; may disappear |
 | Settler | Broadcasts verifier and settlement transactions, pays fees | Chooses fee, timing, competing batches | Any party (fallback mode is permissionless) |
-| Watcher | Monitors deadlines, freezes, rebuilds exits for others | Can trigger freezes, splits, withdrawal-tree expansion, and exits the owner pre-signed | Optional; not required for safety of an online user |
+| Watcher | Monitors deadlines, freezes, rebuilds exits for others | Can trigger freezes, splits, and exits the owner pre-signed | Optional; not required for safety of an online user |
 | Miner | Orders and includes L1 transactions | Censorship, reorgs, transaction replacement, MEV | Honest majority for consensus; individual miners may censor or be bribed |
 | Covenant copier | Creates outputs with the bridge's scripts | Can pay to any scriptPubKey, including head-form, deposit-form, cert-form | Malicious |
 | Relay network | Propagates transactions | Pinning, eclipse of a user's node | Policy as in gsr-net (Core 32.99): 400 kWU standard limit, cluster 64 tx / 404 kWU, no annex, P2A, TRUC |
@@ -60,8 +60,8 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 | T1 | Invalid state transition (operator proves a batch that credits itself) | Every head-form successor requires a cert for `pi = H(bridge_id ‖ H(T))`, where T binds old/new root, values, deposits, requests, withdrawals and DA hash (S§5, D-2) | Relies on STARK soundness (allowed assumption) and on verifier-script correctness (T19) |
 | T2 | Covenant copy: attacker creates a head-form UTXO with a fake state and folds a real deposit into it, then withdraws through a valid proof from the fake state | Lineage check (parent + grandparent reflection back to the genesis outpoint) in every head leaf that produces a head-form output or consumes foreign inputs; deposits and requests only accept a head-form input 0 for their own `bridge_id` (S§4.3, D-4) | None found; the induction argument is in S§4.3 and was attacked by the review |
 | T3 | Fake certificate: pay to a cert-form scriptPubKey without running the verifier | Settlement reflects the cert's parent V and grandparent G_v: V spent a verifier-form output at G_v output 0, V has one input, the cert is not V's last output (S§5.3, D-3) | None found |
-| T4 | Value leak: head spend that routes deposit or head value to fees or foreign outputs | Exact input and output counts per leaf; `out0 = in0 + Σ deposits + Σ request bonds − wd_total`; withdrawal output equals `wd_total`; fees come only from the sponsor input at the last index, whose value never enters covenant accounting (S§2, D-11) | None |
-| T5 | Withdrawal-tree theft or reshuffle | Tree nodes commit to the SHA-256 of all collated outputs (OP_TX COLLATE, CTV-like); the root and total are in T; each expansion also checks its outputs sum to its own value **[R2: I-1]** (S§6) | None |
+| T4 | Value leak: head spend that routes deposit or head value to fees or foreign outputs | Exact input and output counts per leaf; `out0 = in0 + Σ deposits + Σ request bonds − wd_total`; the payout outputs sum to `wd_total`; fees come only from the sponsor input at the last index, whose value never enters covenant accounting (S§2, D-11) | None |
+| T5 | Withdrawal theft or reshuffle | S's payout outputs hash (OP_TX COLLATE) to `wd_hash` in T, and sum to `wd_total` **[R2: I-1, D-33]** (S§4.6, S§6) | None |
 | T6 | Double exit from the frozen tree | Each exit zeroes its leaf and re-commits the new root in the successor; split children carry disjoint subtrees with exact sums (S§7) | None |
 | T7 | Exit pays the wrong party or the wrong amount | Exit outputs are fixed by Script: `bal − fee` from the proven leaf to `dest`, both under the owner's CSFS signature over `(bridge_id, fee, bal, nonce, dest)` (S§7) | Owner-key compromise (out of scope) |
 | T8 | Deposit captured by a different bridge or a copy | Deposit commits to `bridge_id`; the collect leaf requires input 0 head-form for that id (lineage-checked by the head) (S§4.4) | None |
@@ -82,7 +82,7 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 | L8 | Deposit griefing: depositor refunds while the prover works, making the proof stale | Refund only after CSV `R`, with `R_FLOOR ≤ R ≤ 0xffff` enforced by `collect` **[R1: M-4]**; settler policy: include deposits with ≥ margin blocks of `R` left (S§4.4) | A settler that ignores the policy wastes its own V (economic only) |
 | L9 | Certificate destroyed before the settlement uses it | Cert leaf requires a head-form input 0 for its `bridge_id`, input index 1, and refuses the last index, so no 2-input transaction (e.g. `freeze_timeout` on a fake head) can consume it **[R1: H-3]** (S§5.2) | None |
 | L10 | Request bonds locked forever after a freeze, or captured by whoever freezes | Request `refund` leaf: the requester's account key takes the bond back after `2K` blocks **[R1: M-1]**; `freeze_request` pays the consumed request UTXO to the request's `dest_spk` **[R2: H-1]** (S§4.5, S§4.7) | None |
-| L11 | A non-standard or dust payout blocks a withdrawal-tree node and its siblings | The program rejects withdrawals and requests whose destination is not P2WPKH/P2WSH/P2TR, whose `dest_len > 34`, or whose amount is below 330 sat **[R1: M-3]** (S§4.5) | Program correctness (T19) |
+| L11 | A non-standard or dust payout makes the settlement non-standard | The program rejects withdrawals and requests whose destination is not P2WPKH/P2WSH/P2TR, whose `dest_len > 34`, or whose amount is below 330 sat **[R1: M-3]** (S§4.5) | Program correctness (T19) |
 | L12 | Witness malleation (zero-padded numbers, padded lineage items, high index bits) to change weight or pin | Canonical-number checks on every numeric witness item; `new_root` size check **[R1: L-1, L-2]**; empty grandparent items in the genesis case **[R2b: L-1]**; `idx` has no bits above the depth **[R2b: I-3]**; the exit pins the version **[R2b: I-2]** (S§2, S§4.3, S§7.3) | Other witness items are hash-bound or size-checked; `exit_owner` locktime/nSequence variants are identical in effect |
 
 ### 4.3 Data withholding

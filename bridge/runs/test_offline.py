@@ -5,6 +5,7 @@ Builds every transaction of a full lifecycle in memory (no node), then validates
 each spend with the vector runner (GetTransactionVaropsBudget + VerifyScript, the
 same code consensus runs) and prints weight / varops. Also runs negative cases.
 """
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -143,15 +144,23 @@ def main():
     V1, V1s = bridge.verifier_tx(gv1, [c1], ws["funder"].spk)
     add("V1 verifier tx (stand-in verifier)", V1, V1s)
     S1, S1s, adv1 = bridge.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
-    add("S1 settlement (operator, 2 deposits, 1 withdrawal)", S1, S1s)
+    add("S1 settlement (operator, 2 deposits, 1 withdrawal paid as output 1)", S1, S1s)
+    # the payouts are pinned by wd_hash (SPEC §6)
+    fake_coin(ws["sponsor"], 1_000_000, "neg-s1-payout")
+    S1p, S1ps, _ = bridge.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
+    S1p.vout[1].nValue -= 1_000
+    S1p.vout[-1].nValue += 1_000
+    ws["sponsor"].sign_input(S1p, S1ps, len(S1p.vin) - 1)
+    add("NEG S1 payout cut by 1,000 sat, moved to the sponsor change", S1p, S1ps, "EQUALVERIFY")
+    # defence in depth (as round-2 I-1): a program bug whose payouts fall short of wd_total cannot leak to the change
+    bug = dataclasses.replace(tr1, wd_total=tr1.wd_total + 1_000, new_value=tr1.new_value - 1_000)
+    gvb, _ = bridge.vspk_funding_tx(ws["funder"], 50_000)
+    Vb, _ = bridge.verifier_tx(gvb, [bridge.bid + bug.th()], ws["funder"].spk)
+    fake_coin(ws["sponsor"], 1_000_000, "neg-s1-bug")
+    S1b, S1bs, _ = bridge.settle_tx(bug, Vb, gvb, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
+    add("NEG S1 under a program bug: payouts 1,000 sat short of wd_total", S1b, S1bs, "NUMEQUALVERIFY")
     head0 = bridge.head
     bridge.advance(S1, *adv1)
-
-    # withdrawal tree expansion
-    wn = tr1.wtree
-    W1 = transactions.utxo_of(S1, 1)
-    X1, X1s = transactions.w_expand_tx(W1, wn, ws["bob"])
-    add("W expansion (1 payout)", X1, X1s)
 
     # batch 2: carol forced request (honoured) + a bogus request (rejected); fallback settle_any
     ic = t1.by_pk[C[1]]
@@ -347,10 +356,6 @@ def main():
     add("NEG exit pays less than bal - fee (extra fee)", EO2, EO2s, "NUMEQUALVERIFY")
     EO3, EO3s, _ = transactions.exit_tx(fz4, ia2, l2key("mallory")[0], bytes(ws["mallory"].spk), 700)
     add("NEG exit signed by someone else", EO3, EO3s, "SCHNORR_SIG")
-    # R2 I-1: withdrawal-tree expansion must spend exactly the node's value
-    W_big = Utxo(W1.txid, W1.vout, W1.value + 5_000, W1.spk)
-    XW, XWs = transactions.w_expand_tx(W_big, wn, ws["bob"])
-    add("NEG W expansion of a node worth more than its outputs", XW, XWs, "VERIFY")
 
     # ---------------- round-2b review regressions ----------------
     prog = []
@@ -423,10 +428,6 @@ def main():
     st6 = EO6.wit.vtxinwit[0].scriptWitness.stack
     st6[-4] = num(ia2 + (12345 << D))
     add("NEG 2b-I-3 exit with index bits above the depth", EO6, EO6s, "VERIFY")
-    # 2b I-4: W expansion accepts a top-up (node short, fee payer adds the difference) and still refuses a leak
-    W_small = Utxo(W1.txid, W1.vout, W1.value - 1_000, W1.spk)
-    XS, XSs = transactions.w_expand_tx(W_small, wn, ws["bob"])
-    add("2b-I-4 W expansion of an under-funded node, topped up by the fee payer", XS, XSs)
     review2c(prog)
 
     res = measure_txs([(tx, sp) for _, tx, sp, _ in cases])

@@ -138,27 +138,27 @@ definition rules out.
 
 Inputs (measured):
 - verifier transaction V, m = 1 / 4 certificates per V: 307,543 / 308,598 WU.
-- base settlement S: 4,455 WU.
+- base settlement S: 4,401 WU.
 - marginal costs inside S:
 
   | Item | WU each |
   |---|---:|
   | deposit | +800 |
-  | request | +926 |
+  | request | +1,049 |
   | transfer to a new account (DA) | +49 |
-  | withdrawal | +50, plus ≈ 314 for its share of withdrawal-tree expansion (2,197 WU per 8 payouts) |
+  | withdrawal (its P2TR payout output) | +173 |
 
 Settlement fixed cost = V/m + S_base: 312k WU (m = 1) or **81.6k WU (m = 4)**.
 
 | Transfers per settlement | WU per transfer, m = 1 | WU per transfer, m = 4 | vB per transfer, m = 4 |
 |---:|---:|---:|---:|
-| 10 | 31,249 | 8,209 | 2,052 |
-| 100 | 3,169 | 865 | 216 |
+| 10 | 31,243 | 8,204 | 2,051 |
+| 100 | 3,168 | 864 | 216 |
 | 1,000 | 361 | 131 | 33 |
 | 10,000 | 80 | 57 | 14 |
 
 - **Deposit.** The user's deposit transaction is 616 WU. The settlement adds 800 WU plus a share of the fixed cost.
-- **Withdrawal.** About 364 WU each, plus a share of the fixed cost.
+- **Withdrawal.** About 173 WU each (its output in S), plus a share of the fixed cost.
 - **Several bridges.** m certificates in one V can serve m different bridges (verify2/verify4 leaves, different `bridge_id` in each c_j), so small bridges can share one proof.
 - **Floor.** At high batch sizes the DA (48 B per changed account) dominates. A plain on-chain payment is ≈ 440 WU, so the bridge's per-transfer footprint falls below an L1 payment at about 210 transfers per settlement (m = 4; derived).
 

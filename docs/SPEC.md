@@ -20,7 +20,7 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
  VSPK UTXO ──► V (verifier tx) ──► cert ──┐        │
                                           ▼        ▼
  head_n ───────────────────────────► S (settlement tx) ──► head_{n+1}
-                                                       ├─► W (withdrawal tree root) ──► … ──► user outputs
+                                                       ├─► one output per withdrawal
                                                        └─► sponsor change
  head_n ──► freeze_timeout / freeze_request ──► F (frozen pool) ──► exit / split …
 ```
@@ -30,7 +30,7 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
   one *certificate* output per verified public input `pi` (one per bridge; one V
   can serve several bridges, #21). V never spends the head (D-3).
 - **S**: small settlement transaction: head + cert + deposits + requests + fee
-  sponsor → new head + withdrawal tree + change.
+  sponsor → new head + one output per withdrawal + change.
 - **F**: frozen pool after a freeze; users leave by Script-only Merkle exits.
 
 ## 2. Conventions
@@ -45,7 +45,7 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - `form(N, d, ROOT) = 0x5120 ‖ TAPTWEAK(DATATWEAK(N, d), ROOT)`: a P2TR
   scriptPubKey whose internal key carries the 32-byte data `d` under base key `N`.
 - Base keys: `N_X = DATATWEAK(NUMS, "gsr-bridge/v1/" ‖ X)` for
-  X ∈ {head, frozen, deposit, request, cert, verifier, wtree}; NUMS is BIP 341's
+  X ∈ {head, frozen, deposit, request, cert, verifier}; NUMS is BIP 341's
   `H` point. Nobody knows their discrete logs (but see R-PQ).
 - **Sponsor pattern**: every covenant spend that needs a fee takes exactly one
   fee input at the *last* index and returns change at the *last* output. Its
@@ -63,7 +63,7 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 
 ## 3. Constants per code version (embedded in leaves)
 
-`HEAD_ROOT`, `F_ROOT`, `W_ROOT`, `N_*`, `P2A = 0x51024e73`; in V's leaf, the image ID and RISC Zero's control
+`HEAD_ROOT`, `F_ROOT`, `N_*`, `P2A = 0x51024e73`; in V's leaf, the image ID and RISC Zero's control
 constants (§5.1). `DEP_ROOT`, `REQ_ROOT`, `CERT_ROOT` and `VERIFY_ROOT` embed
 `HEAD_ROOT`, so the head reads them from its **config** instead of embedding
 them (breaks the cycle; D-4).
@@ -186,7 +186,7 @@ so no bond is locked or captured by a freeze.
 The program rejects (deterministically) a request whose `dest_len > 34`, whose
 destination is not P2WPKH/P2WSH/P2TR, or whose amount is below 330 sat; the same
 rule makes a settlement with such a withdrawal invalid (review M-3), so every
-withdrawal-tree expansion is standard. A settlement that spends a request must process it (the record is in
+payout output of S is standard. A settlement that spends a request must process it (the record is in
 T): honour it if the signature, nonce and balance are valid, otherwise reject it
 deterministically. If the remainder would be in (0, 330) the whole balance is paid
 out (dust floor, §2). It is not rejected: anyone can credit the requester a few
@@ -205,6 +205,7 @@ T_rest = old_root(32) ‖ new_root(32) ‖ old_value u64 ‖ new_value u64 ‖ s
        ‖ da_hash(32) ‖ beneficiary(32)
 dep_hash = H(rec_1 ‖ … ‖ rec_d),  rec_i = outpoint(36) ‖ amount u64 ‖ dep_i
 req_hash = H(rr_1 ‖ … ‖ rr_r),    rr_j = outpoint(36) ‖ amount u64 ‖ req_j
+wd_hash  = H(po_1 ‖ … ‖ po_k),    po_i = amount u64 ‖ spk_len u8 ‖ spk   (OP_TX COLLATE; 0^32 if k = 0)
 pi = H(bridge_id ‖ H(T_rest))
 ```
 
@@ -212,7 +213,7 @@ Transaction S:
 
 ```
 inputs : [0] head  [1] cert  [2 .. 2+d−1] deposits  [2+d .. 2+d+r−1] requests  [last] sponsor
-outputs: [0] head'  [1] W (only if wd_total > 0)  [last] sponsor change
+outputs: [0] head'  [1 .. k] payouts (k ≥ 0, §6)  [last] sponsor change
 settle_any: input 0 nSequence = T_op (CSV), version 2
 ```
 
@@ -232,8 +233,9 @@ Leaf `settle_op` (operator) and `settle_any` (anyone, after `T_op`):
 6. Values: `in0 = old_value`; `out0 = new_value = old_value + Σ dep + Σ req − wd_total`.
 7. Outputs: `out0.spk = form(N_head, H(bridge_id ‖ new_root ‖ seq+1), HEAD_ROOT)`
    (`|new_root| = 32`);
-   if `wd_total > 0`: `out1 = form(N_wtree, wd_hash_data, W_ROOT)` with amount `wd_total`;
-   `n_out = 2 + [wd_total > 0]`.
+   if `wd_total > 0`: `H(OP_TX(outputs 1 .. n_out − 2, COLLATE, amount+spk)) = wd_hash` and
+   `OUT_TOTAL − out0 − amount(out n_out − 1) = wd_total` (defence in depth, as round-2 I-1);
+   else `n_out = 2` and `wd_hash = 0^32` (OP_TX refuses an empty range).
 8. DA: `da_hash = H(da_blob)` where `da_blob` is one witness item.
 9. `pi` recomputed from all of the above.
 
@@ -301,21 +303,12 @@ pieces of `G_v` (the transaction that created the VSPK output), plus
 `< n_out − 1` (the last output of V is change); `G_v` parsed as in §4.3 step 4
 with `g_out0.spk = VSPK(prover_pk)`. Input 1 prevout spk = `form(N_cert, pi, CERT_ROOT)`.
 
-## 6. Withdrawal trees (B5, T5)
+## 6. Withdrawal payouts (B5, T5)
 
-```
-W spk = form(N_wtree, k u8 ‖ h_out, W_ROOT)
-leaf expand: [k, h_out] -> key check; my index = 0; n_in = 2; n_out = k + 1;
-             H(OP_TX(outputs 0..k−1, COLLATE, amount+spk)) = h_out;
-             OUT_TOTAL − amount(out k) ≥ own value   (defence in depth, round-2 I-1; ≥ since review 2b I-4)
-```
-
-`h_out` commits to the exact outputs (amount and scriptPubKey) of the expansion
-transaction except the sponsor change. Internal nodes are W outputs, leaves are
-user outputs, fan-out up to the program's choice (prototype: 8). Outputs are pinned
-by `h_out`, so `≥` blocks a leak of an over-funded node just as `=` does, and still
-lets anyone top up a node that a program bug left short. The program
-builds the tree and puts the root's `k ‖ h_out` (as `wd_hash`) and the total in T.
+S pays every withdrawal and honoured request directly: outputs 1 .. k, in the program's order (withdrawals in
+batch order, then honoured requests), pinned by `wd_hash` (§4.6). A payout is final, and in the user's wallet, when S
+confirms. Each costs 172 WU in S (P2TR; 124 WU for P2WPKH); the batcher keeps S under the 400,000 WU standardness
+limit (about 1,800 payouts if each comes from a different account; D-33).
 
 ## 7. Frozen pool and Script-only exits (B5, T6, T7, G2, G3, G5)
 
@@ -361,8 +354,7 @@ the latest frozen output (G2). Until 2026-10-30 a second, signature-free `exit` 
 
 `da_blob` (in the settlement witness, hashed into T) lists every changed account
 leaf: `count u32 ‖ (index u32 ‖ pk(32) ‖ bal u64 ‖ nonce u32)*` (48 B per changed
-account), followed by the withdrawal-tree layout (`k u8 ‖ (amount u64 ‖ spk_len u8 ‖ spk)*` per node,
-breadth-first). Replaying genesis, every settlement's `da_blob`, deposit and
+account). The payouts need no DA: they are S's outputs. Replaying genesis, every settlement's `da_blob`, deposit and
 request records (in S's witness) and every exit/split witness reconstructs the
 full tree at any height. Requirement: an archival node that serves witness data.
 
@@ -417,7 +409,7 @@ Round 2 (`docs/reviews/round2/REVIEW_ROUND2.md`):
 | H-1 third-party `freeze_request` captured the request bond (demonstrated) | output 1 returns the request UTXO to the requester (since 2026-10-30 to `req.dest_spk`); `n_out = 3` (§4.7) |
 | L-1 every exit needed an L1 sponsor | owner-signed exit (`exit_owner`; the only `exit` since 2026-10-30): fee from `bal`, single input (§7.3) |
 | L-2 `REQ_MIN` is recoverable by a spam attacker | economics restated (REPORT §7, THREAT_MODEL L4) |
-| I-1 no on-chain sum check in W expansion | `OUT_TOTAL − change = own value` (§6) |
+| I-1 no on-chain sum check on the withdrawal payouts | `OUT_TOTAL − out0 − change = wd_total` (§4.6, D-26) |
 | I-2 genesis OP_RETURN size / not script-enforced | one-time user verification stated (§4.1); gsr-net policy relays OP_RETURN up to 100 kB (the 64-account genesis, 3.1 kB of leaves, was accepted under standard policy) |
 | I-3 grandparent parse limited to 128 inputs | legitimate head transactions have ≤ 67 inputs; a larger grandparent cannot reach the base case |
 | I-4 transfers can create sub-dust balances | accepted at the time; **wrong**, see round 2b M-1 below |
@@ -431,7 +423,7 @@ Round 2b (`docs/reviews/round2/REVIEW_ROUND2B.md`, a review of the round-2 fixes
 | I-1 the exit signature binds `pk`, not the leaf | message adds `bal u64 ‖ nonce u32` (§7.3) |
 | I-2 exit version/locktime/nSequence unsigned (v3 re-wrap) | `version = 2` (§7.3); locktime and nSequence variants are identical in effect |
 | I-3 `idx` bits above depth ignored | `idx = 0` after the path loop (§2) |
-| I-4 W sum check `=` locks a mis-funded node forever | `≥` (§6) |
+| I-4 a sum check could lock under-funded payouts | not applicable: S pins and sums its payouts in the transaction that pays them (D-30) |
 | I-5 raw-key payouts need untweaked signing | moot since 2026-10-30: no output pays a raw key (D-32) |
 | I-6 `REQ_MIN` ≥ 330 | asserted (§10) |
 

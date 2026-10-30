@@ -16,7 +16,7 @@ has two phases around one proving step:
       restarts the node; checks the receipt (image ID, journal = pi, padded suite, and that the leaf generated
       from it equals the committed verify1 leaf); G_v; V with the receipt (standard policy, mined); three altered
       V rejected (another th, another m, a receipt made under the old control root 5edc9538);
-      S1 settlement (operator); withdrawal-tree expansion (pays bob);
+      S1 settlement (operator; pays bob);
       T_freeze blocks without a settlement; freeze_timeout; users rebuild the tree from chain data (DA);
       signed exits for every account (alice to her L1 wallet). -> measurements/zkproof_regtest.json
 
@@ -199,12 +199,10 @@ def finish(d):
         du1, du2 = st["du"]
         S1, S1s, adv1 = bridge.settle_tx(tr1, V1, gv, 0, [du1, du2], [], ws["sponsor"], height=net.height(), mode="op",
                                          new_tree=t1)
-        r = net.send("S1 settlement (operator; 2 deposits, 1 transfer, 1 withdrawal)", S1, S1s, da_bytes=len(tr1.da))
+        r = net.send("S1 settlement (operator; 2 deposits, 1 transfer, 1 withdrawal paying bob 30k)", S1, S1s, da_bytes=len(tr1.da))
         bridge.advance(S1, *adv1)
         bridge.head.born = r["height"]
         ws["sponsor"].coins.append(transactions.utxo_of(S1, len(S1.vout) - 1))
-        X1, X1s = transactions.w_expand_tx(transactions.utxo_of(S1, 1), tr1.wtree, ws["bob"])
-        net.send("withdrawal-tree expansion (pays bob 30k)", X1, X1s)
         # the operator stops: T_freeze blocks after S1 anyone freezes
         rt.mine(max(0, bridge.head.born + bridge.T_freeze - 1 - net.height()))
         FZ, FZs, _ = bridge.freeze_timeout_tx(ws["watcher"], height=net.height())

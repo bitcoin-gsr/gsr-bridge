@@ -43,7 +43,7 @@ All findings are fixed and tested.
 | | Measured |
 |---|---|
 | V (RISC Zero, gsr-compressed, real receipt of our program) | 307,543 WU (m = 1), 308,598 WU (m = 4); mined on regtest |
-| S | 4,455 WU + 800 per deposit + 926 per request + 49 per new-account transfer |
+| S | 4,401 WU + 800 per deposit + 1,049 per request + 49 per new-account transfer + 173 per withdrawal |
 
 Effects:
 - One proof serves several sequential settlements, or several bridges.

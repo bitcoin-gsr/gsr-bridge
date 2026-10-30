@@ -15,10 +15,6 @@ use k256::elliptic_curve::{
 use k256::{AffinePoint, FieldBytes, ProjectivePoint, Scalar, U256};
 use sha2::{Digest, Sha256};
 
-mod consts;
-pub use consts::{N_W, W_ROOT};
-
-pub const FANOUT: usize = 8;
 pub const DUST: u64 = 330;
 pub const DEP_LEN: usize = 100;
 pub const REQ_LEN: usize = 175;
@@ -71,26 +67,6 @@ pub fn verify_schnorr(pk: &[u8; 32], sig: &[u8; 64], msg: &[u8; 32]) -> bool {
     }
     let r = r.to_affine();
     !bool::from(r.y_is_odd()) && r.x().as_slice() == &sig[..32]
-}
-
-/// `tweak_add_pubkey(key, tweak)[0]`: x(lift_x(key) + tweak·G); None where Python returns None.
-fn tweak_add(key: &[u8; 32], tweak: &[u8; 32]) -> Option<[u8; 32]> {
-    let p = Option::<AffinePoint>::from(AffinePoint::decompact(FieldBytes::from_slice(key)))?;
-    let t = Option::<Scalar>::from(Scalar::from_repr(*FieldBytes::from_slice(tweak)))?;
-    let q = ProjectivePoint::GENERATOR * t + ProjectivePoint::from(p);
-    if bool::from(q.is_identity()) {
-        return None;
-    }
-    Some(q.to_affine().x().into())
-}
-
-/// `covenants.w_spk(kh)` = 0x5120 ‖ TAPTWEAK(DATATWEAK(N_W, kh), W_ROOT).
-pub fn w_spk(kh: &[u8]) -> R<Vec<u8>> {
-    let k = tweak_add(&N_W, &sha(&[&N_W, kh])).ok_or(BatchRejected("datatweak"))?;
-    let q = tweak_add(&k, &tagged(b"TapTweak", &[&k, &W_ROOT])).ok_or(BatchRejected("taptweak"))?;
-    let mut spk = vec![0x51, 0x20];
-    spk.extend_from_slice(&q);
-    Ok(spk)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -242,13 +218,9 @@ pub fn withdraw_msg(bid: &[u8; 32], frm: u32, amount: u64, dest: &[u8], nonce: u
 }
 
 // ---------------------------------------------------------------------------------------------
-// Withdrawal tree (SPEC §6)
+// Withdrawal payouts (SPEC §6)
 
-struct WithdrawalNode {
-    outs: Vec<(u64, Vec<u8>)>,
-    children: Vec<Option<WithdrawalNode>>,
-}
-
+/// The payout outputs as OP_TX COLLATE serializes them: (amount u64 ‖ spk_len u8 ‖ spk)*.
 fn collate(outs: &[(u64, Vec<u8>)]) -> R<Vec<u8>> {
     let mut b = Vec::new();
     for (a, spk) in outs {
@@ -258,53 +230,6 @@ fn collate(outs: &[(u64, Vec<u8>)]) -> R<Vec<u8>> {
         b.extend_from_slice(spk);
     }
     Ok(b)
-}
-
-impl WithdrawalNode {
-    fn kh(&self) -> R<Vec<u8>> {
-        let mut k = vec![self.outs.len() as u8];
-        k.extend_from_slice(&sha(&[&collate(&self.outs)?]));
-        Ok(k)
-    }
-
-    fn total(&self) -> R<u64> {
-        self.outs.iter().try_fold(0u64, |s, (a, _)| s.checked_add(*a)).ok_or(BatchRejected("withdrawal overflow"))
-    }
-}
-
-fn build_wtree(wds: Vec<(u64, Vec<u8>)>) -> R<WithdrawalNode> {
-    let mut level: Vec<(u64, Vec<u8>, Option<WithdrawalNode>)> = wds.into_iter().map(|(a, s)| (a, s, None)).collect();
-    loop {
-        if level.len() <= FANOUT {
-            let (outs, children) = level.into_iter().map(|(a, s, c)| ((a, s), c)).unzip();
-            return Ok(WithdrawalNode { outs, children });
-        }
-        let mut nxt = Vec::new();
-        let mut it = level.into_iter().peekable();
-        while it.peek().is_some() {
-            let chunk: Vec<_> = it.by_ref().take(FANOUT).collect();
-            let (outs, children) = chunk.into_iter().map(|(a, s, c)| ((a, s), c)).unzip();
-            let n = WithdrawalNode { outs, children };
-            let spk = w_spk(&n.kh()?)?;
-            nxt.push((n.total()?, spk, Some(n)));
-        }
-        level = nxt;
-    }
-}
-
-fn wtree_layout(root: &WithdrawalNode) -> Vec<u8> {
-    let mut out = Vec::new();
-    let mut q = std::collections::VecDeque::from([root]);
-    while let Some(n) = q.pop_front() {
-        out.push(n.outs.len() as u8);
-        for (a, s) in &n.outs {
-            out.extend_from_slice(&u64b(*a));
-            out.push(s.len() as u8);
-            out.extend_from_slice(s);
-        }
-        q.extend(n.children.iter().flatten());
-    }
-    out
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -358,8 +283,10 @@ pub struct Transition {
     /// pi = H(bridge_id ‖ th) = H(c) with c = bridge_id ‖ th (SPEC §4.6, §5.1)
     pub pi: [u8; 32],
     pub honoured: Vec<bool>,
-    /// The DA blob (SPEC §8): changed leaves, then the withdrawal-tree layout. Its hash is in t_rest.
+    /// The DA blob (SPEC §8): the changed leaves. Its hash is in t_rest.
     pub da: Vec<u8>,
+    /// S's outputs 1..k, collated; wd_hash = H(payouts), or 32 zero bytes when there are none.
+    pub payouts: Vec<u8>,
 }
 
 pub fn run_program(b: &BridgeBatch) -> R<Transition> {
@@ -440,11 +367,8 @@ pub fn run_program(b: &BridgeBatch) -> R<Transition> {
         credit(&mut t, b.beneficiary, rsum)?;
     }
     let wd_total = wds.iter().try_fold(0u64, |s, (a, _)| s.checked_add(*a)).ok_or(BatchRejected("withdrawal overflow"))?;
-    let wtree = if wds.is_empty() { None } else { Some(build_wtree(wds)?) };
-    let wd_kh = match &wtree {
-        Some(w) => w.kh()?,
-        None => vec![0; 33],
-    };
+    let payouts = collate(&wds)?;
+    let wd_hash = if wds.is_empty() { [0; 32] } else { sha(&[&payouts]) };
     let new_value = (b.old_value as i128) + (dsum as i128) + (rsum as i128) - (wd_total as i128);
     ensure((0..=u64::MAX as i128).contains(&new_value), "value out of range")?;
     let new_value = new_value as u64;
@@ -459,10 +383,7 @@ pub fn run_program(b: &BridgeBatch) -> R<Transition> {
         da.extend_from_slice(&u64b(l.bal));
         da.extend_from_slice(&u32b(l.nonce));
     }
-    if let Some(w) = &wtree {
-        da.extend_from_slice(&wtree_layout(w));
-    }
-    let mut t_rest = Vec::with_capacity(32 * 6 + 33 + 28);
+    let mut t_rest = Vec::with_capacity(32 * 7 + 28);
     for p in [
         &old_root[..],
         &t.root().0,
@@ -471,7 +392,7 @@ pub fn run_program(b: &BridgeBatch) -> R<Transition> {
         &u32b(b.seq),
         &sha(&[&dep_recs]),
         &sha(&[&req_recs]),
-        &wd_kh,
+        &wd_hash,
         &u64b(wd_total),
         &sha(&[&da]),
         &b.beneficiary,
@@ -479,7 +400,7 @@ pub fn run_program(b: &BridgeBatch) -> R<Transition> {
         t_rest.extend_from_slice(p);
     }
     let th = sha(&[&t_rest]);
-    Ok(Transition { pi: sha(&[bid, &th]), th, t_rest, honoured, da })
+    Ok(Transition { pi: sha(&[bid, &th]), th, t_rest, honoured, da, payouts })
 }
 
 // ---------------------------------------------------------------------------------------------

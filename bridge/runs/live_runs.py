@@ -142,15 +142,11 @@ def lifecycle(net, D=8, prefix="A"):
     h = net.height()
     S1, S1s, adv1 = bridge.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=h, mode="op", new_tree=t1)
     head_before = bridge.head
-    r = net.send(f"{prefix} S1 settlement (operator; 2 deposits, 1 transfer, 1 withdrawal)", S1, S1s, da_bytes=len(tr1.da))
+    r = net.send(f"{prefix} S1 settlement (operator; 2 deposits, 1 transfer, 1 withdrawal paying bob 30k)", S1, S1s, da_bytes=len(tr1.da))
     bridge.advance(S1, *adv1)
     bridge.head.born = r["height"]
     ws["sponsor"].coins.append(transactions.utxo_of(S1, len(S1.vout) - 1))
     bridge.history.append(tr1.da)
-
-    # withdrawal tree expansion pays bob
-    X1, X1s = transactions.w_expand_tx(transactions.utxo_of(S1, 1), tr1.wtree, ws["bob"])
-    net.send(f"{prefix} withdrawal-tree expansion (pays bob 30k)", X1, X1s)
 
     # malformed deposit can't be collected; refund after R
     rf, rfs = bridge.refund_tx(du3, dep3, ws["carol"], R=5)
@@ -185,12 +181,10 @@ def scenario_regtest():
         rt.mine(max(0, bridge.head.born + bridge.T_op - 1 - net.height()))
         h = net.height()
         S2, S2s, adv2 = bridge.settle_tx(tr2, V2, gv2, 0, [], [ru], ws["mallory"], height=h, mode="any", new_tree=t2)
-        r2 = net.send("A S2 fallback settlement by a third party, T_op blocks after S1 (forced request honoured)", S2, S2s,
+        r2 = net.send("A S2 fallback settlement by a third party, T_op blocks after S1 (forced request honoured, pays carol 20k)", S2, S2s,
                       da_bytes=len(tr2.da))
         bridge.advance(S2, *adv2)
         bridge.head.born = r2["height"]
-        X2, X2s = transactions.w_expand_tx(transactions.utxo_of(S2, 1), tr2.wtree, ws["carol"])
-        net.send("A withdrawal-tree expansion (pays carol 20k)", X2, X2s)
         # refund of the malformed deposit after R
         rt.mine(max(0, bridge.d3_height + 5 - 1 - net.height()))
         net.send("A refund of malformed deposit after R=5", *refund)

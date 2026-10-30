@@ -20,7 +20,7 @@ state is in memory. Stopping the server stops the node.
 |---|---|
 | Alice, Bob: on-chain | Create a wallet (a bitcoind wallet), fund it from the miner (+1,000,000 sats) and send to the other party |
 | Alice, Bob: off-chain | Their account in the bridge's account tree: balance now and after the next settlement. **Deposit** moves L1 coins into a deposit covenant output, and the first deposit opens the account. **Pay** is an off-chain transfer. **Withdraw** pays out to a new address of the party's L1 wallet |
-| Operator | **Real proof (RISC Zero)** picks the verifier (see below). The head (seq, value, root, confirmations of the head output) and the pending batch, with the root and value it would produce. **Settle batch on L1** runs `ledger.run_program` on the batch and broadcasts G_v → V → S (and the withdrawal-tree expansion, if there are withdrawals) |
+| Operator | **Real proof (RISC Zero)** picks the verifier (see below). The head (seq, value, root, confirmations of the head output) and the pending batch, with the root and value it would produce. **Settle batch on L1** runs `ledger.run_program` on the batch and broadcasts G_v → V → S, which pays the withdrawals |
 | Blocks | **Mine block** in the header. Each block shows its transactions, weight and which of this app's transactions it confirmed |
 | Transactions | Every transaction the app sent, with its weight (WU) and confirmations |
 

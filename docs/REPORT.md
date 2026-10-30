@@ -47,7 +47,7 @@ Two residuals are outside the allowed assumption set and are stated, not removed
 - V pins RISC Zero's stock inner control root `a54dc85a…1f56` (v3.0.6 recursion programs only). A receipt made under the earlier root `5edc9538…5b01`, which includes privacy-rollup's unaudited `resolve_zk`, is rejected.
 - One batch was proven in 89.0 s (Apple M4 Pro, CPU only).
 - V with that receipt weighs 307,575 WU and used 1.85B of a 3.08B varops budget. It was mined on regtest under standard policy.
-- The settlement, withdrawal-tree expansion, `freeze_timeout` and all 4 exits followed, all mined.
+- The settlement, `freeze_timeout` and all 4 exits followed, all mined.
 - The same receipt with another certificate, or in a 2-certificate V, was rejected.
 - The fallback, censorship-forced freeze, reorg and mass-exit runs of §5 were rerun with a real proof in every V: 7 proofs, all 7 V mined, every attack rejected as before.
 
@@ -81,7 +81,7 @@ All bridged BTC sits in one **head** UTXO. Its internal key commits to `bridge_i
 
 A settlement spends a **certificate** minted by a separate **verifier transaction** V. V runs the STARK verifier once, for up to 4 public inputs. The settlement authenticates the certificate by reflecting V and V's parent, authenticates its own lineage back to the genesis outpoint (parent/grandparent reflection), collects identity-bound **deposits** and forced **requests**, and outputs:
 - the new head;
-- a CTV-like **withdrawal tree** (OP_TX COLLATE);
+- one **payout output per withdrawal**, pinned by a hash in the proof's public input (OP_TX COLLATE);
 - the DA blob, in its witness and hashed into the proof's public input.
 
 If a request with a sufficient bond stays unserved for `K` blocks, or nobody settles for `T_freeze` blocks, anyone freezes the head into a **frozen pool** (a Merkle-sum tree). From there every user exits with a Script-only proof:
@@ -151,14 +151,13 @@ The frozen pool is empty afterwards (`exits_complete: true`). No operator or pro
 
 **Full lifecycle and attacks, regtest with standard policy, a real RISC Zero proof in every V** (`measurements/zkproof_live_regtest.json`; per run `zkproof_live_fallback.json`, `zkproof_live_freeze_request.json`, `zkproof_live_reorg.json`, `zkproof_live_mass_exit.json`). Command: `python3 bridge/zkproof/regtest_all_runs.py`, which runs `live_runs.py`'s regtest scenario with real proofs.
 
-**To be rerun:** these runs used the code at e8c30f2, before D-32 removed the signature-free `exit`. The stand-in rerun with the current code (`measurements/live_regtest.json`) passes the same scenarios: every owner signs their exit (1,942–2,116 WU), the frozen request's bond returns to its destination (3,607 WU), and the 64-account mass exit fits in one block (129,374 WU).
+**To be rerun:** these runs used the code at e8c30f2, before D-32 removed the signature-free `exit` and D-33 changed how withdrawals are paid (new image ID `54b76fb4…a84a`). The stand-in rerun with the current code (`measurements/live_regtest.json`) passes the same scenarios: S1 and S2 pay Bob and Carol directly, every owner signs their exit (1,942–2,116 WU), the frozen request's bond returns to its destination (3,607 WU), and the 64-account mass exit fits in one block (129,374 WU).
 
 | Step | Weight | Result |
 |---|---:|---|
 | Genesis, 2 deposits, malformed deposit (wrong id) | 872 / 616 / 616 WU | mined |
 | Verifier tx V (real receipt, stock control root) | 307,575 WU; 1.853B of 3.075B varops | mined (all 7 V in the runs) |
 | S1: operator settlement, 2 deposits, 1 transfer, 1 withdrawal | 6,320 WU | mined (h 115) |
-| Withdrawal-tree expansion pays Bob | 993 WU | mined |
 | Refund of the malformed deposit before R | 688 WU | rejected `non-BIP68-final`; mined after R |
 | `settle_any` 2 blocks after S1 (< T_op) | 5,986 WU | rejected `non-BIP68-final` |
 | S2: fallback settlement by a third party, forced request honoured | 5,986 WU | mined |
@@ -198,8 +197,7 @@ The offline suite (`bridge/runs/test_offline.py`) has 67 consensus cases and 6 s
 | **Verifier tx V, RISC Zero verifier bound to PI, `gsr anchor` + `gsr compress`**, m = 1 / 4 certificates | **307,543 / 308,598 WU** | measured; mined on standard-policy regtest with real receipts (§5) |
 | V, RISC Zero as ported | 390,994 WU | measured |
 | V, Stwo with the same tools (fixture proof; comparison, VERIFIER_SIZE §C7) | 259,997 WU | measured |
-| Settlement S | 4,455 WU + 800 per deposit + 926 per request + 49 per new-account transfer + 50 per withdrawal | measured (fit over 0–32 deposits, 1–32 requests, 1–100 transfers, 1–64 withdrawals) |
-| Withdrawal-tree expansion (8 payouts) | 2,197 WU | measured |
+| Settlement S | 4,401 WU + 800 per deposit + 1,049 per request + 49 per new-account transfer + 173 per withdrawal (its P2TR payout output) | measured (fit over 0–32 deposits, 1–32 requests, 1–100 transfers, 1–64 withdrawals) |
 | `freeze_timeout` / `freeze_request` / split | 1,432 / 3,193–3,709 / 1,576–1,578 WU | measured |
 | Exit (owner-signed, fee from the balance), depth 8 / 20 / 24 / 32 | 2,113 / 2,593 / 2,753 / 3,073 WU | measured |
 | Deposit / request (user side) | 616 / 616 WU | measured |
@@ -222,7 +220,7 @@ Derivation: VERIFIER_SIZE §C5.
 ## 7. Economics and limits
 
 **Request spam (L4).**
-- Per processed request the operator spends ≈ 3.5 kWU (estimated): 926 WU in S, plus 1/128 of an m = 4 V (2.4 kWU) and 1/32 of the base S, at 32 requests per settlement.
+- Per processed request the operator spends ≈ 3.6 kWU (estimated): 1,049 WU in S, plus 1/128 of an m = 4 V (2.4 kWU) and 1/32 of the base S, at 32 requests per settlement.
 - The bond (≥ `REQ_MIN`) of a *processed* request goes to the beneficiary.
 - With `REQ_MIN = 10,000 sat`, every processed spam request pays its processor up to ≈ 11.5 sat/vB.
 - **Attacker's cost of a successful forced freeze** = posting fees (616 WU / 4 × fee rate, per request) plus the bonds of the requests the operator manages to process. Unprocessed bonds come back (refund after 2K, or the freeze output), so `REQ_MIN` deters only through the requests that do get processed (review-2 L-2).
@@ -256,7 +254,7 @@ THREAT_MODEL §4 lists 43 attacks: theft, liveness, data withholding, miners/rel
 - **accepted risks**: one censored user freezes everyone (L2); majority censorship (M1); fee-spike dust (M4); verifier/program bugs (T19, T20); quantum adversary (R-PQ); fallback proving cost (R-PROVE); pinning of the large verifier transaction (M6);
 - **none**: all other rows.
 
-22 of them have a consensus or program test, offline (67 cases + 6 program checks) or live (standard-policy regtest): T1–T5, T7–T9, L1, L2, L4–L6, L8–L10, L12, D1, M2, M7, G3, G5.
+22 of them have a consensus or program test, offline (66 cases + 6 program checks) or live (standard-policy regtest): T1–T5, T7–T9, L1, L2, L4–L6, L8–L10, L12, D1, M2, M7, G3, G5.
 
 ## 10. Adversarial reviews
 
@@ -272,16 +270,17 @@ THREAT_MODEL §4 lists 43 attacks: theft, liveness, data withholding, miners/rel
   - **L-2:** the request-spam cost was overstated.
   - Info items.
 
-  Fixes: the bond is returned to `0x5120 ‖ req.pk` in the freeze transaction, `exit_owner` is implemented, the economics are restated, and withdrawal-tree expansion gets a value check (D-24 to D-26). Each fix has a negative test and passes live.
+  Fixes: the bond is returned to `0x5120 ‖ req.pk` in the freeze transaction, `exit_owner` is implemented, the economics are restated, and the withdrawal payouts get an on-chain sum check (D-24 to D-26). Each fix has a negative test and passes live.
 - **Round 2b** (`docs/reviews/round2/REVIEW_ROUND2B.md`): a fresh reviewer checked the round-2 fixes (all sound) and found:
   - **M-1 (demonstrated):** a leaf of 1–329 sat makes every exit or split from the output it shares with a victim non-standard (a dust output with a non-zero fee). An attacker can park such a leaf next to a victim and split down to it; without an attacker, the last exiter from any output with a small remainder is stuck. Coins are not stolen; recovery needs a miner that accepts non-standard transactions. This contradicted the round-2 note that sub-dust balances were harmless.
   - **L-1 (demonstrated):** in the genesis case the grandparent items were not read, so a relayer could pad them and pin S1 or a genesis-head `freeze_request`.
-  - **I-1 to I-6:** `exit_owner` signature not bound to the leaf, unsigned version (v3 re-wrap), ignored high index bits, `=` locking a mis-funded withdrawal node, raw-key payouts need `rawtr` wallets, `REQ_MIN ≥ 330`.
+  - **I-1 to I-6:** `exit_owner` signature not bound to the leaf, unsigned version (v3 re-wrap), ignored high index bits, a sum check that could lock under-funded payouts, raw-key payouts need `rawtr` wallets, `REQ_MIN ≥ 330`.
 
-  Fixes (D-27 to D-31): a dust floor in the program (every balance 0 or ≥ 330); empty lineage items in the genesis case; `exit_owner` signs `bal ‖ nonce` and pins version 2; `idx = 0` after the path loop; `≥` in the withdrawal-tree sum check; documentation and assertions for I-5/I-6. Each has a test (offline suite; live regtest and gsr-net rerun with the final code). Cost: +37 WU per settlement, +22 WU per `exit_owner`.
+  Fixes (D-27 to D-31): a dust floor in the program (every balance 0 or ≥ 330); empty lineage items in the genesis case; `exit_owner` signs `bal ‖ nonce` and pins version 2; `idx = 0` after the path loop; documentation and assertions for I-5/I-6. Each has a test (offline suite; live regtest and gsr-net rerun with the final code). Cost: +37 WU per settlement, +22 WU per `exit_owner`.
 - **Fix verification** (`docs/reviews/round2/REVIEW_ROUND2C.md`): a third reviewer checked the round-2b fixes. All sound except the first dust fix, which rejected a forced request whose remainder would be dust: a 1-sat credit from anyone then turned a forced full-balance request into "rejected" (demonstrated). Changed to paying out the whole balance; the reviewer's script now shows the request honoured.
 - No theft path of L2 principal was found in any round.
 - **2026-10-30 (D-32):** the signature-free `exit` was removed. `exit_owner` became the only exit (now named `exit`), and `freeze_request` returns the bond to the request's destination, so no output pays a raw key any more (I-5 is moot).
+- **2026-10-30 (D-33):** withdrawals are paid as outputs of S; the I-1 sum check applies to them, and I-4 needs no fix (D-30).
 
 ## 11. Scorecard
 
