@@ -9,6 +9,25 @@ A side system (an account ledger) settles on Bitcoin through covenant UTXOs. Eve
 
 The answer and its evidence are in [docs/REPORT.md](docs/REPORT.md).
 
+## Throughput (branch `scale`)
+
+One bridge settles at most once per block, and its settlement may fill the 4 MWU block: 400 kWU per transaction is a
+policy limit, and GSR's 0xc2 leaves take stack elements of up to 4 MB. The verifier takes 310 kWU; the rest carries the
+batch's on-chain data.
+
+| Per block, one settlement | WU per transfer | Transfers | TPS | M4 Pros to prove it (Metal) |
+|---|---:|---:|---:|---:|
+| Transfers between existing accounts | 11.2 | ≈ 330,000 | ≈ 550 | ≈ 8,300 |
+| Transfers to a new account | 42.6 | ≈ 86,500 | ≈ 144 | ≈ 2,550 |
+| Before Q5 (48 B per changed account) | 98 | ≈ 37,600 | ≈ 63 | |
+| Bitcoin L1 payments | 616 | 6,493 | 10.8 | |
+
+- **Measured:** 5.6 B of on-chain data per changed existing account and 37 B per new one, at 1 WU per byte; 394k guest
+  cycles per transfer, independent of the number of accounts (Q12). See `measurements/compact_rollup.json`.
+- **Derived:** transfers per block, TPS and machines. Proving is the bound: about 15 s per transfer on an M4 Pro with
+  Metal.
+- **Under the 400 kWU policy limit:** 8,066 transfers per block (13 TPS).
+
 ## Layout
 
 | Path | What it is |
