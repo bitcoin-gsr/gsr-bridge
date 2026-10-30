@@ -1,0 +1,62 @@
+# A generic BTC peg with pluggable side systems
+
+Branch `client-side`. **The bridge is the trustless BTC peg; each side system plugs into it as a module.**
+Side systems that keep data client-side, such as Shielded CSV and Intmax2, have no trustless peg of their
+own. Numbers are estimates unless marked *measured*.
+
+## Frame
+
+- **What is shared and what each module brings.**
+
+| Framework: shared, reviewed once | Module: one per side system |
+|---|---|
+| Deposit, request and payout covenants; the settle leaf (verifier, `pi = H(bridge_id ‖ H(T_rest))`, values, `wd_hash`, `da_hash`); freezes; lineage | Guest program (sets the image ID); the exit and split leaves of the frozen output F, reading the native state; the on-chain data format |
+
+- **Fixed at genesis.** The settle leaves embed the image ID, so a bridge never changes its side system; a new
+  system means a new instance. A live swap would need an upgrade leaf with an exit window, otherwise whoever
+  swaps could take the pool. This is documented, not built.
+- **One instance per system.** Losses stay isolated. Q13's shared verifier amortizes the fixed cost; a later
+  shared settlement could move BTC between systems atomically.
+- **A standard exit tree is optional.** It is a Merkle-sum tree of claimable balances beside the native
+  state. It pays off for one reviewed exit leaf shared by several modules, or for modules whose state
+  cannot be exited in Script, such as Shielded CSV and Intmax2. Its cheapest form is a keyless pool leaf.
+- **Framework option `rescue`.** After a freeze, anyone may post one more proven transition, which may only
+  move value out of the side system's state into payouts or exit leaves. Owners sign their claims. It costs
+  about 310 kWU per batch, against about 310 kWU per user without it.
+
+## Side systems
+
+| Module | On-chain WU per payment | What users carry | Exit after a freeze |
+|---|---:|---|---|
+| Account rollup (*measured*) | 2 × 49; 0 for repeat payments | Keys | Script exit, 2,753 WU, parallel |
+| Compact rollup (diff-encoded data) | ≈ 2 × 12; 0 for repeats | Keys | Same as accounts |
+| Notes (join-split, nullifiers) | 16–32 | Notes and paths, ≈ 0.5 kB each; sender delivers | Script `note_exit` (≈ 6 kWU, ≈ 60 per block), or `rescue` |
+| Shielded CSV | 64 per transaction (batched; can pay many) | State, recursive proof (tens to hundreds of kB), nullifier index | `rescue` only |
+| Intmax2 style | ≈ 4 per sender, plus 32 B per block | Balance proof; signs the root after its inclusion proof | `rescue` only |
+
+- **For scale, the compact rollup comes first.** It needs nothing from users. Only the Intmax2 style is
+  clearly smaller per payment.
+- **Notes and Shielded CSV buy privacy, not bytes.**
+- **Exits differ by module.** The bridge is generic, its exit guarantee is not: it is only as strong as the
+  module's on-chain data.
+- **The fixed cost dominates.** At about 24 WU per payment, the 306,605 WU verifier (77% of a full
+  settlement) is most of the cost. Q13–Q15 address it.
+
+## Build order
+
+1. **Module boundary.** The account rollup becomes the first module. Behaviour and weights stay identical.
+2. **Compact rollup.**
+   - Q12: a guest that takes only the touched leaves.
+   - Q5: diff-encoded data.
+   - Measure both against `measurements/scalability.json`.
+3. **Q13**, the shared verifier.
+4. **`rescue`, then a second module**, Intmax2 style or notes.
+   - Notes would follow Ekrem's `sha256-notes` branch: join-split 148k cycles, 26 s on the CPU (*measured*
+     there).
+   - 16-byte nullifiers.
+   - Senders sign each settlement's output root after receiving their paths.
+
+**Q15**, verifier size, is measured separately: `docs/notes/verifier-size-levers.md`.
+
+**Sources.** Shielded CSV (ePrint 2025/068); Intmax2 (ePrint 2023/1082); L2Beat, Intmax; StarkEx
+data-availability docs.
