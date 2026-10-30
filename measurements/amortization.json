@@ -16,8 +16,7 @@
    "V_WU": 307543,
    "fixed_per_settlement_WU": 311998,
    "transfers_per_settlement": 10,
-   "WU_per_transfer": 31248.7,
-   "vB_per_transfer": 7812.2
+   "WU_per_transfer": 31248.7
   },
   {
    "verifier": "risc0 (bridge V)",
@@ -25,8 +24,7 @@
    "V_WU": 307543,
    "fixed_per_settlement_WU": 311998,
    "transfers_per_settlement": 100,
-   "WU_per_transfer": 3168.9,
-   "vB_per_transfer": 792.2
+   "WU_per_transfer": 3168.9
   },
   {
    "verifier": "risc0 (bridge V)",
@@ -34,8 +32,7 @@
    "V_WU": 307543,
    "fixed_per_settlement_WU": 311998,
    "transfers_per_settlement": 1000,
-   "WU_per_transfer": 360.9,
-   "vB_per_transfer": 90.2
+   "WU_per_transfer": 360.9
   },
   {
    "verifier": "risc0 (bridge V)",
@@ -43,8 +40,7 @@
    "V_WU": 307543,
    "fixed_per_settlement_WU": 311998,
    "transfers_per_settlement": 10000,
-   "WU_per_transfer": 80.1,
-   "vB_per_transfer": 20.0
+   "WU_per_transfer": 80.1
   },
   {
    "verifier": "risc0 (bridge V)",
@@ -52,8 +48,7 @@
    "V_WU": 308598,
    "fixed_per_settlement_WU": 81604,
    "transfers_per_settlement": 10,
-   "WU_per_transfer": 8209.4,
-   "vB_per_transfer": 2052.3
+   "WU_per_transfer": 8209.4
   },
   {
    "verifier": "risc0 (bridge V)",
@@ -61,8 +56,7 @@
    "V_WU": 308598,
    "fixed_per_settlement_WU": 81604,
    "transfers_per_settlement": 100,
-   "WU_per_transfer": 865.0,
-   "vB_per_transfer": 216.2
+   "WU_per_transfer": 865.0
   },
   {
    "verifier": "risc0 (bridge V)",
@@ -70,8 +64,7 @@
    "V_WU": 308598,
    "fixed_per_settlement_WU": 81604,
    "transfers_per_settlement": 1000,
-   "WU_per_transfer": 130.5,
-   "vB_per_transfer": 32.6
+   "WU_per_transfer": 130.5
   },
   {
    "verifier": "risc0 (bridge V)",
@@ -79,8 +72,7 @@
    "V_WU": 308598,
    "fixed_per_settlement_WU": 81604,
    "transfers_per_settlement": 10000,
-   "WU_per_transfer": 57.1,
-   "vB_per_transfer": 14.3
+   "WU_per_transfer": 57.1
   },
   {
    "verifier": "stwo_c (comparison)",
@@ -88,8 +80,7 @@
    "V_WU": 259997,
    "fixed_per_settlement_WU": 264452,
    "transfers_per_settlement": 10,
-   "WU_per_transfer": 26494.1,
-   "vB_per_transfer": 6623.5
+   "WU_per_transfer": 26494.1
   },
   {
    "verifier": "stwo_c (comparison)",
@@ -97,8 +88,7 @@
    "V_WU": 259997,
    "fixed_per_settlement_WU": 264452,
    "transfers_per_settlement": 100,
-   "WU_per_transfer": 2693.5,
-   "vB_per_transfer": 673.4
+   "WU_per_transfer": 2693.5
   },
   {
    "verifier": "stwo_c (comparison)",
@@ -106,8 +96,7 @@
    "V_WU": 259997,
    "fixed_per_settlement_WU": 264452,
    "transfers_per_settlement": 1000,
-   "WU_per_transfer": 313.4,
-   "vB_per_transfer": 78.3
+   "WU_per_transfer": 313.4
   },
   {
    "verifier": "stwo_c (comparison)",
@@ -115,8 +104,7 @@
    "V_WU": 259997,
    "fixed_per_settlement_WU": 264452,
    "transfers_per_settlement": 10000,
-   "WU_per_transfer": 75.4,
-   "vB_per_transfer": 18.8
+   "WU_per_transfer": 75.4
   },
   {
    "verifier": "stwo_c (comparison)",
@@ -124,8 +112,7 @@
    "V_WU": 261048,
    "fixed_per_settlement_WU": 69717,
    "transfers_per_settlement": 10,
-   "WU_per_transfer": 7020.6,
-   "vB_per_transfer": 1755.2
+   "WU_per_transfer": 7020.6
   },
   {
    "verifier": "stwo_c (comparison)",
@@ -133,8 +120,7 @@
    "V_WU": 261048,
    "fixed_per_settlement_WU": 69717,
    "transfers_per_settlement": 100,
-   "WU_per_transfer": 746.1,
-   "vB_per_transfer": 186.5
+   "WU_per_transfer": 746.1
   },
   {
    "verifier": "stwo_c (comparison)",
@@ -142,8 +128,7 @@
    "V_WU": 261048,
    "fixed_per_settlement_WU": 69717,
    "transfers_per_settlement": 1000,
-   "WU_per_transfer": 118.7,
-   "vB_per_transfer": 29.7
+   "WU_per_transfer": 118.7
   },
   {
    "verifier": "stwo_c (comparison)",
@@ -151,106 +136,81 @@
    "V_WU": 261048,
    "fixed_per_settlement_WU": 69717,
    "transfers_per_settlement": 10000,
-   "WU_per_transfer": 55.9,
-   "vB_per_transfer": 14.0
+   "WU_per_transfer": 55.9
   }
  ],
  "min_exitable_balance": [
   {
    "D": 20,
-   "exit_vsize": 703,
-   "exit_owner_vsize": 657,
+   "exit_weight": 2593,
    "feerate_sat_vb": 1,
-   "min_exitable_sat_exit_owner": 657,
-   "sponsored_exit_fee_sat": 703
+   "min_exitable_sat": 649
   },
   {
    "D": 20,
-   "exit_vsize": 703,
-   "exit_owner_vsize": 657,
+   "exit_weight": 2593,
    "feerate_sat_vb": 10,
-   "min_exitable_sat_exit_owner": 6570,
-   "sponsored_exit_fee_sat": 7030
+   "min_exitable_sat": 6490
   },
   {
    "D": 20,
-   "exit_vsize": 703,
-   "exit_owner_vsize": 657,
+   "exit_weight": 2593,
    "feerate_sat_vb": 100,
-   "min_exitable_sat_exit_owner": 65700,
-   "sponsored_exit_fee_sat": 70300
+   "min_exitable_sat": 64900
   },
   {
    "D": 20,
-   "exit_vsize": 703,
-   "exit_owner_vsize": 657,
+   "exit_weight": 2593,
    "feerate_sat_vb": 500,
-   "min_exitable_sat_exit_owner": 328500,
-   "sponsored_exit_fee_sat": 351500
+   "min_exitable_sat": 324500
   },
   {
    "D": 24,
-   "exit_vsize": 743,
-   "exit_owner_vsize": 697,
+   "exit_weight": 2753,
    "feerate_sat_vb": 1,
-   "min_exitable_sat_exit_owner": 697,
-   "sponsored_exit_fee_sat": 743
+   "min_exitable_sat": 689
   },
   {
    "D": 24,
-   "exit_vsize": 743,
-   "exit_owner_vsize": 697,
+   "exit_weight": 2753,
    "feerate_sat_vb": 10,
-   "min_exitable_sat_exit_owner": 6970,
-   "sponsored_exit_fee_sat": 7430
+   "min_exitable_sat": 6890
   },
   {
    "D": 24,
-   "exit_vsize": 743,
-   "exit_owner_vsize": 697,
+   "exit_weight": 2753,
    "feerate_sat_vb": 100,
-   "min_exitable_sat_exit_owner": 69700,
-   "sponsored_exit_fee_sat": 74300
+   "min_exitable_sat": 68900
   },
   {
    "D": 24,
-   "exit_vsize": 743,
-   "exit_owner_vsize": 697,
+   "exit_weight": 2753,
    "feerate_sat_vb": 500,
-   "min_exitable_sat_exit_owner": 348500,
-   "sponsored_exit_fee_sat": 371500
+   "min_exitable_sat": 344500
   },
   {
    "D": 32,
-   "exit_vsize": 823,
-   "exit_owner_vsize": 777,
+   "exit_weight": 3073,
    "feerate_sat_vb": 1,
-   "min_exitable_sat_exit_owner": 777,
-   "sponsored_exit_fee_sat": 823
+   "min_exitable_sat": 769
   },
   {
    "D": 32,
-   "exit_vsize": 823,
-   "exit_owner_vsize": 777,
+   "exit_weight": 3073,
    "feerate_sat_vb": 10,
-   "min_exitable_sat_exit_owner": 7770,
-   "sponsored_exit_fee_sat": 8230
+   "min_exitable_sat": 7690
   },
   {
    "D": 32,
-   "exit_vsize": 823,
-   "exit_owner_vsize": 777,
+   "exit_weight": 3073,
    "feerate_sat_vb": 100,
-   "min_exitable_sat_exit_owner": 77700,
-   "sponsored_exit_fee_sat": 82300
+   "min_exitable_sat": 76900
   },
   {
    "D": 32,
-   "exit_vsize": 823,
-   "exit_owner_vsize": 777,
+   "exit_weight": 3073,
    "feerate_sat_vb": 500,
-   "min_exitable_sat_exit_owner": 388500,
-   "sponsored_exit_fee_sat": 411500
+   "min_exitable_sat": 384500
   }
  ]
 }

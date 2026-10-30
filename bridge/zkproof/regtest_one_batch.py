@@ -18,7 +18,7 @@ has two phases around one proving step:
       V rejected (another th, another m, a receipt made under the old control root 5edc9538);
       S1 settlement (operator); withdrawal-tree expansion (pays bob);
       T_freeze blocks without a settlement; freeze_timeout; users rebuild the tree from chain data (DA);
-      exit_owner for alice, sponsored exits for every other account. -> measurements/zkproof_regtest.json
+      signed exits for every account (alice to her L1 wallet). -> measurements/zkproof_regtest.json
 
 DIR defaults to bridge/zkproof/build/regtest-real. Node ports 28843/28844.
 """
@@ -217,12 +217,11 @@ def finish(d):
         for idx in sorted(fz.tree.leaves):
             bal = fz.tree.leaves[idx][1]
             if idx == ia:
-                E, Es, res = transactions.exit_owner_tx(fz, idx, A[0], bytes(ws["alice"].spk), 1_000)
-                net.send(f"exit_owner: alice exits {bal}, fee from her balance", E, Es)
+                E, Es, res = transactions.exit_tx(fz, idx, A[0], bytes(ws["alice"].spk), 1_000)
+                net.send(f"exit: alice exits {bal} to her L1 wallet, fee from her balance", E, Es)
             else:
-                E, Es, res = transactions.exit_tx(fz, idx, ws["watcher"])
-                net.send(f"exit account {idx} (bal {bal}) via watcher", E, Es)
-                ws["watcher"].coins.append(transactions.utxo_of(E, len(E.vout) - 1))
+                E, Es, res = live_runs.owner_exit(fz, idx)
+                net.send(f"exit account {idx} (bal {bal}) to its owner's address", E, Es)
             transactions.apply_exit(fz, E, res)
         out["exits_complete"] = not fz.utxos
         chk = OUT.parent / "zkproof_old_root_check.json"

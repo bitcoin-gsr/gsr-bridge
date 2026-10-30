@@ -22,7 +22,7 @@ batches and call `ledger.run_program`.
 
 | Runs (`runs/`) | What it does |
 |---|---|
-| `test_offline.py` | 77 consensus cases (lifecycle, attacks, review regressions, positive controls) and 6 program checks → `measurements/offline_lifecycle.json` |
+| `test_offline.py` | 67 consensus cases (lifecycle, attacks, review regressions, positive controls) and 6 program checks → `measurements/offline_lifecycle.json` |
 | `live_runs.py` | `regtest`: full lifecycle, fallback, censorship-forced freeze, attacks, reorg, mass exit. `gsrnet`: the operator-gone path on gsr-net |
 
 | Measurements (`measure/`) | What it does |

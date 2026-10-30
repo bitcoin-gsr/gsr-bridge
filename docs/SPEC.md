@@ -181,7 +181,7 @@ The UTXO value is the request bond, credited to the settlement's beneficiary.
 Only a request whose bond is at least `REQ_MIN` can force a freeze (review M-2);
 smaller ones can still be settled. After `2K` blocks the requester can take the
 bond back with the account key (`refund`). A request consumed by `freeze_request`
-has its whole UTXO paid back to `0x5120 ‖ req.pk` in the same transaction (§4.7),
+has its whole UTXO paid back to the request's own `dest_spk` in the same transaction (§4.7),
 so no bond is locked or captured by a freeze.
 The program rejects (deterministically) a request whose `dest_len > 34`, whose
 destination is not P2WPKH/P2WSH/P2TR, or whose amount is below 330 sat; the same
@@ -251,9 +251,9 @@ because `seq` and `old_root` change (L6).
   the last index).
 - `freeze_request`: `[state, config, req, lineage]`; inputs `[head, request, sponsor]`;
   request form for this `bridge_id`, request amount ≥ `REQ_MIN`, tx version ≥ 2,
-  age ≥ `K` via nSequence; outputs `[F(bridge_id, root, D), (request amount,
-  0x5120 ‖ req.pk), change]`. Anyone may freeze, but the bond can only return to
-  the requester (round-2 review H-1: with two outputs the bond fell into the
+  age ≥ `K` via nSequence, `dest_len ≤ 34`; outputs `[F(bridge_id, root, D), (request amount,
+  req.dest_spk), change]`. Anyone may freeze, but the bond can only return to
+  the request's destination (round-2 review H-1: with two outputs the bond fell into the
   freezer's change). Lineage is required, otherwise a copy could consume
   (destroy) the request.
 
@@ -317,7 +317,7 @@ by `h_out`, so `≥` blocks a leak of an over-funded node just as `=` does, and 
 lets anyone top up a node that a program bug left short. The program
 builds the tree and puts the root's `k ‖ h_out` (as `wd_hash`) and the total in T.
 
-## 7. Frozen pool and Script-only exits (B5, T6, T7, G2–G4)
+## 7. Frozen pool and Script-only exits (B5, T6, T7, G2, G3, G5)
 
 ### 7.1 Account tree (shared with the side system)
 
@@ -337,31 +337,25 @@ F spk = form(N_frozen, H(fstate), F_ROOT),  value = sum(node)
 
 ### 7.3 Leaves
 
-- `exit` (no signature, anyone): `[sib_0, ssum_0, …, sib_{d−1}, ssum_{d−1}, pk, bal, nonce, idx, fstate]`,
-  `bal > 0` (review L-3: no empty-leaf churn).
-  Recomputes the path from `leaf(pk, bal, nonce)` and from `EMPTY`; old root must
-  equal `fstate.node`; outputs `[F(bridge_id, new_root, depth) with value − bal, (bal, 5120 ‖ pk), change]`,
-  or `[(bal, 5120‖pk), change]` if `bal = value`. Inputs `[F, sponsor]`.
-- `exit_owner` (owner chooses destination and fee; round-2 review L-1):
-  `[sig, dest_spk, fee, sib…, pk, bal, nonce, idx, fstate]`, as `exit` plus
+- `exit` (the owner chooses destination and fee):
+  `[sig, dest_spk, fee, sib_0, ssum_0, …, sib_{d−1}, ssum_{d−1}, pk, bal, nonce, idx, fstate]`.
   `CSFS(sig, H("gsr-bridge/v1/exit" ‖ bridge_id ‖ fee u64 ‖ bal u64 ‖ nonce u32 ‖ dest_spk), pk)`,
-  `|dest_spk| ≤ 42`, `n_in = 1`, `version = 2`; outputs `[F′ with value − bal]` (if any) then
-  `(bal − fee, dest_spk)`; nothing else, so exactly `fee` is the transaction fee.
-  No sponsor and no L1 coin needed. The signature binds the leaf's `bal ‖ nonce`
-  (so one signature cannot exit two leaves of the same pk, review 2b I-1) but not
+  `|dest_spk| ≤ 42`, `bal > 0` (review L-3: no churn of the frozen outpoint).
+  Recomputes the path from `leaf(pk, bal, nonce)` and from `EMPTY`; the old root must equal
+  `fstate.node`. `n_in = 1`, `version = 2`; outputs `[F(bridge_id, new_root, depth) with value − bal]`
+  (if any) then `(bal − fee, dest_spk)`; nothing else, so exactly `fee` is the transaction fee.
+  No sponsor and no L1 coin are needed (round-2 review L-1). The signature binds the leaf's
+  `bal ‖ nonce` (so one signature cannot exit two leaves of the same pk, review 2b I-1) but not
   the frozen outpoint, so anyone can rebuild it against the latest frozen output (G2).
   The version is pinned so nobody can re-wrap it as a v3 (TRUC) transaction (2b I-2).
-- Payouts to `5120 ‖ pk` (sponsored `exit`, the returned request bond) are spent with
-  a BIP 340 signature by the *untweaked* L2 key: users need a `rawtr(KEY)` wallet
-  descriptor, not a BIP 86 one (review 2b I-5; tested).
 - `split` (anyone): `[L, R, sL, sR, fstate]`, `depth ≥ 1`,
   `node = node(L, R, sL, sR)`, `value = sL + sR`; outputs the non-empty children
   `F(bridge_id, L, depth−1)` and `F(bridge_id, R, depth−1)` with their sums, then change.
 
-Exits and splits never need the operator, a prover, or another user. A signature
-is not required for `exit` because it can only pay the leaf's owner key; that lets
-watchers exit for offline users and lets anyone rebuild an exit against the latest
-frozen output (G2).
+Exits and splits never need the operator, a prover, or another user. Only the owner can
+exit a leaf; a wallet can hand a pre-signed exit to a watcher, who can rebuild it against
+the latest frozen output (G2). Until 2026-10-30 a second, signature-free `exit` paid `bal` to
+`5120 ‖ pk` from a sponsor's fee; it was removed (D-32).
 
 ## 8. Data availability (B6, D1–D3)
 
@@ -420,8 +414,8 @@ Round 2 (`docs/reviews/round2/REVIEW_ROUND2.md`):
 
 | Finding | Change |
 |---|---|
-| H-1 third-party `freeze_request` captured the request bond (demonstrated) | output 1 returns the request UTXO to `0x5120 ‖ req.pk`; `n_out = 3` (§4.7) |
-| L-1 every exit needed an L1 sponsor | `exit_owner` implemented: fee from `bal`, single input (§7.3) |
+| H-1 third-party `freeze_request` captured the request bond (demonstrated) | output 1 returns the request UTXO to the requester (since 2026-10-30 to `req.dest_spk`); `n_out = 3` (§4.7) |
+| L-1 every exit needed an L1 sponsor | owner-signed exit (`exit_owner`; the only `exit` since 2026-10-30): fee from `bal`, single input (§7.3) |
 | L-2 `REQ_MIN` is recoverable by a spam attacker | economics restated (REPORT §7, THREAT_MODEL L4) |
 | I-1 no on-chain sum check in W expansion | `OUT_TOTAL − change = own value` (§6) |
 | I-2 genesis OP_RETURN size / not script-enforced | one-time user verification stated (§4.1); gsr-net policy relays OP_RETURN up to 100 kB (the 64-account genesis, 3.1 kB of leaves, was accepted under standard policy) |
@@ -434,11 +428,11 @@ Round 2b (`docs/reviews/round2/REVIEW_ROUND2B.md`, a review of the round-2 fixes
 |---|---|
 | M-1 a sub-330-sat leaf traps the last co-tenant of a frozen output; permissionless splits let an attacker pick the victim (demonstrated under standard policy) | program dust floor: every balance 0 or ≥ 330 after every batch; a withdrawal or request that would leave dust pays out the whole balance; genesis checked (§2). Script-side burning of a sub-dust remainder was not added: with the floor no such remainder can exist |
 | L-1 lineage items unchecked in the genesis base case (wtxid malleation, pinning of S1 / genesis-head `freeze_request`) | base case requires the six items to be empty (§4.3) |
-| I-1 `exit_owner` signature binds `pk`, not the leaf | message adds `bal u64 ‖ nonce u32` (§7.3) |
-| I-2 `exit_owner` version/locktime/nSequence unsigned (v3 re-wrap) | `version = 2` (§7.3); locktime and nSequence variants are identical in effect |
+| I-1 the exit signature binds `pk`, not the leaf | message adds `bal u64 ‖ nonce u32` (§7.3) |
+| I-2 exit version/locktime/nSequence unsigned (v3 re-wrap) | `version = 2` (§7.3); locktime and nSequence variants are identical in effect |
 | I-3 `idx` bits above depth ignored | `idx = 0` after the path loop (§2) |
 | I-4 W sum check `=` locks a mis-funded node forever | `≥` (§6) |
-| I-5 raw-key payouts need untweaked signing | documented (§7.3); spend tested |
+| I-5 raw-key payouts need untweaked signing | moot since 2026-10-30: no output pays a raw key (D-32) |
 | I-6 `REQ_MIN` ≥ 330 | asserted (§10) |
 
 Fix verification (`docs/reviews/round2/REVIEW_ROUND2C.md`): items L-1 and I-1 to I-6 sound. The first M-1 fix

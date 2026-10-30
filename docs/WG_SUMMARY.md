@@ -68,16 +68,15 @@ Effects:
 
 **Exit when everything else fails.**
 - Frozen pool = Merkle-sum account tree.
-- `exit` pays `bal` to `5120 ‖ pk` without a signature, so watchers can exit for offline users.
-- `exit_owner` takes the fee from the balance, so a user with no L1 coin can exit. Its signature binds `bal ‖ nonce`, not the frozen outpoint, so anyone can rebuild it after other exits.
+- `exit` is signed by the owner and takes the fee from the balance, so a user with no L1 coin can exit. Its signature binds `bal ‖ nonce`, not the frozen outpoint, so anyone can rebuild it after other exits, and a watcher can submit one the owner pre-signed.
 - The program keeps every balance at 0 or ≥ 330 sat, so no exit or split ever creates a dust output that would make it non-standard.
 - `split` parallelises.
 
 | Exit property | Measured / derived |
 |---|---|
-| Exit size at depth 24 | 2,785 WU (`exit_owner`, fee from the balance) / 2,970 WU (sponsored `exit`) |
-| Minimum exitable balance at 500 sat/vB | 348,500 sat |
-| Mass exit | 65 exits in one block (145,512 WU) |
+| Exit size at depth 24 | 2,753 WU (fee from the balance) |
+| Minimum exitable balance at 500 sat/vB | 344,500 sat |
+| Mass exit | 64 exits in one block (129,374 WU; stand-in run with the current code) |
 | 1M accounts | ≈ 700 full blocks (estimated) |
 | Forced-exit time bound | `K + 3δ` blocks (≈ 1 day at defaults) |
 

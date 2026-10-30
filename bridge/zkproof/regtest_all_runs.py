@@ -148,9 +148,8 @@ def mass_exit(net, rt, n_acc=64, D=8):
     while pending:
         submitted, refused = [], 0
         for idx in list(pending):
-            E, Es, res = transactions.exit_tx(fz, idx, ws["watcher"])
+            E, Es, res = live_runs.owner_exit(fz, idx)
             if not rt.accept(E)[0].get("allowed"):
-                ws["watcher"].coins.append(transactions.input_utxo(E, Es, 1))
                 refused += 1
                 continue
             rt.send(E)
@@ -158,7 +157,6 @@ def mass_exit(net, rt, n_acc=64, D=8):
             live_runs.LOG.append({"label": f"M exit {idx}", "txid": E.txid_hex, "weight": E.get_weight(), "vsize": E.get_vsize(),
                            "varops": m.get("varops"), "varops_budget": m.get("budget"), "network": "regtest"})
             transactions.apply_exit(fz, E, res)
-            ws["watcher"].coins.append(transactions.utxo_of(E, len(E.vout) - 1))
             pending.remove(idx)
             submitted.append(E.get_weight())
         rt.mine(1)

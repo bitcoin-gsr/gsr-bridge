@@ -24,7 +24,7 @@ This folder holds the side system's state-transition program in Rust (`core/`), 
 | Receipt | Seal 222,668 B. Claim `728a44bf…9a03`. Inner control root `a54dc85a…1f56`, as predicted: the leaf regenerated from the receipt equals the one committed at genesis. |
 | V (m = 1) | **307,575 WU**. 1,853,289,947 of 3,075,250,000 varops (60.3%). Mined at height 114 under standard policy. |
 | Altered V | **All 3 rejected**, by mempool and consensus (`OP_VERIFY`): the receipt with another `th`; the receipt as `verify2`; a receipt made under the old root `5edc9538…5b01`. |
-| Lifecycle | S1 (h 115) → withdrawal-tree expansion pays bob → `freeze_timeout` after T_freeze → users rebuild the tree from DA → 4 exits (h 122–125), including `exit_owner` for alice. |
+| Lifecycle | S1 (h 115) → withdrawal-tree expansion pays bob → `freeze_timeout` after T_freeze → users rebuild the tree from DA → 4 exits (h 122–125): alice's owner-signed exit, and 3 signature-free exits by a watcher (that leaf was removed on 2026-10-30, D-32; to be rerun). |
 
 **All scenarios with real proofs** (`regtest_all_runs.py` → `measurements/zkproof_live_*.json`)
 

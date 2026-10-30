@@ -39,7 +39,6 @@ def main():
     per_wd, _ = fit(cm["settle_vs_withdrawals"], "withdrawals")
     w8 = next(r for r in cm["w_expand_vs_k"] if r["root_k"] == 8)["weight"]
     exits = {r["D"]: r for r in cm["exit_vs_depth"] if r["kind"] == "exit"}
-    owner = {r["D"]: r for r in cm["exit_vs_depth"] if r["kind"] == "exit_owner"}
     out = {"inputs": {"S_base_WU": round(s_base), "S_per_deposit_WU": round(per_dep), "S_per_request_WU": round(per_req),
                       "S_per_transfer_new_account_WU": round(per_tx), "S_per_withdrawal_WU": round(per_wd),
                       "W_expand_k8_WU": w8, "W_expand_per_withdrawal_WU": round(w8 / 8 * 8 / 7)},
@@ -51,16 +50,13 @@ def main():
             for n in (10, 100, 1000, 10000):
                 # n L2 transfers to existing accounts settle with ~per_tx each (DA) + fixed share
                 rows.append({"verifier": v, "m": m, "V_WU": V, "fixed_per_settlement_WU": round(fixed),
-                             "transfers_per_settlement": n, "WU_per_transfer": round(fixed / n + per_tx, 1),
-                             "vB_per_transfer": round((fixed / n + per_tx) / 4, 1)})
+                             "transfers_per_settlement": n, "WU_per_transfer": round(fixed / n + per_tx, 1)})
     out["per_transfer"] = rows
     fee_rows = []
     for D in (20, 24, 32):
         e = exits[D]
         for f in (1, 10, 100, 500):
-            o = owner[D]
-            fee_rows.append({"D": D, "exit_vsize": e["vsize"], "exit_owner_vsize": o["vsize"], "feerate_sat_vb": f,
-                             "min_exitable_sat_exit_owner": o["vsize"] * f, "sponsored_exit_fee_sat": e["vsize"] * f})
+            fee_rows.append({"D": D, "exit_weight": e["weight"], "feerate_sat_vb": f, "min_exitable_sat": e["vsize"] * f})
     out["min_exitable_balance"] = fee_rows
     (M / "amortization.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out["inputs"]))

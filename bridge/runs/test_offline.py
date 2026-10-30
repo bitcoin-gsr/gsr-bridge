@@ -47,9 +47,6 @@ def review2c(prog):
     and 8; the residual of I-1; a 1-sat credit in an earlier batch before a full-balance forced request."""
     from test_framework.key import sign_schnorr
     bid = sha(b"review2c-bid-b")
-    sp = transactions.Wallet("2c sponsor")
-    for k in range(60):
-        sp.coins.append(Utxo(sha(b"2c-sp-%d" % k).hex(), 0, 2_000_000, bytes(sp.spk)))
     keys = {i: covenants.key(f"2c L2 {i}") for i in (0, 5, 7, 8, 200, 255)}
     tree = ledger.AccountTree(D)
     for i, b in {0: 1000, 5: 4000, 7: 2500, 8: 7000, 200: 330, 255: 9000}.items():
@@ -60,8 +57,10 @@ def review2c(prog):
         u = Utxo(sha(b"2c-f-%d-%d" % (lvl, i)).hex(), 0, s, bytes(covenants.f_spk(bid, h, lvl)))
         return transactions.FrozenPool(bid, tree.copy(), {(lvl, i): u})
 
+    dest = b"\x00\x14" + b"\x33" * 20
+
     def exit_idx(lvl, i, idx, wit_idx=None):
-        E, Es, _ = transactions.exit_tx(frozen_at(lvl, i), idx, sp)
+        E, Es, _ = transactions.exit_tx(frozen_at(lvl, i), idx, keys[idx][0], dest, 0)
         if wit_idx is not None:
             E.wit.vtxinwit[0].scriptWitness.stack[-4] = num(wit_idx)
         return E, Es
@@ -73,25 +72,19 @@ def review2c(prog):
                                 ("d=3 (i=1) idx=8 local=0", (3, 1, 8), "pass"),
                                 ("d=0 local=0", (0, 200, 200), "pass"), ("d=0 local=1", (0, 200, 200, 1), "VERIFY")):
         add(f"{'' if expect == 'pass' else 'NEG '}2c exit {label}", *exit_idx(*args), expect)
-    dest = b"\x00\x14" + b"\x33" * 20
     for lvl, i, idx in ((0, 255, 255), (3, 0, 5), (D, 0, 8)):
-        add(f"2c exit_owner d={lvl} idx={idx}", *transactions.exit_owner_tx(frozen_at(lvl, i), idx, keys[idx][0], dest, 300)[:2])
-        EO, EOs, _ = transactions.exit_owner_tx(frozen_at(lvl, i), idx, keys[idx][0], dest, 300)
-        EO.wit.vtxinwit[0].scriptWitness.stack[-4] = num((idx - (i << lvl)) + (1 << lvl))
-        add(f"NEG 2c exit_owner d={lvl} idx bit above depth", EO, EOs, "VERIFY")
         for v in (1, 3):
-            EO, EOs, _ = transactions.exit_owner_tx(frozen_at(lvl, i), idx, keys[idx][0], dest, 300)
-            EO.version = v
-            add(f"NEG 2c exit_owner d={lvl} version {v}", EO, EOs, "NUMEQUALVERIFY")
+            E, Es = exit_idx(lvl, i, idx)
+            E.version = v
+            add(f"NEG 2c exit d={lvl} version {v}", E, Es, "NUMEQUALVERIFY")
     p2tr = b"\x51\x20" + b"\x44" * 32
-    add("2c exit_owner fee=0", *transactions.exit_owner_tx(frozen_at(D, 0), 5, keys[5][0], p2tr, 0)[:2])
-    add("2c exit_owner fee=bal-330 (largest fee leaving a standard output)",
-        *transactions.exit_owner_tx(frozen_at(D, 0), 5, keys[5][0], p2tr, 4000 - ledger.DUST)[:2])
-    EO, EOs, _ = transactions.exit_owner_tx(frozen_at(D, 0), 5, keys[5][0], p2tr, 300)
-    EO.nLockTime, EO.vin[0].nSequence = 123, 7
-    add("2c exit_owner with locktime/nSequence changed (unsigned, informational)", EO, EOs)
+    add("2c exit fee=bal-330 (largest fee leaving a standard output)",
+        *transactions.exit_tx(frozen_at(D, 0), 5, keys[5][0], p2tr, 4000 - ledger.DUST)[:2])
+    E, Es, _ = transactions.exit_tx(frozen_at(D, 0), 5, keys[5][0], p2tr, 300)
+    E.nLockTime, E.vin[0].nSequence = 123, 7
+    add("2c exit with locktime/nSequence changed (unsigned, informational)", E, Es)
 
-    # residual of I-1: identical (pk, bal, nonce) leaves at two indices share one exit_owner signature
+    # residual of I-1: identical (pk, bal, nonce) leaves at two indices share one exit signature
     bid_c = sha(b"review2c-bid-c")
     A = covenants.key("2c alice")
     tc = ledger.AccountTree(D)
@@ -100,10 +93,10 @@ def review2c(prog):
     h, s = tc.root()
     fz = transactions.FrozenPool(bid_c, tc, {(D, 0): Utxo(sha(b"2c-c").hex(), 0, s, bytes(covenants.f_spk(bid_c, h, D)))})
     dest_c = b"\x00\x14" + b"\x55" * 20
-    E0, E0s, _ = transactions.exit_owner_tx(fz, 0, A[0], dest_c, 400)
-    E5, E5s, _ = transactions.exit_owner_tx(fz, 5, A[0], dest_c, 400)
+    E0, E0s, _ = transactions.exit_tx(fz, 0, A[0], dest_c, 400)
+    E5, E5s, _ = transactions.exit_tx(fz, 5, A[0], dest_c, 400)
     E5.wit.vtxinwit[0].scriptWitness.stack[0] = E0.wit.vtxinwit[0].scriptWitness.stack[0]
-    add("2c exit_owner at index 0", E0, E0s)
+    add("2c exit at index 0", E0, E0s)
     add("2c residual I-1: index 0's signature reused for an identical leaf at index 5", E5, E5s)
 
     # a 1-sat credit in an earlier batch must not flip a later full-balance forced request to "rejected"
@@ -192,8 +185,9 @@ def main():
     transactions.apply_split(fz, D, 0, SP)
     accts = sorted(fz.tree.leaves)
     exits = []
+    sk_of = {l2key(n)[1]: l2key(n)[0] for n in ("creator", "alice", "bob", "carol", "operator-beneficiary", "mallory")}
     for idx in accts:
-        E, Es, res = transactions.exit_tx(fz, idx, ws["sponsor"])
+        E, Es, res = transactions.exit_tx(fz, idx, sk_of[fz.tree.leaves[idx][0]], bytes(ws["sponsor"].spk), 500)
         add(f"exit account {idx} (bal {fz.tree.leaves[idx][1]})", E, Es)
         exits.append((idx, E))
         transactions.apply_exit(fz, E, res)
@@ -242,16 +236,14 @@ def main():
 
     # N5: double exit: replay the first exit's witness against the post-exit frozen output is impossible
     # (different internal key); instead try exiting an already-exited account from the current frozen state
-    # N6: exit paying a different key
+    # N7: the owner signs an exit claiming a larger balance
     fz2 = transactions.FrozenPool(bridge.bid, tree_frozen.copy(), {(D, 0): transactions.utxo_of(FZ, 0)})
-    E6, E6s, _ = transactions.exit_tx(fz2, accts[0], ws["sponsor"])
-    E6.vout[1].scriptPubKey = bytes(covenants.P2TR_PREFIX + l2key("mallory")[1])
-    ws["sponsor"].sign_input(E6, E6s, 1)
-    add("NEG exit redirected to another key", E6, E6s, "EQUALVERIFY")
-    # N7: exit claiming a larger balance
-    E7, E7s, res7 = transactions.exit_tx(fz2, accts[1], ws["sponsor"])
+    pk7, bal7, n7 = fz2.tree.leaves[accts[1]]
+    E7, E7s, res7 = transactions.exit_tx(fz2, accts[1], sk_of[pk7], bytes(ws["sponsor"].spk), 500)
     st = E7.wit.vtxinwit[0].scriptWitness.stack
-    st[2] = num(fz2.tree.leaves[accts[1]][1] + 1)
+    st[5] = num(bal7 + 1)
+    st[0] = sign_schnorr(sk_of[pk7], sha(covenants.EXIT_TAG + bridge.bid + covenants.u64(500) + covenants.u64(bal7 + 1)
+                                        + covenants.u32(n7) + bytes(ws["sponsor"].spk)), aux=bytes(32))
     add("NEG exit with inflated balance", E7, E7s, "EQUALVERIFY")
     # N8: settlement withdrawing more than the proof says (out1 amount changed)
     S6, S6s, _ = bridge2.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
@@ -317,20 +309,20 @@ def main():
                                        new_tree=t13c)
     add("control: the same settlement with R = R_FLOOR passes", S13c, S13cs)
     # L-1: zero-padded balance in an exit witness (wtxid malleation) is refused
-    E14, E14s, _ = transactions.exit_tx(fz2, accts[1], ws["sponsor"])
-    E14.wit.vtxinwit[0].scriptWitness.stack[2] += b"\x00"
+    E14, E14s, _ = transactions.exit_tx(fz2, accts[1], sk_of[pk7], bytes(ws["sponsor"].spk), 500)
+    E14.wit.vtxinwit[0].scriptWitness.stack[5] += b"\x00"
     add("NEG L-1 exit with a zero-padded balance", E14, E14s, "EQUALVERIFY")
-    # L-3: exiting an empty leaf is refused
+    # L-3: exiting a zero balance is refused (it would only churn the frozen outpoint)
     fz3 = transactions.FrozenPool(bridge.bid, tree_frozen.copy(), {(D, 0): transactions.utxo_of(FZ, 0)})
     empty = next(i for i in range(2 ** D) if i not in fz3.tree.leaves)
-    fz3.tree.leaves[empty] = (bytes(32), 0, 0)
-    E15, E15s, _ = transactions.exit_tx(fz3, empty, ws["sponsor"])
-    add("NEG L-3 exit of an empty leaf", E15, E15s, "VERIFY")
+    fz3.tree.leaves[empty] = (A[1], 0, 0)
+    E15, E15s, _ = transactions.exit_tx(fz3, empty, A[0], bytes(ws["alice"].spk), 0)
+    add("NEG L-3 exit of a zero balance", E15, E15s, "VERIFY")
 
     # ---------------- round-2 review regressions ----------------
     # R2 H-1: a third party freezes with carol's request; the bond must go back to carol, not into the freezer's change
     F20, F20s, _ = bridge.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["mallory"], age=4)
-    assert F20.vout[1].scriptPubKey == bytes(covenants.P2TR_PREFIX + C[1])
+    assert F20.vout[1].scriptPubKey == bytes(ws["carol"].spk)   # the request's destination
     add("freeze_request by a third party returns the bond to the requester", F20, F20s)
     F21, F21s, _ = bridge.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["mallory"], age=4)
     F21.vout[1].scriptPubKey = bytes(ws["mallory"].spk)
@@ -341,20 +333,20 @@ def main():
     del F22.vout[1]
     ws["mallory"].sign_input(F22, F22s, 2)
     add("NEG R2-H-1 bond swept into the freezer's change (round-1 shape)", F22, F22s, "EQUALVERIFY")
-    # R2 L-1: exit_owner, fee paid from the balance, no sponsor input
+    # R2 L-1: exit, fee paid from the balance, no sponsor input
     fz4 = transactions.FrozenPool(bridge.bid, tree_frozen.copy(), {(D, 0): transactions.utxo_of(FZ, 0)})
     ia2 = fz4.tree.by_pk[A[1]]
     alice_dest = bytes(ws["alice"].spk)
-    EO, EOs, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
-    add("exit_owner: alice exits to her own address, fee from her balance, no sponsor", EO, EOs)
-    EO1, EO1s, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
+    EO, EOs, _ = transactions.exit_tx(fz4, ia2, A[0], alice_dest, 700)
+    add("exit: alice exits to her own address, fee from her balance, no sponsor", EO, EOs)
+    EO1, EO1s, _ = transactions.exit_tx(fz4, ia2, A[0], alice_dest, 700)
     EO1.vout[-1].scriptPubKey = bytes(ws["mallory"].spk)
-    add("NEG exit_owner output redirected (signature covers dest)", EO1, EO1s, "EQUALVERIFY")
-    EO2, EO2s, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
+    add("NEG exit output redirected (signature covers dest)", EO1, EO1s, "EQUALVERIFY")
+    EO2, EO2s, _ = transactions.exit_tx(fz4, ia2, A[0], alice_dest, 700)
     EO2.vout[-1].nValue -= 1000
-    add("NEG exit_owner pays less than bal - fee (extra fee)", EO2, EO2s, "NUMEQUALVERIFY")
-    EO3, EO3s, _ = transactions.exit_owner_tx(fz4, ia2, l2key("mallory")[0], bytes(ws["mallory"].spk), 700)
-    add("NEG exit_owner signed by someone else", EO3, EO3s, "SCHNORR_SIG")
+    add("NEG exit pays less than bal - fee (extra fee)", EO2, EO2s, "NUMEQUALVERIFY")
+    EO3, EO3s, _ = transactions.exit_tx(fz4, ia2, l2key("mallory")[0], bytes(ws["mallory"].spk), 700)
+    add("NEG exit signed by someone else", EO3, EO3s, "SCHNORR_SIG")
     # R2 I-1: withdrawal-tree expansion must spend exactly the node's value
     W_big = Utxo(W1.txid, W1.vout, W1.value + 5_000, W1.spk)
     XW, XWs = transactions.w_expand_tx(W_big, wn, ws["bob"])
@@ -417,34 +409,24 @@ def main():
     F24, F24s, _ = bridge2.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["carol"], age=4)
     pad_lineage(F24, head0.P, which=6)
     add("NEG 2b-L-1 genesis-case freeze_request with a padded gstate", F24, F24s, "EQUALVERIFY")
-    # 2b I-1: the exit_owner signature binds bal and nonce (the round-2 message no longer verifies)
-    EO4, EO4s, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
+    # 2b I-1: the exit signature binds bal and nonce (the round-2 message no longer verifies)
+    EO4, EO4s, _ = transactions.exit_tx(fz4, ia2, A[0], alice_dest, 700)
     old = sha(covenants.EXIT_TAG + fz4.bid + covenants.u64(700) + alice_dest)
     EO4.wit.vtxinwit[0].scriptWitness.stack[0] = sign_schnorr(A[0], old, aux=bytes(32))
-    add("NEG 2b-I-1 exit_owner signed over the round-2 message (no bal/nonce)", EO4, EO4s, "SCHNORR_SIG")
-    # 2b I-2: exit_owner pins the version
-    EO5, EO5s, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
+    add("NEG 2b-I-1 exit signed over the round-2 message (no bal/nonce)", EO4, EO4s, "SCHNORR_SIG")
+    # 2b I-2: exit pins the version
+    EO5, EO5s, _ = transactions.exit_tx(fz4, ia2, A[0], alice_dest, 700)
     EO5.version = 3
-    add("NEG 2b-I-2 exit_owner re-wrapped as a v3 (TRUC) transaction", EO5, EO5s, "NUMEQUALVERIFY")
+    add("NEG 2b-I-2 exit re-wrapped as a v3 (TRUC) transaction", EO5, EO5s, "NUMEQUALVERIFY")
     # 2b I-3: index bits above the depth are refused
-    EO6, EO6s, _ = transactions.exit_owner_tx(fz4, ia2, A[0], alice_dest, 700)
+    EO6, EO6s, _ = transactions.exit_tx(fz4, ia2, A[0], alice_dest, 700)
     st6 = EO6.wit.vtxinwit[0].scriptWitness.stack
     st6[-4] = num(ia2 + (12345 << D))
-    add("NEG 2b-I-3 exit_owner with index bits above the depth", EO6, EO6s, "VERIFY")
+    add("NEG 2b-I-3 exit with index bits above the depth", EO6, EO6s, "VERIFY")
     # 2b I-4: W expansion accepts a top-up (node short, fee payer adds the difference) and still refuses a leak
     W_small = Utxo(W1.txid, W1.vout, W1.value - 1_000, W1.spk)
     XS, XSs = transactions.w_expand_tx(W_small, wn, ws["bob"])
     add("2b-I-4 W expansion of an under-funded node, topped up by the fee payer", XS, XSs)
-    # 2b I-5: the bond returned to 5120||req.pk is spendable with an untweaked (rawtr) key-path signature
-    from gsrlib import TaprootSignatureHash
-    bu = transactions.utxo_of(F20, 1)
-    RB = mk([(bu, 0xffffffff)], [(bu.value - 300, bytes(ws["carol"].spk))])
-    RBs = [bu.txout()]
-    RB.wit.vtxinwit[0].scriptWitness.stack = [sign_schnorr(C[0], TaprootSignatureHash(RB, RBs, 0, 0), aux=bytes(32))]
-    add("2b-I-5 returned bond spent with carol's untweaked L2 key (rawtr)", RB, RBs)
-    RB2 = mk([(bu, 0xffffffff)], [(bu.value - 300, bytes(ws["carol"].spk))])
-    RB2.wit.vtxinwit[0].scriptWitness.stack = [transactions.keypath_sign(RB2, RBs, 0, C[0], C[1])]
-    add("NEG 2b-I-5 the same spend signed BIP-86 style (tweaked key)", RB2, RBs, "SCHNORR_SIG")
     review2c(prog)
 
     res = measure_txs([(tx, sp) for _, tx, sp, _ in cases])

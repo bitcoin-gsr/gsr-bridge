@@ -100,10 +100,9 @@ def exit_case(D, n_acc=4):
     g, _ = b.genesis(ws["creator"], t0, height=100)
     FZ, FZs, _ = b.freeze_timeout_tx(ws["sponsor"], height=200)
     fz = transactions.FrozenPool(b.bid, t0.copy(), {(D, 0): transactions.utxo_of(FZ, 0)})
-    E, Es, _ = transactions.exit_tx(fz, 0, ws["sponsor"])
     SP, SPs = transactions.split_tx(fz, D, 0, ws["sponsor"])
-    EO, EOs, _ = transactions.exit_owner_tx(fz, 0, l2("x0")[0], bytes(ws["sponsor"].spk), 1_000)
-    return [(FZ, FZs), (E, Es), (SP, SPs), (EO, EOs)]
+    E, Es, _ = transactions.exit_tx(fz, 0, l2("x0")[0], bytes(ws["sponsor"].spk), 1_000)
+    return [(FZ, FZs), (SP, SPs), (E, Es)]
 
 
 def main():
@@ -133,7 +132,7 @@ def main():
         items.append((X, Xs))
         keys.append(("w_expand_vs_k", {"withdrawals": n, "root_k": len(node.outs)}))
     for D in (8, 16, 20, 24, 32):
-        for (tx, sp), kind in zip(exit_case(D), ("freeze_timeout", "exit", "split", "exit_owner")):
+        for (tx, sp), kind in zip(exit_case(D), ("freeze_timeout", "split", "exit")):
             items.append((tx, sp))
             keys.append(("exit_vs_depth", {"D": D, "kind": kind}))
     res = measure_txs(items)

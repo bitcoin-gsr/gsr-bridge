@@ -50,7 +50,7 @@ Requirements, all used read-only:
 - `projects/risc0-stock`, for `bridge/zkproof`.
 
 ```sh
-python3 bridge/runs/test_offline.py        # 77 consensus cases + 6 program checks, no node
+python3 bridge/runs/test_offline.py        # 67 consensus cases + 6 program checks, no node
 python3 bridge/runs/live_runs.py regtest    # end-to-end on a private regtest node (test stand-in verifier)
 ```
 
@@ -80,6 +80,7 @@ The reviews in `docs/reviews/` were written before the rename and use the old na
 | `kernels.py` | `field_kernels.py` (removed on 2026-10-30; in git at 068d104) |
 | `verify_optx.py` | `check_optx_opcode.py` (removed on 2026-10-30; in git at 068d104) |
 | `guest/v_leaf.py`, `regtest_real.py`, `live_real.py` | `zkproof/verifier_leaf.py`, `regtest_one_batch.py`, `regtest_all_runs.py` |
+| `exit_owner` (the signature-free `exit` was removed, D-32) | `exit` |
 | `Tree`, `WNode`, `Reject`, `HeadPos`, `Frozen`, `Net`, `B` | `AccountTree`, `WithdrawalNode`, `BatchRejected`, `Head`, `FrozenPool`, `Network`, `ScriptBuilder` |
 | `measurements/guest_*.json` | `measurements/zkproof_*.json` |
 | `measurements/real_v.json`, `kernels.json`, `verifier_port.json` | `measure_verifier_tx.json`, `field_kernels.json`, `stark_verifier.json` |

@@ -296,9 +296,8 @@ def fstate(bid, node, depth):
 EXIT_TAG = TAG_PREFIX + b"exit"
 
 
-def build_f_exit(owner=False):
-    """Witness (bottom..top): sibs, pk, bal, nonce, idx, fstate.
-    owner=True (`exit_owner`): sig, dest, fee, sibs, pk, bal, nonce, idx, fstate. The owner signs
+def build_f_exit():
+    """Witness (bottom..top): sig, dest, fee, sibs, pk, bal, nonce, idx, fstate. The owner signs
     H("gsr-bridge/v1/exit" || bridge_id || fee u64 || bal u64 || nonce u32 || dest_spk); the transaction has no other input, pays
     bal - fee to dest and leaves exactly fee as the transaction fee (round-2 review L-1)."""
     cx = Ctx()
@@ -353,28 +352,27 @@ def build_f_exit(owner=False):
         bb.top("sibs", "oh2", "os2", "nh2", "ns2", "idx2", "lvl2")
     stepm = cx.m("STEP", 7, ["sibs", "oh", "os", "nh", "ns", "idx", "lvl"], step)
 
-    b = ScriptBuilder((["sig", "dest", "fee"] if owner else []) + ["sibs", "pk", "bal", "nonce", "idx", "fstate"], cx.macros)
+    b = ScriptBuilder(["sig", "dest", "fee", "sibs", "pk", "bal", "nonce", "idx", "fstate"], cx.macros)
     size_eq(b, "fstate", FSTATE_LEN)
     size_eq(b, "pk", 32)
-    if owner:
-        canon(b, "fee")
-        b.pick("dest", as_="_d").op(OP_SIZE, 1, ["_d", "_sz"]).drop("_d").push(43, "_mx").op(OP_LESSTHAN, 2, ["_ok"])
-        b.op(OP_VERIFY, 1)
-        # CSFS(sig, H(tag || bid || fee u64 || dest), pk)
-        b.push(EXIT_TAG, "_t")
-        substr(b, "fstate", 0, 32, "_bid")
-        b.op(OP_CAT, 2, ["_m"]).pick("fee", as_="_f")
-        b.call(u64m, ["_f"], ["_f8"])
-        b.top("_m", "_f8").op(OP_CAT, 2, ["_m"])
-        b.pick("bal", as_="_bl")
-        b.call(u64m, ["_bl"], ["_b8"])
-        b.top("_m", "_b8").op(OP_CAT, 2, ["_m"])
-        b.pick("nonce", as_="_nc")
-        b.call(u32m, ["_nc"], ["_n4"])
-        b.top("_m", "_n4").op(OP_CAT, 2, ["_m"])
-        b.pick("dest", as_="_d").op(OP_CAT, 2, ["_m"]).op(OP_SHA256, 1, ["_msg"])
-        b.pick("pk", as_="_pk")
-        b.top("sig", "_msg", "_pk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
+    canon(b, "fee")
+    b.pick("dest", as_="_d").op(OP_SIZE, 1, ["_d", "_sz"]).drop("_d").push(43, "_mx").op(OP_LESSTHAN, 2, ["_ok"])
+    b.op(OP_VERIFY, 1)
+    # CSFS(sig, H(tag || bid || fee u64 || bal u64 || nonce u32 || dest), pk)
+    b.push(EXIT_TAG, "_t")
+    substr(b, "fstate", 0, 32, "_bid")
+    b.op(OP_CAT, 2, ["_m"]).pick("fee", as_="_f")
+    b.call(u64m, ["_f"], ["_f8"])
+    b.top("_m", "_f8").op(OP_CAT, 2, ["_m"])
+    b.pick("bal", as_="_bl")
+    b.call(u64m, ["_bl"], ["_b8"])
+    b.top("_m", "_b8").op(OP_CAT, 2, ["_m"])
+    b.pick("nonce", as_="_nc")
+    b.call(u32m, ["_nc"], ["_n4"])
+    b.top("_m", "_n4").op(OP_CAT, 2, ["_m"])
+    b.pick("dest", as_="_d").op(OP_CAT, 2, ["_m"]).op(OP_SHA256, 1, ["_msg"])
+    b.pick("pk", as_="_pk")
+    b.top("sig", "_msg", "_pk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
     canon(b, "bal")
     canon(b, "nonce", 4)
     canon(b, "idx", 4)
@@ -411,21 +409,15 @@ def build_f_exit(owner=False):
     b.pick("os", as_="os'").pick("value", as_="v'").op(OP_NUMEQUALVERIFY, 2)   # root sum == UTXO value
     b.pick("value", as_="v'").pick("bal", as_="bal'").op(OP_SUB, 2, ["rem"])  # fails if bal > value
     check_index(b, 0, exact=0)
-    if owner:
-        check_count(b, S_NIN, 1)                  # no sponsor: the fee comes out of bal
-        optx(b, S_VER, "_ver")
-        b.push(2, "_2").top("_ver", "_2").op(OP_NUMEQUALVERIFY, 2)   # unsigned field fixed (review 2b I-2)
-        b.top("dest").op(OP_DUP, 1, ["userspk", "_d2"]).drop("_d2")
-        b.pick("bal", as_="_b").pick("fee", as_="_f").op(OP_SUB, 2, ["pay"])   # fails if fee > bal
-    else:
-        check_count(b, S_NIN, 2)
-        b.push(P2TR_PREFIX, "_p").pick("pk", as_="pk'").op(OP_CAT, 2, ["userspk"])
-        b.pick("bal", as_="pay")
-    n_extra = 0 if owner else 1                   # sponsor change output
+    check_count(b, S_NIN, 1)                      # no sponsor: the fee comes out of bal
+    optx(b, S_VER, "_ver")
+    b.push(2, "_2").top("_ver", "_2").op(OP_NUMEQUALVERIFY, 2)   # unsigned field fixed (review 2b I-2)
+    b.top("dest").op(OP_DUP, 1, ["userspk", "_d2"]).drop("_d2")
+    b.pick("bal", as_="_b").pick("fee", as_="_f").op(OP_SUB, 2, ["pay"])   # fails if fee > bal
     b.pick("rem", as_="rem'").op(OP_0NOTEQUAL, 1, ["hasrem"])
 
     def with_rem(bb):
-        check_count(bb, S_NOUT, 2 + n_extra)
+        check_count(bb, S_NOUT, 2)
         substr(bb, "fstate", 0, 32, "bid")
         bb.top("bid").pick("nh", as_="nh'").op(OP_CAT, 2, ["_c"]).pick("depth", as_="d'").op(OP_CAT, 2, ["fs2"])
         bb.top("fs2").op(OP_SHA256, 1, ["_h"]).push(N_FROZEN, "_N").top("_h")
@@ -444,7 +436,7 @@ def build_f_exit(owner=False):
         numeq(bb, "_a1", "pay'")
 
     def last(bb):
-        check_count(bb, S_NOUT, 1 + n_extra)
+        check_count(bb, S_NOUT, 1)
         optx(bb, S_OUT_SPK, "_o0", operands=(0,))
         bb.pick("userspk", as_="u'")
         eqv(bb, "_o0", "u'")
@@ -510,9 +502,8 @@ def build_f_split():
 
 
 F_EXIT = build_f_exit()
-F_EXIT_OWNER = build_f_exit(owner=True)
 F_SPLIT = build_f_split()
-F_LEAVES = [("exit", F_EXIT), [("split", F_SPLIT), ("exit_owner", F_EXIT_OWNER)]]
+F_LEAVES = [("exit", F_EXIT), ("split", F_SPLIT)]
 F_TREE = c2tree(N_FROZEN, F_LEAVES)
 F_ROOT = F_TREE.merkle_root
 
@@ -694,9 +685,10 @@ def build_freeze_request():
     substr(b, "req", 0, 32, "rb")
     b.pick("bid", as_="bid'")
     eqv(b, "rb", "bid'")
-    b.push(P2TR_PREFIX, "_p")
-    substr(b, "req", 32, 32, "_pk")
-    b.op(OP_CAT, 2, ["rspk_out"])            # 0x5120 || req.pk: where the bond goes
+    # the bond goes back to the request's own destination: req[77 : 77 + dest_len], dest_len <= 34
+    substr(b, "req", 76, 1, "_dl")
+    b.pick("_dl", as_="_dl'").push(35, "_mx").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
+    b.pick("req", as_="_r").push(77, "_o").top("_dl").op(OP_SUBSTR, 3, ["rspk_out"])
     b.top("req").op(OP_SHA256, 1, ["rh"]).push(N_REQ, "_N").top("rh")
     substr(b, "config", C_REQROOT[0], 32, "_R")
     b.call(M_FORM(cx), ["_N", "rh", "_R"], ["rspk"])
@@ -715,7 +707,7 @@ def build_freeze_request():
     b.top("seq").push(1 << 16, "_m").op(OP_MOD, 2, ["age"])
     substr(b, "config", C_K[0], 4, "K")
     b.top("age", "K").op(OP_GREATERTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
-    # out1 returns the whole request UTXO to the requester's key (round-2 review H-1: otherwise the bond
+    # out1 returns the whole request UTXO to the request's destination (round-2 review H-1: otherwise the bond
     # flows into the freezer's change, and anyone may freeze)
     optx(b, S_OUT_SPK, "_o1", operands=(1,))
     eqv(b, "rspk_out", "_o1")
@@ -1091,7 +1083,7 @@ def leaf_sizes():
             "freeze_request": len(FREEZE_REQUEST), "dep_collect": len(DEP_COLLECT), "dep_refund": len(DEP_REFUND),
             "req_with_head": len(REQ_WITH_HEAD), "req_refund": len(REQ_REFUND), "cert_with_head": len(CERT_WITH_HEAD), "verify1": len(VERIFY1),
             "verify2": len(VERIFY2), "verify4": len(VERIFY4), "w_expand": len(W_EXPAND), "f_exit": len(F_EXIT),
-            "f_exit_owner": len(F_EXIT_OWNER), "f_split": len(F_SPLIT)}
+            "f_split": len(F_SPLIT)}
 
 
 if __name__ == "__main__":

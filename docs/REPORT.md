@@ -71,7 +71,7 @@ Two residuals are outside the allowed assumption set and are stated, not removed
 | Inner control root pinned in V: RISC Zero's stock `a54dc85a…1f56` (v3.0.6 recursion programs only) | part of RISC Zero's soundness (row 2) | theft, if a stock recursion program is unsound (T1) | pinned; a receipt made under the earlier root `5edc9538…5b01` (which includes privacy-rollup's `resolve_zk`) is rejected (measured; `measurements/zkproof_regtest.json`, `measurements/zkproof_old_root_check.json`) |
 | The gsr-net run only (§5): stand-in oracle key in V | trusted (labelled) | that run | every regtest run uses real RISC Zero receipts (measured; `measurements/zkproof_regtest.json`, `measurements/zkproof_live_*.json`); a real V does not fit gsr-net's 3,200 WU blocks (Q6) |
 
-No federation, no committee, no watchtower and no trusted setup are needed for safety. A watcher is optional: it can freeze and exit for offline users, because exits need no signature.
+No federation, no committee, no watchtower and no trusted setup are needed for safety. A watcher is optional: it can freeze for offline users, and submit exits they signed in advance.
 
 ## 3. Design in one paragraph
 
@@ -85,7 +85,7 @@ A settlement spends a **certificate** minted by a separate **verifier transactio
 - the DA blob, in its witness and hashed into the proof's public input.
 
 If a request with a sufficient bond stays unserved for `K` blocks, or nobody settles for `T_freeze` blocks, anyone freezes the head into a **frozen pool** (a Merkle-sum tree). From there every user exits with a Script-only proof:
-- no prover, no operator, no signature;
+- no prover, no operator: only the user's own signature;
 - splits allow parallel exits.
 
 Details: `SPEC.md`. Choices: `DECISIONS.md`.
@@ -102,17 +102,17 @@ Details: `SPEC.md`. Choices: `DECISIONS.md`.
 **P2 Unilateral exit.**
 - Path with the operator censoring or gone:
   1. Post a request (616 WU).
-  2. After `K` blocks, `freeze_request` (3,187–3,703 WU; anyone can run it, and the bond returns to the requester; spending the returned bond needs a `rawtr` wallet, SPEC §7.3).
-  3. Exit: `exit_owner` takes the fee from the user's balance and needs no L1 coin (2,785 WU at depth 24, measured). A watcher can instead sponsor a signature-free `exit` (2,970 WU).
+  2. After `K` blocks, `freeze_request` (3,193–3,709 WU; anyone can run it, and the bond returns to the request's own destination).
+  3. Exit: the user signs; the fee comes from the balance, so no L1 coin is needed (2,753 WU at depth 24, measured).
 - The program keeps every balance at 0 or ≥ 330 sat, so no exit or split ever has to create a dust output (review 2b M-1). Without that floor an attacker could park a 1-sat leaf next to a victim and make all of the victim's exits non-standard.
 - **Time bound**: `K + 3δ` blocks for the first user (about 1 day plus three inclusions), plus queueing in a mass exit (§7).
-- **Minimum economically exitable balance**: ⌈`exit_owner` weight / 4⌉ × fee rate, derived from the measured weight.
+- **Minimum economically exitable balance**: ⌈exit weight / 4⌉ × fee rate, derived from the measured weight.
 
-| Fee rate (sat/vB) | Depth 20 (2,625 WU) | Depth 24 (2,785 WU) | Depth 32 (3,105 WU) |
+| Fee rate (sat/vB) | Depth 20 (2,593 WU) | Depth 24 (2,753 WU) | Depth 32 (3,073 WU) |
 |---:|---:|---:|---:|
-| 10 | 6,570 sat | 6,970 sat | 7,770 sat |
-| 100 | 65,700 sat | 69,700 sat | 77,700 sat |
-| 500 | 328,500 sat | **348,500 sat** | 388,500 sat |
+| 10 | 6,490 sat | 6,890 sat | 7,690 sat |
+| 100 | 64,900 sat | 68,900 sat | 76,900 sat |
+| 500 | 324,500 sat | **344,500 sat** | 384,500 sat |
 
 No deadline forces an exit during a fee spike: the frozen pool, request refunds and deposit refunds have no expiry.
 
@@ -133,7 +133,7 @@ Networks:
 
 Varops come from gsr's consensus interpreter (vector runner).
 
-**Operator gone, on gsr-net** (`measurements/live_gsrnet.json`; final covenant code, all mined on gsr-net unless noted). This run uses the test stand-in V, because a real V (307,575 WU) does not fit gsr-net's 3,200 WU blocks:
+**Operator gone, on gsr-net** (`measurements/live_gsrnet.json`; covenant code before 2026-10-30, all mined on gsr-net unless noted). This run uses the test stand-in V, because a real V (307,575 WU) does not fit gsr-net's 3,200 WU blocks:
 
 | Step | txid | Weight | Height |
 |---|---|---:|---:|
@@ -143,13 +143,15 @@ Varops come from gsr's consensus interpreter (vector runner).
 | The settlement the operator would broadcast | `a02250c1…` | 5,352 WU | `testmempoolaccept` allowed; not minable in gsr-net's 3.2 kWU blocks |
 | Operator disappears; Alice refunds her deposit after R | `679b7601…` | 688 WU | 4547 |
 | A watcher runs `freeze_timeout` (CSV T_freeze after genesis) | `4d5f3dc5…` | 1,432 WU | 4548 |
-| Signature-free exits of all 3 accounts (30k, 40k, 50k) | `18c33520…`, `9b3a42b0…`, `51df3603…` | 2,330 / 2,331 / 2,159 WU | 4549, 4550, 4551 |
+| Signature-free exits of all 3 accounts (30k, 40k, 50k; this `exit` was removed on 2026-10-30, D-32) | `18c33520…`, `9b3a42b0…`, `51df3603…` | 2,330 / 2,331 / 2,159 WU | 4549, 4550, 4551 |
 
 This run started after the round-2b covenant fixes. The later program-only sweep fix (round 2c) does not touch this scenario, whose only batch is a deposit.
 
-The frozen pool is empty afterwards (`exits_complete: true`). No operator, prover or user signature was needed after the freeze.
+The frozen pool is empty afterwards (`exits_complete: true`). No operator or prover was needed after the freeze.
 
-**Full lifecycle and attacks, regtest with standard policy, a real RISC Zero proof in every V** (`measurements/zkproof_live_regtest.json`; per run `zkproof_live_fallback.json`, `zkproof_live_freeze_request.json`, `zkproof_live_reorg.json`, `zkproof_live_mass_exit.json`). Command: `python3 bridge/zkproof/regtest_all_runs.py`, which runs `live_runs.py`'s regtest scenario with real proofs. Every non-V transaction has the same weight as in the earlier stand-in run (`measurements/live_regtest.json`):
+**Full lifecycle and attacks, regtest with standard policy, a real RISC Zero proof in every V** (`measurements/zkproof_live_regtest.json`; per run `zkproof_live_fallback.json`, `zkproof_live_freeze_request.json`, `zkproof_live_reorg.json`, `zkproof_live_mass_exit.json`). Command: `python3 bridge/zkproof/regtest_all_runs.py`, which runs `live_runs.py`'s regtest scenario with real proofs.
+
+**To be rerun:** these runs used the code at e8c30f2, before D-32 removed the signature-free `exit`. The stand-in rerun with the current code (`measurements/live_regtest.json`) passes the same scenarios: every owner signs their exit (1,942–2,116 WU), the frozen request's bond returns to its destination (3,607 WU), and the 64-account mass exit fits in one block (129,374 WU).
 
 | Step | Weight | Result |
 |---|---:|---|
@@ -184,9 +186,9 @@ Proofs in these runs (`bridge-host prove`, Apple M4 Pro, CPU only; 542 s of prov
 | R batch 1 | 677,807 (1) | 88.7 s | 9.8 GB |
 | M batch 1 (64-account tree) | 1,595,862 (2) | 180.2 s | 9.8 GB |
 
-The offline suite (`bridge/runs/test_offline.py`) has 77 consensus cases and 6 side-system program checks, all as expected:
-- 35 positive, including 3 controls proving the negatives fail for the stated reason; every positive transaction is also checked for dust outputs (none);
-- 42 negative: every attack class and every finding from the reviews, including round 2c's index and version checks at subtree depths 0, 3 and 8;
+The offline suite (`bridge/runs/test_offline.py`) has 67 consensus cases and 6 side-system program checks, all as expected:
+- 30 positive, including 3 controls proving the negatives fail for the stated reason; every positive transaction is also checked for dust outputs (none);
+- 37 negative: every attack class and every finding from the reviews, including round 2c's index and version checks at subtree depths 0, 3 and 8;
 - program (6 checks): transfers that would leave a balance in (0, 330) are rejected; a withdrawal or forced request that would leave one pays out the whole balance, also after an attacker's 1-sat credit in the same or an earlier batch (fix-review and round-2c cases).
 
 ## 6. Costs
@@ -198,9 +200,8 @@ The offline suite (`bridge/runs/test_offline.py`) has 77 consensus cases and 6 s
 | V, Stwo with the same tools (fixture proof; comparison, VERIFIER_SIZE §C7) | 259,997 WU | measured |
 | Settlement S | 4,455 WU + 800 per deposit + 926 per request + 49 per new-account transfer + 50 per withdrawal | measured (fit over 0–32 deposits, 1–32 requests, 1–100 transfers, 1–64 withdrawals) |
 | Withdrawal-tree expansion (8 payouts) | 2,197 WU | measured |
-| `freeze_timeout` / `freeze_request` / split | 1,432 / 3,187–3,703 / 1,608–1,610 WU | measured |
-| Exit with sponsor, depth 8 / 20 / 24 / 32 | 2,330 / 2,810 / 2,970 / 3,290 WU | measured |
-| `exit_owner` (no sponsor), depth 8 / 20 / 24 / 32 | 2,145 / 2,625 / 2,785 / 3,105 WU | measured |
+| `freeze_timeout` / `freeze_request` / split | 1,432 / 3,193–3,709 / 1,576–1,578 WU | measured |
+| Exit (owner-signed, fee from the balance), depth 8 / 20 / 24 / 32 | 2,113 / 2,593 / 2,753 / 3,073 WU | measured |
 | Deposit / request (user side) | 616 / 616 WU | measured |
 
 **Settlements are standard.**
@@ -210,11 +211,11 @@ The offline suite (`bridge/runs/test_offline.py`) has 77 consensus cases and 6 s
 
 **Per-transfer footprint at m = 4:**
 
-| Transfers per settlement | WU per transfer | vB per transfer |
-|---:|---:|---:|
-| 100 | 865 | 216 |
-| 1,000 | 131 | 33 |
-| 10,000 | 57 | 14 |
+| Transfers per settlement | WU per transfer |
+|---:|---:|
+| 100 | 865 |
+| 1,000 | 131 |
+| 10,000 | 57 |
 
 Derivation: VERIFIER_SIZE §C5.
 
@@ -229,13 +230,13 @@ Derivation: VERIFIER_SIZE §C5.
 - A forced freeze is safe but costs every user an exit (Q9).
 
 **Mass exit (P2 at scale).**
-- An exit is 2,785 WU at depth 24 (`exit_owner`), so 1M accounts need ≈ 2,785 MWU, about 700 full blocks (≈ 5 days), if blocks were dedicated to it (estimated).
+- An exit is 2,753 WU at depth 24, so 1M accounts need ≈ 2,753 MWU, about 690 full blocks (≈ 5 days), if blocks were dedicated to it (estimated).
 - Splits make subtrees independent, so the cluster limit (404 kWU) is not the bottleneck; block space is.
 - Measured: 64 exits from 4 subtrees in one block.
 - Batched multi-leaf exits are future work (Q11).
 
 **Fee spikes (dim 53).**
-- Smallest balance worth exiting at 500 sat/vB: 348,500 sat at depth 24 (`exit_owner`).
+- Smallest balance worth exiting at 500 sat/vB: 344,500 sat at depth 24.
 - No deadline forces exits at high fees.
 
 ## 8. Verifier size (summary of VERIFIER_SIZE.md)
@@ -255,7 +256,7 @@ THREAT_MODEL §4 lists 43 attacks: theft, liveness, data withholding, miners/rel
 - **accepted risks**: one censored user freezes everyone (L2); majority censorship (M1); fee-spike dust (M4); verifier/program bugs (T19, T20); quantum adversary (R-PQ); fallback proving cost (R-PROVE); pinning of the large verifier transaction (M6);
 - **none**: all other rows.
 
-22 of them have a consensus or program test, offline (77 cases + 6 program checks) or live (standard-policy regtest): T1–T5, T7–T9, L1, L2, L4–L6, L8–L10, L12, D1, M2, M7, G3, G5.
+22 of them have a consensus or program test, offline (67 cases + 6 program checks) or live (standard-policy regtest): T1–T5, T7–T9, L1, L2, L4–L6, L8–L10, L12, D1, M2, M7, G3, G5.
 
 ## 10. Adversarial reviews
 
@@ -280,6 +281,7 @@ THREAT_MODEL §4 lists 43 attacks: theft, liveness, data withholding, miners/rel
   Fixes (D-27 to D-31): a dust floor in the program (every balance 0 or ≥ 330); empty lineage items in the genesis case; `exit_owner` signs `bal ‖ nonce` and pins version 2; `idx = 0` after the path loop; `≥` in the withdrawal-tree sum check; documentation and assertions for I-5/I-6. Each has a test (offline suite; live regtest and gsr-net rerun with the final code). Cost: +37 WU per settlement, +22 WU per `exit_owner`.
 - **Fix verification** (`docs/reviews/round2/REVIEW_ROUND2C.md`): a third reviewer checked the round-2b fixes. All sound except the first dust fix, which rejected a forced request whose remainder would be dust: a 1-sat credit from anyone then turned a forced full-balance request into "rejected" (demonstrated). Changed to paying out the whole balance; the reviewer's script now shows the request honoured.
 - No theft path of L2 principal was found in any round.
+- **2026-10-30 (D-32):** the signature-free `exit` was removed. `exit_owner` became the only exit (now named `exit`), and `freeze_request` returns the bond to the request's destination, so no output pays a raw key any more (I-5 is moot).
 
 ## 11. Scorecard
 
@@ -382,7 +384,7 @@ Reasons for ours:
 **Reproduce** (from `bridge/`):
 
 ```
-python3 runs/test_offline.py                 # 77 consensus cases + 6 program checks -> measurements/offline_lifecycle.json
+python3 runs/test_offline.py                 # 67 consensus cases + 6 program checks -> measurements/offline_lifecycle.json
 python3 runs/live_runs.py regtest             # standard-policy regtest lifecycle + attacks + reorg + mass exit
 python3 runs/live_runs.py gsrnet              # operator-gone path on gsr-net
 python3 measure/measure_costs.py             # cost model -> measurements/cost_model.json

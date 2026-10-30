@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bridge/
 import covenants  # noqa: E402
 import ledger  # noqa: E402
 import transactions  # noqa: E402
-from gsrlib import (BUILD, COIN, GSRNET, GSRNET_WALLET, HERE, Regtest, fund, measure_tx, sha)  # noqa: E402
+from gsrlib import (BUILD, COIN, GSRNET, GSRNET_WALLET, HERE, Regtest, fund, measure_tx, p2tr_key_spk, sha)  # noqa: E402
 from test_framework.key import sign_schnorr  # noqa: E402
 
 SCRATCH = BUILD / "live"
@@ -31,6 +31,18 @@ LOG = []
 
 def l2(n):
     return covenants.key("L2 " + n)
+
+
+OWNERS = ["creator", "alice", "bob", "carol", "mallory", "operator-beneficiary"] + [f"user{k}" for k in range(64)]
+_SK = {}
+
+
+def owner_exit(fz, idx, fee=600):
+    """The owner's signed exit to their own BIP 86 address; the fee comes out of the balance (SPEC §7.3)."""
+    if not _SK:
+        _SK.update({l2(n)[1]: l2(n)[0] for n in OWNERS})
+    pk, bal, _ = fz.tree.leaves[idx]
+    return transactions.exit_tx(fz, idx, _SK[pk], bytes(p2tr_key_spk(pk)), min(fee, bal - ledger.DUST))
 
 
 class Network:
@@ -196,20 +208,16 @@ def scenario_regtest():
         assert rebuilt.root() == bridge.head.tree.root(), "DA replay mismatch"
         out["A_da_replay_root_matches"] = True
         fz = transactions.FrozenPool(bridge.bid, rebuilt, {(bridge.D, 0): transactions.utxo_of(FZ, 0)})
-        # exits: alice (signature-free exit triggered by a watcher), then all others
+        # exits: every owner signs; the fee comes out of the balance, so nobody needs an L1 coin
         ia_final = fz.tree.by_pk[A[1]]
         for idx in sorted(fz.tree.leaves):
-            lvl, i, u = fz.find(idx)
             if idx == ia_final:
-                # alice holds no L1 coin for fees: exit_owner pays the fee out of her balance (no sponsor)
-                E, Es, res = transactions.exit_owner_tx(fz, idx, A[0], bytes(ws["alice"].spk), 1_000)
-                net.send(f"A exit_owner: alice exits {fz.tree.leaves[idx][1]} to her address, fee from balance", E, Es)
-                transactions.apply_exit(fz, E, res)
-                continue
-            E, Es, res = transactions.exit_tx(fz, idx, ws["watcher"])
-            net.send(f"A exit account {idx} (bal {fz.tree.leaves[idx][1]}) via watcher", E, Es)
+                E, Es, res = transactions.exit_tx(fz, idx, A[0], bytes(ws["alice"].spk), 1_000)
+                net.send(f"A exit: alice exits {fz.tree.leaves[idx][1]} to her L1 wallet, fee from balance", E, Es)
+            else:
+                E, Es, res = owner_exit(fz, idx)
+                net.send(f"A exit account {idx} (bal {fz.tree.leaves[idx][1]}) to its owner's address", E, Es)
             transactions.apply_exit(fz, E, res)
-            ws["watcher"].coins.append(transactions.utxo_of(E, len(E.vout) - 1))
         out["A_exits_complete"] = not fz.utxos
 
         print("== Bridge B: operator censors a forced request -> freeze_request; covenant copy; competing settlement; reorg")
@@ -287,8 +295,8 @@ def scenario_regtest():
         net.send("B freeze_request with the dust request after K (M-2)", Fd, Fds, expect_ok=False, give_back=ws["mallory"])
         # a third party (watcher) freezes with carol's request; the bond goes back to carol (round-2 review H-1)
         FQ, FQs, fst = bridge.freeze_request_tx(ru, req, ws["watcher"], age=4)
-        assert FQ.vout[1].scriptPubKey == bytes(covenants.P2TR_PREFIX + C[1]) and FQ.vout[1].nValue == ru.value
-        net.send("B freeze_request by a watcher after K=4 blocks; bond returned to carol's key", FQ, FQs)
+        assert FQ.vout[1].scriptPubKey == bytes(ws["carol"].spk) and FQ.vout[1].nValue == ru.value
+        net.send("B freeze_request by a watcher after K=4 blocks; bond returned to the request's destination", FQ, FQs)
         # review M-1: a request left over after the freeze is refunded to the requester after 2K blocks
         hrd = net.node.wait_conf(rqd.txid_hex)
         RFe, RFes = bridge.req_refund_tx(transactions.utxo_of(rqd, 0), reqd, l2("mallory")[0], bytes(ws["mallory"].spk))
@@ -300,7 +308,7 @@ def scenario_regtest():
         fz = transactions.FrozenPool(bridge.bid, ledger.replay_da(bridge.D, [bridge.genesis_da, tr1.da]), {(bridge.D, 0): transactions.utxo_of(FQ, 0)})
         assert fz.tree.root() == bridge.head.tree.root()
         ic = fz.tree.by_pk[C[1]]
-        E, Es, res = transactions.exit_tx(fz, ic, ws["carol"])
+        E, Es, res = owner_exit(fz, ic)
         net.send("B carol exits her full balance from the frozen pool", E, Es)
         transactions.apply_exit(fz, E, res)
 
@@ -362,10 +370,9 @@ def mass_exit(net, rt, n_acc=64, D=8):
     while pending:
         submitted, refused = [], 0
         for idx in list(pending):
-            E, Es, res = transactions.exit_tx(fz, idx, ws["watcher"])
+            E, Es, res = owner_exit(fz, idx)
             acc = rt.accept(E)[0]
             if not acc.get("allowed"):
-                ws["watcher"].coins.append(transactions.input_utxo(E, Es, 1))
                 refused += 1
                 reason = acc.get("reject-reason") or acc.get("package-error")
                 continue
@@ -374,18 +381,16 @@ def mass_exit(net, rt, n_acc=64, D=8):
             LOG.append({"label": f"M exit {idx}", "txid": E.txid_hex, "weight": E.get_weight(), "vsize": E.get_vsize(),
                         "varops": m.get("varops"), "varops_budget": m.get("budget"), "network": "regtest"})
             transactions.apply_exit(fz, E, res)
-            ws["watcher"].coins.append(transactions.utxo_of(E, len(E.vout) - 1))
             pending.remove(idx)
-            submitted.append(E.get_vsize())
+            submitted.append(E.get_weight())
         mp = rt.cli("getmempoolinfo")
         rt.mine(1)
-        blocks.append({"exits_in_block": len(submitted), "vsize_sum": sum(submitted), "refused_this_round": refused,
+        blocks.append({"exits_in_block": len(submitted), "weight_sum": sum(submitted), "refused_this_round": refused,
                        "mempool_bytes": mp["bytes"]})
-        print(f"  block: {len(submitted)} exits, {sum(submitted)} vB, refused {refused}", flush=True)
+        print(f"  block: {len(submitted)} exits, {sum(submitted)} WU, refused {refused}", flush=True)
     ws_all = [r for r in LOG if r["label"].startswith("M exit")]
     return {"accounts": n_acc, "depth": D, "subtrees": 4, "blocks": blocks,
-            "avg_exit_weight": sum(r["weight"] for r in ws_all) / len(ws_all),
-            "avg_exit_vsize": sum(r["vsize"] for r in ws_all) / len(ws_all)}
+            "avg_exit_weight": sum(r["weight"] for r in ws_all) / len(ws_all)}
 
 
 # ---------------------------------------------------------------------------
@@ -430,10 +435,9 @@ def scenario_gsrnet():
     net.send("N freeze_timeout by a watcher", FZ, FZs)
     fz = transactions.FrozenPool(bridge.bid, tree0.copy(), {(D, 0): transactions.utxo_of(FZ, 0)})
     for idx in sorted(fz.tree.leaves):
-        E, Es, res = transactions.exit_tx(fz, idx, ws["watcher"])
+        E, Es, res = owner_exit(fz, idx)
         net.send(f"N exit account {idx} (bal {fz.tree.leaves[idx][1]})", E, Es)
         transactions.apply_exit(fz, E, res)
-        ws["watcher"].coins.append(transactions.utxo_of(E, len(E.vout) - 1))
     out = {"log": LOG, "exits_complete": not fz.utxos}
     (HERE.parent / "measurements/live_gsrnet.json").write_text(json.dumps(out, indent=1) + "\n")
 

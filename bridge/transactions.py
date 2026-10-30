@@ -289,9 +289,9 @@ class Bridge:
         sponsor = sponsor_wallet.take(5_000)
         fst = covenants.fstate(self.bid, h.tree.root()[0], self.D)
         f = covenants.f_spk(self.bid, h.tree.root()[0], self.D)
-        # out1 returns the request UTXO to the requester's key (round-2 review H-1)
+        # out1 returns the request UTXO to the request's destination (round-2 review H-1)
         tx = mk([(h.utxo, 0xffffffff), (req_utxo, age), (sponsor, 0xffffffff)],
-                [(h.utxo.value, f), (req_utxo.value, covenants.P2TR_PREFIX + req[32:64]), (0, sponsor_wallet.spk)],
+                [(h.utxo.value, f), (req_utxo.value, req[77:77 + req[76]]), (0, sponsor_wallet.spk)],
                 version=version)
         spent = [h.utxo.txout(), req_utxo.txout(), sponsor.txout()]
         info = self.head_info()
@@ -320,37 +320,8 @@ class FrozenPool:
         raise KeyError(idx)
 
 
-def exit_tx(fz, idx, sponsor_wallet, feerate=1.0):
-    lvl, i, u = fz.find(idx)
-    t = fz.tree
-    pk, bal, nonce = t.leaves[idx]
-    node = t.subtree(lvl, i)[0]
-    fst = covenants.fstate(fz.bid, node, lvl)
-    info = covenants.f_info(fz.bid, node, lvl)
-    path = t.path(idx)[:lvl]
-    local = idx - (i << lvl)
-    t2 = t.copy()
-    t2.set(idx, bytes(32), 0, 0)
-    t2.leaves.pop(idx)
-    new_node = t2.subtree(lvl, i)[0]
-    sponsor = sponsor_wallet.take(5_000)
-    rem = u.value - bal
-    outs = []
-    if rem:
-        outs.append((rem, covenants.f_spk(fz.bid, new_node, lvl)))
-    outs += [(bal, covenants.P2TR_PREFIX + pk), (0, sponsor_wallet.spk)]
-    tx = mk([(u, 0xffffffff), (sponsor, 0xffffffff)], outs)
-    spent = [u.txout(), sponsor.txout()]
-
-    def wit(tt):
-        tt.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "exit", ledger.sibs_blob(path), pk, num(bal), num(nonce),
-                                                              num(local), fst)
-    finalize(tx, spent, sponsor_wallet, 1, feerate, wit)
-    return tx, spent, (lvl, i, t2, rem)
-
-
-def exit_owner_tx(fz, idx, l2_sk, dest_spk, fee):
-    """Owner exit without a sponsor: pays bal - fee to dest_spk; the fee is bal's (SPEC §7.3)."""
+def exit_tx(fz, idx, l2_sk, dest_spk, fee):
+    """Exit signed by the owner, without a sponsor: pays bal - fee to dest_spk; the fee is bal's (SPEC §7.3)."""
     lvl, i, u = fz.find(idx)
     t = fz.tree
     pk, bal, nonce = t.leaves[idx]
@@ -369,7 +340,7 @@ def exit_owner_tx(fz, idx, l2_sk, dest_spk, fee):
     spent = [u.txout()]
     msg = sha(covenants.EXIT_TAG + fz.bid + u64(fee) + u64(bal) + u32(nonce) + bytes(dest_spk))
     sig = sign_schnorr(l2_sk, msg, aux=bytes(32))
-    tx.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "exit_owner", sig, bytes(dest_spk), num(fee),
+    tx.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "exit", sig, bytes(dest_spk), num(fee),
                                                           ledger.sibs_blob(path), pk, num(bal), num(nonce), num(local), fst)
     return tx, spent, (lvl, i, t2, rem)
 

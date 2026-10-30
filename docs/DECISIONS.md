@@ -82,11 +82,10 @@ refuse the last index, so a victim's deposit cannot be passed as the sponsor.
 Rejected: 0-sat P2A anchors (ephemeral dust requires a 0-fee parent, which V cannot
 be); 240-sat anchors paid from covenant value (breaks `value = Σ balances`).
 
-## D-12 Signature-free exits to the leaf key (G2, G4)
-Revised round 2: `bal > 0` and canonical numbers are required (review L-1, L-3).
-`exit` pays `bal` to `0x5120 ‖ pk` and needs no signature, so a watcher can exit
-for an offline user and anyone can rebuild an exit against the newest frozen output.
-`exit_owner` (owner-chosen destination and fee) was implemented in round 2 (D-25).
+## D-12 Signature-free exits to the leaf key (G2, G4) — superseded by D-32
+`exit` paid `bal` to `0x5120 ‖ pk` with no signature, from a sponsor's fee, so a watcher
+could exit for an offline user and anyone could rebuild an exit against the newest frozen
+output. Removed on 2026-10-30 (D-32).
 
 ## D-13 Merkle-sum account tree with a split leaf (B5; M7)
 Sums make splitting a frozen output into child subtrees checkable in Script, so
@@ -176,16 +175,17 @@ Superseded: our own greedy compressor (`bridge/stark_verifier/compress.py`, in g
 331,795 WU for RISC Zero, 269,701 WU for Stwo (then the chosen verifier).
 
 ## D-24 freeze_request returns the bond to the requester (round 2; review-2 H-1; L10, P1)
-Outputs `[F, (request amount, 0x5120 ‖ req.pk), change]`. Anyone can still freeze for
-a censored user, but the bond can only go to the requester's key. Demonstrated
+Outputs `[F, (request amount, req.dest_spk), change]` (until 2026-10-30 `0x5120 ‖ req.pk`,
+D-32). Anyone can still freeze for a censored user, but the bond can only go back to the
+request's own destination. Demonstrated
 before the fix: a third party netted the full request UTXO through its change.
 Rejected: folding the bond into F (breaks `F.value = sum(node)`); requiring the
 requester's signature to freeze (a watcher could no longer act for an offline user).
 
-## D-25 exit_owner implemented (round 2; review-2 L-1; G5, P2)
+## D-25 Owner-signed exit (round 2; review-2 L-1; G5, P2)
 Fee drawn from `bal`, one input, owner CSFS over `(bridge_id, fee, dest)` (extended
-by D-29). A user with no L1 coin can exit; at depth 24 it is 2,785 WU versus 2,970 WU for
-a sponsored `exit` (measured, final code).
+by D-29). A user with no L1 coin can exit. Named `exit_owner` until it became the only
+exit (D-32); at depth 24 it is 2,753 WU (measured).
 
 ## D-26 Withdrawal-tree expansion checks its value (round 2; review-2 I-1; T5)
 `OUT_TOTAL − amount(change) = own value` (27 bytes). Defence in depth against a
@@ -212,12 +212,12 @@ When the spent head was created by genesis, the six grandparent items must be em
 and pin S1 or a genesis-head `freeze_request` at a ~100× lower feerate. +37 WU on
 every settlement (measured: S base 4,418 → 4,455 WU).
 
-## D-29 exit_owner binds the leaf and the version (round 2b; I-1, I-2, I-3)
+## D-29 The exit binds the leaf and the version (round 2b; I-1, I-2, I-3)
 Message `H(tag ‖ bridge_id ‖ fee u64 ‖ bal u64 ‖ nonce u32 ‖ dest)`: one signature
 can no longer exit two leaves of the same pk; it still survives splits and other
 users' exits, so watchers can rebuild it (G2). `TX_VERSION == 2` stops a v3 (TRUC)
-re-wrap. Both exit leaves require `idx == 0` after the path loop (no high bits).
-Cost: `exit_owner` 941 → 963 B leaf, so +22 WU per exit (measured).
+re-wrap. The exit requires `idx == 0` after the path loop (no high bits).
+Cost: leaf 941 → 963 B, so +22 WU per exit (measured).
 
 ## D-30 Withdrawal-tree sum check is `≥` (round 2b; I-4; T5)
 `OUT_TOTAL − amount(change) ≥ own value`. Outputs are pinned by `h_out`, so an
@@ -225,7 +225,19 @@ over-funded node still cannot leak; an under-funded node (only possible after a
 program bug) can now be completed by anyone instead of being locked with every
 payout under it. Tested both ways.
 
-## D-31 Raw-key payouts and REQ_MIN floor (round 2b; I-5, I-6)
-`5120 ‖ pk` outputs (sponsored `exit`, returned bond) are spent with the untweaked L2
-key: wallets need a `rawtr(KEY)` descriptor (tested: a BIP 86-tweaked signature
-fails). `REQ_MIN ≥ 330` is asserted so the returned bond is never a dust output.
+## D-31 REQ_MIN floor (round 2b; I-5, I-6)
+`REQ_MIN ≥ 330` is asserted so the returned bond is never a dust output. Until D-32,
+`5120 ‖ pk` outputs (sponsored `exit`, returned bond) needed the untweaked L2 key and a
+`rawtr(KEY)` wallet descriptor (I-5); no output pays a raw key any more.
+
+## D-32 One exit leaf (2026-10-30; G2, G4, G5, P2)
+The frozen pool keeps two leaves: the owner-signed `exit` (formerly `exit_owner`) and
+`split`. The signature-free `exit` is removed, and `freeze_request` returns the bond to the
+request's signed `dest_spk` instead of `0x5120 ‖ req.pk`.
+Why: since D-29 the signed exit can be rebuilt by anyone after other exits (G2), which was
+the main reason for the signature-free one. Removing it drops a leaf (−32 WU per exit and
+split, one control-block level), the sponsor-fee path (G4) and the `rawtr` wallet
+requirement (I-5).
+Lost: a watcher can no longer exit an offline user without that user's signature, or pay
+the fee for a balance too small to cover it. Neither is needed for safety: the frozen pool
+has no expiry, and a wallet can hand a watcher a pre-signed exit.
