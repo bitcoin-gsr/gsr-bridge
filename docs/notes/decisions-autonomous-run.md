@@ -130,3 +130,15 @@ The plan had two items: batched exits (Q11) and a `rescue` option after a freeze
 - **Q14** needs nothing new: one V certifies consecutive settlements of one bridge in one block (S2 spends S1's head
   and the second certificate). New offline cases: V for two consecutive settlements, S1, S2. Across blocks a proof
   cannot cover a future settlement; a longer cadence is the only lever there.
+
+## 6. A second module
+
+- **Intmax2 style: designed, not built** (`docs/notes/intmax-style-module.md`). It saves ≈ 4× of on-chain data per
+  payment against the compact rollup (≈ 3 B per sender against 11.2 B per transfer) and halves the operator's
+  proving per payment, but users must keep their data and prove every incoming payment, the state is no longer
+  reconstructible from the chain, and forced withdrawals would need a 220 kB receipt on chain. Its soundness rests
+  on the completeness of each sender's history in its balance proof; that needs a spec and a review, and a quick
+  prototype would likely be unsound. Decision: document the design and its costs, build nothing.
+- **Notes: the second module, on a new branch `privacy`** (section 7). Ekrem's privacy-rollup (gsr-stark-verifier,
+  branch `sha256-notes`) already has the trees, the join-split and the encrypted notes, but no peg: no forced
+  requests, no freeze, no exit. Plugging notes into the framework gives them all three.

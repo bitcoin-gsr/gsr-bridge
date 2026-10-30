@@ -20,9 +20,9 @@ own. Numbers are estimates unless marked *measured*.
 - **A standard exit tree is optional.** It is a Merkle-sum tree of claimable balances beside the native
   state. It pays off for one reviewed exit leaf shared by several modules, or for modules whose state
   cannot be exited in Script, such as Shielded CSV and Intmax2. Its cheapest form is a keyless pool leaf.
-- **Framework option `rescue`.** After a freeze, anyone may post one more proven transition, which may only
-  move value out of the side system's state into payouts or exit leaves. Owners sign their claims. It costs
-  about 310 kWU per batch, against about 310 kWU per user without it.
+- **Framework option `rescue`** (built, SPEC §7.4). After a freeze, anyone may post more proven transitions on
+  the frozen pool, which pay signed withdrawals out of the side system's state. It costs the verifier once per
+  batch and 175 WU per exit (*measured* with the stand-in), against 2,753 WU per Script exit.
 
 ## Side systems
 
@@ -54,9 +54,12 @@ own. Numbers are estimates unless marked *measured*.
 2. **Compact rollup** (done, `measurements/compact_rollup.json`).
    - Q12: the guest takes only the touched leaves; cycles no longer grow with the number of accounts.
    - Q5: diff-encoded data; 920 → 8,066 transfers per 400 kWU settlement, ≈ 329,000 per block-sized one.
-3. **Q13**, the shared verifier (built with the stand-in, `measurements/shared_verifier.json`): 32 settlements
-   share one V, so each pays 15,740 WU of fixed cost instead of 309,835. The aggregation guest is still to do.
-4. **`rescue`, then a second module**, Intmax2 style or notes.
+3. **Q13**, the shared verifier (`measurements/shared_verifier.json`): 32 settlements share one V, so each pays
+   15,740 WU of fixed cost instead of 309,835. The aggregation guest is built and V ran with a real receipt
+   (`measurements/zkproof_shared_v.json`).
+4. **`rescue`** (done, SPEC §7.4, `measurements/rescue.json`): 175 WU per exit after a freeze.
+5. **A second module.** The Intmax2 style is designed, not built (`docs/notes/intmax-style-module.md`). Notes
+   go on branch `privacy`.
    - Notes would follow Ekrem's `sha256-notes` branch: join-split 148k cycles, 26 s on the CPU (*measured*
      there).
    - 16-byte nullifiers.
