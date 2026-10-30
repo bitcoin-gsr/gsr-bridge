@@ -317,8 +317,15 @@ journal         = h_1 ‖ … ‖ h_m          (the verifier runs on its digest)
 Costs (measured with the stand-in, `measurements/shared_verifier.json`): V adds ≈ 320 WU per claim; a shared
 settlement is 4,456 WU for m = 1 plus 43 WU per further output of V (the reflection). With the real verifier the
 fixed cost per settlement falls from 309,835 WU to 15,740 WU at m = 32 (derived), and 254 bridges instead of 12
-can settle in one block. V and the settlements may share a block. The aggregation guest (RISC Zero
-composition: verify each settlement's receipt, commit `h_1 ‖ … ‖ h_m`) is not written yet.
+can settle in one block. V and the settlements may share a block.
+
+**Aggregation guest** (`bridge/zkproof/methods/guest/src/bin/aggregate.rs`). Input: m records `image_id ‖ pi`.
+For each it calls `env::verify(image_id, pi)`, an assumption that the prover resolves with that settlement's
+succinct receipt (RISC Zero composition), and commits `H(image_id ‖ pi)`. The resolved receipt has no assumptions
+left, so V's verifier (built for the aggregation image) accepts it only if every settlement receipt existed.
+Measured with real proofs (`measurements/zkproof_shared_v.json`): two settlements and their aggregation proven
+on CPU, V through the real `verify2` leaf is 307,896 WU and passes the gsr-net consensus code (1.85G of a 3.08G
+varops budget); V with one claim altered or two swapped fails.
 
 ## 6. Withdrawal payouts (B5, T5)
 

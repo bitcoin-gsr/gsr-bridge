@@ -50,3 +50,26 @@ between distinct accounts of a 16,000-account tree, D = 24); per transfer = (bat
   batch. Decision: stop here; the next large factor is the prover, not the guest.
 - **Derived:** 54k cycles per transfer is 2.1 Metal-seconds on an M4 Pro (11.4 before, same seconds per cycle), so
   one machine proves about 41,000 transfers a day, and L1 parity (10.8 TPS) needs about 23 M4 Pros instead of 123.
+
+## 2. Q13 aggregation guest
+
+Goal: replace the stand-in under V (SPEC §5.1) with a real proof that covers several settlements.
+
+- **Composition, not a re-execution.** `aggregate.rs` takes records `image_id ‖ pi` and calls `env::verify` for each:
+  an assumption the prover resolves with that settlement's succinct receipt. It commits `H(image_id ‖ pi)`, the
+  claim the certificate leaf recomputes, so no covenant changed. Decision: the image ID is in the input, not a
+  constant, so one aggregation image serves every module and code version, as V's leaf already assumed.
+- **Measured with real proofs**, although real proving was paused earlier: two small settlements (an empty batch
+  and 16 transfers) and their aggregation take 3 min 51 s on CPU (the aggregation and the resolution of two
+  assumptions: 31 s; the padded re-proof: 5 s). The run is small and checks what the stand-in cannot: that the
+  generated verifier for the aggregation image accepts a composed receipt. V through the real `verify2` leaf is
+  307,896 WU and passes the gsr-net consensus code (1.85G of a 3.08G varops budget). V with one claim altered or
+  two claims swapped fails (`measurements/zkproof_shared_v.json`).
+- **Code.** `build_verify(m, vscript)` puts the verifier's proof items in place of osig and ends with the journal
+  digest above them, as the settle leaf does. `use_shared_verifier(vscript)` rebuilds V's leaves and, since
+  `cert_auth` embeds `VERIFY_ROOT`, the head leaves. `Prover.verifier_tx(..., proof=items)`. The host's
+  `prove` and `agg-prove` share `write_padded`.
+- **Cost per claim** in the aggregation guest: 18,337 cycles for two (one segment). The resolution step (one
+  recursion proof per settlement) dominates; at m = 32 it is estimated at ≈ 32 recursion proofs, minutes on CPU.
+- **Not done:** a regtest run where V's certificates are spent by real settlements of two bridges. The offline suite
+  covers that path with the stand-in, and the real V leaf is the same script with the verifier in place of the CSFS.

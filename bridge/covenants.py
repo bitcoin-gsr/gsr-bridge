@@ -417,13 +417,22 @@ def build_settle(mode, vscript=None, shared=False):
 VERIFY_MS = (1, 2, 4, 8, 16, 32)
 
 
-def build_verify(m):
-    """V's leaf for m claims (stand-in verifier). Witness: osig, psig, (h_j, croot_j) for j < m, ppk. The journal is
-    h_1 ‖ … ‖ h_m; output j is the certificate form(N_cert, h_j, croot_j) of CERT_VALUE, output m the change. croot_j,
-    the certificate root of claim j's code version, comes from the witness, so one V serves every module."""
+def build_verify(m, vscript=None):
+    """V's leaf for m claims. Witness: osig, psig, (h_j, croot_j) for j < m, ppk. The journal is h_1 ‖ … ‖ h_m;
+    output j is the certificate form(N_cert, h_j, croot_j) of CERT_VALUE, output m the change. croot_j, the
+    certificate root of claim j's code version, comes from the witness, so one V serves every module.
+    vscript: the compressed verifier for the aggregation guest (`methods/guest/src/bin/aggregate.rs`); its proof
+    items replace osig at the bottom and it ends the leaf with the journal digest as its one extra item, as in
+    build_settle. None: the stand-in, CSFS(osig, journal digest, ORACLE_PK)."""
     cx = Ctx()
+    if vscript is not None:
+        bodies, vmain = split_decls(vscript)
+        for k, body in enumerate(bodies):
+            mm = Macro(f"v{k}", body, 0, 0)
+            mm.index = k
+            cx.macros.append(mm)
     claims = [x for j in range(m) for x in (f"h{j}", f"r{j}")]
-    b = ScriptBuilder(["osig", "psig", *claims, "ppk"], cx.macros)
+    b = ScriptBuilder((["osig"] if vscript is None else []) + ["psig", *claims, "ppk"], cx.macros)
     size_eq(b, "ppk", 32)
     own_key_check_raw(b, cx, N_VER, "ppk")
     check_count(b, S_NIN, 1)
@@ -441,14 +450,27 @@ def build_verify(m):
         b.push(CERT_VALUE, "_cv")
         numeq(b, "_a", "_cv")
     b.top("J").op(OP_SHA256, 1, ["jd"])
-    b.top("osig", "jd").push(ORACLE_PK, "_opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
-    b.top("psig", "ppk").op(OP_CHECKSIG, 2, ["ok"])
+    if vscript is None:
+        b.top("osig", "jd").push(ORACLE_PK, "_opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
+        b.top("psig", "ppk").op(OP_CHECKSIG, 2, ["ok"])
+        return b.script()
+    b.top("psig", "ppk").op(OP_CHECKSIG, 2, ["_ok"]).op(OP_VERIFY, 1)
+    b.top("jd")
+    b.opc(OP_TOALTSTACK)
+    b.s.pop()
+    b.finish(keep_true=False)
+    b.opc(OP_FROMALTSTACK)
+    b.raw(vmain)                              # leaves exactly 01
     return b.script()
 
 
-VERIFY_LEAVES = [[(f"verify{m}", build_verify(m)) for m in VERIFY_MS[:2]],
-                 [[(f"verify{m}", build_verify(m)) for m in VERIFY_MS[2:4]],
-                  [(f"verify{m}", build_verify(m)) for m in VERIFY_MS[4:]]]]
+def verify_leaves(vscript=None):
+    return [[(f"verify{m}", build_verify(m, vscript)) for m in VERIFY_MS[:2]],
+            [[(f"verify{m}", build_verify(m, vscript)) for m in VERIFY_MS[2:4]],
+             [(f"verify{m}", build_verify(m, vscript)) for m in VERIFY_MS[4:]]]]
+
+
+VERIFY_LEAVES = verify_leaves()
 VERIFY_ROOT = c2tree(N_VER, VERIFY_LEAVES).merkle_root
 
 
@@ -549,13 +571,22 @@ def build_req_refund():
 REQ_REFUND = build_req_refund()
 
 
+def use_shared_verifier(vscript=None):
+    """V's leaves around the aggregation guest's verifier (None: the stand-in). The shared settle leaves embed
+    VERIFY_ROOT (cert_auth), so the head leaves are rebuilt with the current verifier and image ID."""
+    global VERIFY_LEAVES, VERIFY_ROOT
+    VERIFY_LEAVES = verify_leaves(vscript)
+    VERIFY_ROOT = c2tree(N_VER, VERIFY_LEAVES).merkle_root
+    return use_verifier(*_VERIFIER)
+
+
 def use_verifier(vscript=None, image_id=bytes(32)):
     """Build the head leaves around a verifier (None: the stand-in), and the deposit, request and certificate leaves,
     which embed HEAD_ROOT. The verifier and the module's image ID (which the shared-verifier claims name; zero for the
     stand-in) are constants of the code version (SPEC §3), like every leaf."""
-    global IMAGE_ID, SETTLE_OP, SETTLE_ANY, SETTLE_OP_SHARED, SETTLE_ANY_SHARED, HEAD_LEAVES, HEAD_ROOT
+    global _VERIFIER, IMAGE_ID, SETTLE_OP, SETTLE_ANY, SETTLE_OP_SHARED, SETTLE_ANY_SHARED, HEAD_LEAVES, HEAD_ROOT
     global DEP_COLLECT, DEP_LEAVES, DEP_ROOT, REQ_WITH_HEAD, REQ_LEAVES, REQ_ROOT, CERT_WITH_HEAD, CERT_LEAVES, CERT_ROOT
-    IMAGE_ID = image_id
+    _VERIFIER, IMAGE_ID = (vscript, image_id), image_id
     SETTLE_OP, SETTLE_ANY = build_settle("op", vscript), build_settle("any", vscript)
     SETTLE_OP_SHARED, SETTLE_ANY_SHARED = build_settle("op", shared=True), build_settle("any", shared=True)
     HEAD_LEAVES = [[("settle_op", SETTLE_OP), ("settle_op_shared", SETTLE_OP_SHARED)],

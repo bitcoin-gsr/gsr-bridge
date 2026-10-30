@@ -36,8 +36,9 @@ A base-layer payment is 616 WU; L1 carries 6,493 per block (10.8 TPS).
    budget); with the real verifier it is 3.99 MWU and fits a block.
 6. **Q13, shared verifier** (667b351, SPEC §5.1). One verifier transaction V certifies up to 32 settlements of any
    bridges and modules; each settlement spends a 330-sat certificate instead of running the verifier, and keeps
-   its own verifier as a fallback. The config grows by 32 B (`CERT_ROOT`). Measured with the stand-in verifier;
-   the aggregation guest is not written yet.
+   its own verifier as a fallback. The config grows by 32 B (`CERT_ROOT`). The aggregation guest verifies each
+   settlement's receipt (RISC Zero composition); V ran with the real verifier on a real aggregation receipt
+   (307,896 WU, `measurements/zkproof_shared_v.json`).
 7. **Q15, verifier size** (17e36dd, `docs/notes/verifier-size-levers.md`). 26-byte digests: 284 kWU. Blowup 16 and
    25 queries keep 100 bits: 222 kWU. Smallest at about 100 bits: 168 kWU (−46%). All need a RISC Zero prover
    fork; RISC Zero caps this circuit at 102.5 bits.
@@ -71,8 +72,8 @@ number of provers follows the sustained transfer rate, not the number of account
 
 - **Exits** are bound by L1: an exit is 2,753 WU, about 1,450 per block, so 1M accounts need about five days of
   full blocks to leave if the operator disappears (Q11).
-- **Real proofs.** Q13 runs with the stand-in verifier; the aggregation guest and a real-proof rerun of the new
-  guest (image `c4124b5e…`) are still to do.
+- **Real proofs.** Q13's V ran with real proofs (two small settlements and their aggregation, proven on CPU); a
+  regtest rerun of the whole lifecycle with real proofs of the current guest is still to do.
 - **Older measurement files** (`cost_model.json` and others) predate the 32-byte config growth of Q13, so their
   settlement weights are about 32 WU low.
 

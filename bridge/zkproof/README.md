@@ -104,11 +104,11 @@ Still assumed: the same toolchain (`rust-toolchain.toml`, the RISC Zero toolchai
 |---|---|
 | `core/src/lib.rs` | The program (`run_program`): account sum tree, transfers, withdrawals, requests, deposits, payouts (`wd_hash`), DA blob (diff-encoded, SPEC §8), T_rest, th, pi; input parser. |
 | `core/examples/ledger.rs` | Native run: prints T_rest, th, pi, the DA blob and the request results. `ledger.py::run_program` calls it (and builds it on first use). |
-| `methods/guest` | The guest: `journal(input, hints)` (= pi of one batch) → `commit_slice`. |
+| `methods/guest` | The guest: `journal(input, hints)` (= pi of one batch) → `commit_slice`. `src/bin/aggregate.rs`: the Q13 aggregation guest (SPEC §5.1), `env::verify` per record `image_id ‖ pi`, journal `h_1 ‖ … ‖ h_m`. |
 | `methods/build.rs`, `remap-rustc.sh`, `guest/vendor/` | Reproducible image ID (above). |
-| `host/src/main.rs` | `bridge-host id \| exec <input> [hints] \| hints <input> \| prove <input> <out>`. `exec` and `prove` compute the lift_x hints natively. `prove` runs segments → lift/join → `identity_sha256_padded`, verifies natively, and writes `receipt.json`, `seal.bin`, `journal.bin` and `stats.json`. |
+| `host/src/main.rs` | `bridge-host id \| exec <input> [hints] \| hints <input> \| prove <input> <out> \| agg-id \| agg-exec <claims> \| agg-prove <out> <input>...`. `agg-prove` proves each settlement (succinct), then the aggregation with them as assumptions, and writes its padded receipt. `exec` and `prove` compute the lift_x hints natively. `prove` runs segments → lift/join → `identity_sha256_padded`, verifies natively, and writes `receipt.json`, `seal.bin`, `journal.bin` and `stats.json`. |
 | `difftest.py` | Differential test: native run against the guest (executor) → `measurements/zkproof_difftest.json` |
-| `verifier_leaf.py` | The verifier for an image (`real_verifier`); measures the settlement with it (real and twin) and runs the old-root check |
+| `verifier_leaf.py` | The verifier for an image (`real_verifier`); measures the settlement with it (real and twin), runs V (Q13) through the real `verify_m` leaf on an aggregation receipt (`shared-v`) and runs the old-root check |
 | `regtest_one_batch.py` | Two-phase regtest run with one real receipt |
 | `regtest_all_runs.py` | `live_runs.py`'s regtest scenarios with a real proof in every settlement |
 | `fixtures/receipt-5edc9538/` | The first run's receipt (old inner root), which the verifier must reject |

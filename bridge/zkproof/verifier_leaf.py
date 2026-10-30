@@ -19,6 +19,10 @@ settlement checks up to pi ‖ jd alone above the proof items ‖ verifier main,
   python3 bridge/zkproof/verifier_leaf.py measure     the settlement of an empty batch through the real leaf
                                                  (exact weight) and through the twin leaf executed on a real receipt
                                                  (gsr-net vector runner and gsr-meter) -> measurements/zkproof_v.json
+  python3 bridge/zkproof/verifier_leaf.py shared-v    the shared verifier transaction V (Q13) through its real
+                                                 verify_m leaf on the aggregation receipt of `bridge-host agg-prove`
+                                                 (build/agg-proof), and V with an altered claim, which must fail
+                                                 -> measurements/zkproof_shared_v.json
   python3 bridge/zkproof/verifier_leaf.py old-root    the first run's receipt (inner root 5edc9538) against the old
                                                  verifier, the same verifier with the stock root, and the current one,
                                                  each alone in a leaf -> measurements/zkproof_old_root_check.json
@@ -200,6 +204,45 @@ def measure():
     return out
 
 
+def shared_v(rdir=BUILD / "agg-proof"):
+    """V spends a VSPK through verify_m, built around the verifier for the aggregation image, with the receipt's
+    proof items in the witness: the gsr-net vector runner executes the verifier on the real seal. The journal is
+    h_1 ‖ … ‖ h_m, the claims V certifies; V with one claim altered (its journal digest no longer matches) and with
+    two claims swapped must fail."""
+    receipt = json.loads((rdir / "receipt.json").read_text())
+    seal = (rdir / "seal.bin").read_bytes()
+    stats = json.loads((rdir / "stats.json").read_text())
+    journal = bytes.fromhex(receipt["journal"])
+    hs = [journal[i:i + 32] for i in range(0, len(journal), 32)]
+    img = bytes.fromhex(receipt["claim"]["pre"])
+    gen, vscript, ci = verifier(BridgeStatement(receipt))
+    assert verifier(BridgeStatement(statement_receipt(img, journal)))[1] == vscript, "predicted verifier differs"
+    items = g.build_witness(gen, receipt, seal)
+    out = {"aggregation_image_id": img.hex(), "claims": len(hs), "prove_stats": stats,
+           "verifier": {"bytes": len(vscript), **ci}, "proof_items": len(items), "proof_item_bytes": sum(map(len, items))}
+    covenants.use_shared_verifier(vscript)
+    try:
+        prover = transactions.Prover("zk shared v")
+        w = transactions.Wallet("zk shared v")
+        w.coins.append(transactions.Utxo(sha(b"zk shared v").hex(), 0, 5_000_000, bytes(w.spk)))
+        gv, _ = prover.funding_tx(w, 50_000)
+        cases = {"real": hs, "one claim altered": [sha(hs[0])] + hs[1:], "two claims swapped": hs[::-1]}
+        for label, claims in cases.items():
+            V, spent = prover.verifier_tx(gv, [(h, covenants.CERT_ROOT) for h in claims], w.spk, proof=items)
+            leaf = f"verify{len(hs)}"
+            r = measure_tx(V, spent)
+            row = {"leaf_bytes": len(covenants.v_info(prover.pk).leaves[leaf].script), "weight": V.get_weight(),
+                   "vsize": V.get_vsize(), "gsrnet_vector_runner": r}
+            out[label] = row
+            print(label, json.dumps(row), flush=True)
+    finally:
+        covenants.use_shared_verifier()
+    out["ok"] = "varops" in out["real"]["gsrnet_vector_runner"] and all(
+        out[k]["gsrnet_vector_runner"].get("error") for k in ("one claim altered", "two claims swapped"))
+    (BRIDGE.parent / "measurements/zkproof_shared_v.json").write_text(json.dumps(out, indent=1) + "\n")
+    return out
+
+
 OLD = HERE / "fixtures/receipt-5edc9538"   # the first proof run, made with the ZK-patched checkout
 OLD_ROOT = "5edc9538daecff76cae54c2228303261edeeb93ecb9a5547b250fa2c550a5b01"
 
@@ -243,5 +286,7 @@ if __name__ == "__main__":
         measure()
     elif cmd == "old-root":
         old_root_check()
+    elif cmd == "shared-v":
+        shared_v()
     else:
         sys.exit(__doc__)

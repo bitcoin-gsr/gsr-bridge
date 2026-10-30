@@ -128,21 +128,22 @@ class Prover:
         finalize(tx, spent, funder, 0, feerate, lambda t: None)
         return tx, spent
 
-    def verifier_tx(self, gv_tx, claims, change_spk, feerate=1.0, osig=None):
+    def verifier_tx(self, gv_tx, claims, change_spk, feerate=1.0, osig=None, proof=None):
         """V: G_v's output 0 in, a certificate per claim (h, cert_root) and the change out. osig: the stand-in proof
-        (default: the oracle's signature over the journal digest)."""
+        (default: the oracle's signature over the journal digest). proof: the aggregation receipt's proof items, for
+        V's leaves around the real verifier (covenants.use_shared_verifier)."""
         m = len(claims)
         assert m in covenants.VERIFY_MS, m
         leaf = f"verify{m}"
         vs = utxo_of(gv_tx, 0)
         info = covenants.v_info(self.pk)
-        osig = osig or peg.prove(sha(b"".join(h for h, _ in claims)))
+        bottom = proof if proof is not None else [osig or peg.prove(sha(b"".join(h for h, _ in claims)))]
         tx = mk([(vs, 0xffffffff)], [*[(covenants.CERT_VALUE, covenants.cert_spk(h, r)) for h, r in claims], (0, change_spk)])
         spent = [vs.txout()]
 
         def wit(t):
             psig = sign_schnorr(self.sk, script_sighash(t, spent, 0, info, leaf), aux=bytes(32))
-            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, leaf, osig, psig, *[x for c in claims for x in c],
+            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, leaf, *bottom, psig, *[x for c in claims for x in c],
                                                                  self.pk)
         wit(tx)
         tx.vout[-1].nValue = vs.value - covenants.CERT_VALUE * m - max(int(tx.get_vsize() * feerate) + 1, 200)
