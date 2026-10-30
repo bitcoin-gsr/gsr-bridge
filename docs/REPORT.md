@@ -228,6 +228,11 @@ Derivation: VERIFIER_SIZE §C5.
 - Measured: 64 exits from 4 subtrees in one block.
 - Batched multi-leaf exits are future work (Q11).
 
+**Throughput and users** (`docs/notes/scalability.md`).
+- One bridge does 920–1,840 transfers per block (1.5–3.1 TPS) in 10% of a block: 1.4–2.8× the base layer per unit of block space (derived). Repeat transfers among accounts already changed in the window add no weight.
+- A settlement beats a base-layer payment per transfer above ≈ 600 transfers (derived).
+- The current guest rebuilds the whole tree in each proof (54,300 cycles per account, measured), so one M4 Pro (Metal) carries ≈ 41,000 accounts at a daily settlement (Q12).
+
 **Fee spikes (dim 53).**
 - Smallest balance worth exiting at 500 sat/vB: 344,500 sat at depth 24.
 - No deadline forces exits at high fees.
@@ -383,6 +388,7 @@ python3 runs/live_runs.py regtest             # standard-policy regtest lifecycl
 python3 runs/live_runs.py gsrnet              # operator-gone path on gsr-net
 python3 measure/measure_costs.py             # cost model -> measurements/cost_model.json
 python3 measure/amortize.py                  # derived per-transfer and min-exitable tables -> measurements/amortization.json
+python3 measure/scalability.py               # guest cycles + throughput/users/cadence model -> measurements/scalability.json
 python3 zkproof/regtest_all_runs.py          # the regtest scenarios with a real RISC Zero proof in every settlement (bridge/zkproof/README.md)
 ```
 
