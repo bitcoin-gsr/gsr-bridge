@@ -1,148 +1,148 @@
 {
- "label": "guest cycles measured (bridge-host exec); hours derived with scalability.json's seconds per segment",
- "image_id": "d61af6689097de0e9163fe62a76b7e6b2b7bbb0a9a9a58c550721dc64d78768b",
+ "label": "guest cycles measured (bridge-host exec); DA measured (program output) and S weights measured (gsr consensus, stand-in verifier); hours, machines and transfers per block derived",
+ "image_id": "55377c4d9056f7489a2eaadc96d2db0af270f5edd48b8852cc748f0f93330063",
  "cycles_measured": [
   {
    "case": "D24_N1000_empty",
-   "cycles_user": 53208,
+   "cycles_user": 52947,
    "segments": 1,
    "input_bytes": 150
   },
   {
    "case": "D24_N16000_empty",
-   "cycles_user": 53208,
+   "cycles_user": 52947,
    "segments": 1,
    "input_bytes": 150
   },
   {
    "case": "D24_N100000_empty",
-   "cycles_user": 53208,
+   "cycles_user": 52947,
    "segments": 1,
    "input_bytes": 150
   },
   {
    "case": "D16_base",
-   "cycles_user": 40216,
+   "cycles_user": 40059,
    "segments": 1,
    "input_bytes": 150
   },
   {
    "case": "D16_transfer16",
-   "cycles_user": 6449192,
+   "cycles_user": 6436843,
    "segments": 7,
    "input_bytes": 3947
   },
   {
    "case": "D16_transfer64",
-   "cycles_user": 23590611,
+   "cycles_user": 23554278,
    "segments": 25,
    "input_bytes": 10871
   },
   {
    "case": "D24_base",
-   "cycles_user": 53208,
+   "cycles_user": 52947,
    "segments": 1,
    "input_bytes": 150
   },
   {
    "case": "D24_transfer16",
-   "cycles_user": 7386177,
+   "cycles_user": 7367068,
    "segments": 8,
    "input_bytes": 3947
   },
   {
    "case": "D24_transfer64",
-   "cycles_user": 26346211,
+   "cycles_user": 26289806,
    "segments": 27,
    "input_bytes": 10871
   },
   {
    "case": "D32_base",
-   "cycles_user": 67272,
+   "cycles_user": 66907,
    "segments": 1,
    "input_bytes": 150
   },
   {
    "case": "D32_transfer16",
-   "cycles_user": 8321329,
+   "cycles_user": 8295460,
    "segments": 9,
    "input_bytes": 3947
   },
   {
    "case": "D32_transfer64",
-   "cycles_user": 29172531,
+   "cycles_user": 29096054,
    "segments": 30,
    "input_bytes": 10871
   },
   {
    "case": "D24_N16000_transfer_new16",
-   "cycles_user": 7400019,
+   "cycles_user": 7386434,
    "segments": 8,
    "input_bytes": 3857
   },
   {
    "case": "D24_N16000_withdrawal16",
-   "cycles_user": 5872265,
+   "cycles_user": 5862131,
    "segments": 7,
    "input_bytes": 3121
   },
   {
    "case": "D24_N16000_transfer_new64",
-   "cycles_user": 29508905,
+   "cycles_user": 29464509,
    "segments": 31,
    "input_bytes": 13943
   },
   {
    "case": "D24_N16000_withdrawal64",
-   "cycles_user": 23408355,
+   "cycles_user": 23371790,
    "segments": 24,
    "input_bytes": 10999
   },
   {
    "case": "D24_N16000_transfer64",
-   "cycles_user": 26350673,
+   "cycles_user": 26294268,
    "segments": 27,
    "input_bytes": 10871
   },
   {
    "case": "D24_N16000_deposit8",
-   "cycles_user": 811967,
+   "cycles_user": 809894,
    "segments": 1,
    "input_bytes": 2020
   },
   {
    "case": "D24_N16000_request8",
-   "cycles_user": 3081233,
+   "cycles_user": 3075751,
    "segments": 4,
    "input_bytes": 2758
   },
   {
    "case": "D24_N16000_deposit32",
-   "cycles_user": 3103722,
+   "cycles_user": 3097651,
    "segments": 4,
    "input_bytes": 6820
   },
   {
    "case": "D24_N16000_request32",
-   "cycles_user": 11878095,
+   "cycles_user": 11858566,
    "segments": 13,
    "input_bytes": 9268
   }
  ],
  "cycles_per_item": {
-  "transfer_existing_D16": 357113,
-  "transfer_existing_D24": 395001,
-  "transfer_existing_D32": 434400,
+  "transfer_existing_D16": 356613,
+  "transfer_existing_D24": 394224,
+  "transfer_existing_D32": 433346,
   "empty_batch_by_accounts": {
-   "1000": 53208,
-   "16000": 53208,
-   "100000": 53208
+   "1000": 52947,
+   "16000": 52947,
+   "100000": 52947
   },
-  "transfer_existing_D24_N16000": 410898,
-  "transfer_new": 460602,
-  "withdrawal": 365335,
-  "deposit_new_key": 95490,
-  "request_honoured": 366536
+  "transfer_existing_D24_N16000": 410021,
+  "transfer_new": 459960,
+  "withdrawal": 364785,
+  "deposit_new_key": 95323,
+  "request_honoured": 365951
  },
  "q12_before_after": {
   "per_account_in_tree": {
@@ -151,15 +151,15 @@
   },
   "per_transfer_existing": {
    "before": 379276,
-   "after": 395001
+   "after": 394224
   },
   "per_transfer_new_at_16k_accounts": {
    "before": 4224130,
-   "after": 460602
+   "after": 459960
   },
   "per_withdrawal": {
    "before": 321134,
-   "after": 365335
+   "after": 364785
   },
   "settlement_for_1M_accounts_empty_batch_hours_metal": {
    "before": 579.04,
@@ -167,18 +167,127 @@
   },
   "machine_seconds_per_transfer": {
    "cpu": 37.4,
-   "metal": 15.2
+   "metal": 15.1
   },
   "transfers_per_m4_pro_metal": {
    "per_block": 39,
-   "per_day": 5697
+   "per_day": 5709
   },
   "full_settlement_920_transfers": {
-   "cycles": 363400920,
-   "hours_cpu": 9.57,
-   "hours_metal": 3.88,
+   "cycles": 362686080,
+   "hours_cpu": 9.55,
+   "hours_metal": 3.87,
    "m4_pros_metal_to_settle_every_block": 23
   },
   "accounts_per_m4_pro": "not limited by proving: the witness grows with the batch, not with the tree"
+ },
+ "da_measured": [
+  {
+   "accounts": 16000,
+   "transfers": 920,
+   "recipients": "existing",
+   "da_bytes": 9991,
+   "changed_accounts": 1840,
+   "da_bytes_before_q5": 88324,
+   "bytes_per_existing_account": 5.43
+  },
+  {
+   "accounts": 16000,
+   "transfers": 920,
+   "recipients": "new",
+   "da_bytes": 38905,
+   "changed_accounts": 1840,
+   "da_bytes_before_q5": 88324,
+   "bytes_per_existing_account": 5.29,
+   "bytes_per_new_account": 36.99
+  },
+  {
+   "accounts": 1000000,
+   "transfers": 920,
+   "recipients": "existing",
+   "da_bytes": 11481,
+   "changed_accounts": 1840,
+   "da_bytes_before_q5": 88324,
+   "bytes_per_existing_account": 6.24
+  },
+  {
+   "accounts": 1000000,
+   "transfers": 920,
+   "recipients": "new",
+   "da_bytes": 39629,
+   "changed_accounts": 1840,
+   "da_bytes_before_q5": 88324,
+   "bytes_per_existing_account": 6.11,
+   "bytes_per_new_account": 36.96
+  },
+  {
+   "accounts": 1000000,
+   "transfers": 7225,
+   "recipients": "existing",
+   "da_bytes": 80820,
+   "changed_accounts": 14450,
+   "da_bytes_before_q5": 693604,
+   "bytes_per_existing_account": 5.59
+  }
+ ],
+ "settlement_vs_da": [
+  {
+   "transfers_to_new_accounts": 1,
+   "da_bytes": 42,
+   "weight": 3650,
+   "weight_minus_da": 3608
+  },
+  {
+   "transfers_to_new_accounts": 10,
+   "da_bytes": 381,
+   "weight": 3991,
+   "weight_minus_da": 3610
+  },
+  {
+   "transfers_to_new_accounts": 50,
+   "da_bytes": 1821,
+   "weight": 5431,
+   "weight_minus_da": 3610
+  },
+  {
+   "transfers_to_new_accounts": 100,
+   "da_bytes": 3621,
+   "weight": 7231,
+   "weight_minus_da": 3610
+  },
+  {
+   "transfers_to_new_accounts": 300,
+   "da_bytes": 10826,
+   "weight": 14436,
+   "weight_minus_da": 3610
+  }
+ ],
+ "q5_before_after": {
+  "WU_per_changed_account": {
+   "before": 49,
+   "after_existing": 5.59,
+   "after_new": 36.96,
+   "note": "1 WU per DA byte: S minus its DA varies by 2 WU over 5 settlements (item length prefix)"
+  },
+  "transfers_per_block": {
+   "before": 920,
+   "after_between_existing_accounts": 8066,
+   "after_to_a_new_account": 2093,
+   "measured_full_settlement": {
+    "transfers": 7225,
+    "da_bytes": 80820,
+    "room_WU": 90180
+   }
+  },
+  "WU_per_transfer_full_settlement": {
+   "before": 435,
+   "after_between_existing_accounts": 50,
+   "after_to_a_new_account": 191
+  },
+  "base_layer_payments_per_block": 6493,
+  "m4_pros_metal_to_prove_a_full_block_every_block": {
+   "between_existing_accounts": 203,
+   "to_a_new_account": 62
+  }
  }
 }

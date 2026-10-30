@@ -80,8 +80,8 @@ one transaction can spend it, so `bridge_id` is unique (T2, T8). `T_op`, `T_free
 and `2K` are CSV operands: block-based, `0 < T_op < T_freeze < 2^16`, `2K < 2^16`.
 
 **Genesis.** Output 0 is the head with `seq = 0`; output 1 is an OP_RETURN with
-the initial account leaves (`count u32 ‖ (index ‖ pk ‖ bal ‖ nonce)*`, the §8
-format), so DA replay starts from chain data. Users verify the genesis
+the initial account leaves in the §8 format (every leaf new, against an empty
+tree), so DA replay starts from chain data. Users verify the genesis
 transaction once: out0 is the head form for `H(config)`, the OP_RETURN leaves
 hash to `root`, and their sum equals the head value.
 
@@ -332,8 +332,21 @@ the latest frozen output (G2). Until 2026-10-30 a second, signature-free `exit` 
 ## 8. Data availability (B6, D1–D3)
 
 `da_blob` (in the settlement witness, hashed into T) lists every changed account
-leaf: `count u32 ‖ (index u32 ‖ pk(32) ‖ bal u64 ‖ nonce u32)*` (48 B per changed
-account). The payouts need no DA: they are S's outputs. Replaying genesis, every settlement's `da_blob`, deposit and
+leaf, ascending by index, as a change against its value before the batch (Q5):
+
+```
+da_blob = varint(count) ‖ record*
+record  = varint(index − previous index) ‖ varint(nonce delta << 1 | new) ‖ pk(32) if new ‖ varint(bal)
+```
+
+`varint` is unsigned LEB128; the first record's previous index is 0. `new` is set
+when the slot was empty before the batch; the nonce delta of a new leaf counts
+from 0. A leaf that is not new keeps its key: a credit to a taken slot must name
+the same key, and a leaf never becomes empty again. With balances of 10^4–10^8 sat
+a changed existing account takes about 5.4 B and a new one about 37 B, against
+48 B for either before (measured, `measurements/compact_rollup.json`). Decoding
+needs the leaves as they were, so replay runs in order from genesis. The payouts
+need no DA: they are S's outputs. Replaying genesis, every settlement's `da_blob`, deposit and
 request records (in S's witness) and every exit/split witness reconstructs the
 full tree at any height. Requirement: an archival node that serves witness data.
 

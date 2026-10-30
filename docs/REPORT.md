@@ -114,7 +114,7 @@ Details: `SPEC.md`. Choices: `DECISIONS.md`.
 No deadline forces an exit during a fee spike: the frozen pool, request refunds and deposit refunds have no expiry.
 
 **P3 DA.** Exit data comes from Bitcoin plus the user's seed, plus an archival node:
-- every change to the account tree is in a settlement witness (48 B per changed account, measured);
+- every change to the account tree is in a settlement witness (on branch `scale` diff-encoded: about 5.4 B per changed existing account and 37 B per new one, 48 B before; measured);
 - the genesis leaves are in the genesis OP_RETURN.
 
 The regtest run rebuilt the frozen tree from chain data alone and matched the committed root (`A_da_replay_root_matches: true`, `B` likewise).
@@ -228,10 +228,10 @@ Derivation: VERIFIER_SIZE §C5.
 - Measured: 64 exits from 4 subtrees in one block.
 - Batched multi-leaf exits are future work (Q11).
 
-**Throughput and users** (`docs/notes/scalability.md`).
-- One bridge does 920–1,840 transfers per block (1.5–3.1 TPS) in 10% of a block: 1.4–2.8× the base layer per unit of block space (derived). Repeat transfers among accounts already changed in the window add no weight.
-- A settlement beats a base-layer payment per transfer above ≈ 600 transfers (derived).
-- The current guest rebuilds the whole tree in each proof (54,300 cycles per account, measured), so one M4 Pro (Metal) carries ≈ 41,000 accounts at a daily settlement (Q12).
+**Throughput and users** (`docs/notes/scalability.md`; on branch `scale`, `measurements/compact_rollup.json`).
+- One bridge does 8,066 transfers per block between existing accounts (13.4 TPS) or 2,093 to new accounts, in 10% of a block: 50 WU per transfer against 616 WU for a base-layer payment (derived from measured DA sizes; a settlement of 7,225 transfers measured 80,820 B of DA). Before the diff-encoded DA (Q5): 920–1,840 per block. Repeat transfers among accounts already changed in the window add no weight.
+- A settlement beats a base-layer payment per transfer above ≈ 510–540 transfers (derived).
+- The guest takes only the touched part of the tree (Q12), so the number of accounts does not limit proving: 394k cycles per transfer, 15.1 s on an M4 Pro (Metal), so one M4 Pro proves 39 transfers per block or 5,709 per day; a full block of transfers every block needs ≈ 200 of them (derived). Before Q12 the guest rebuilt the whole tree (54,300 cycles per account): ≈ 41,000 accounts per M4 Pro at a daily settlement.
 
 **Fee spikes (dim 53).**
 - Smallest balance worth exiting at 500 sat/vB: 344,500 sat at depth 24.

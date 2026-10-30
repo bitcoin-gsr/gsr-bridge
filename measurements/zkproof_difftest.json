@@ -1,5 +1,5 @@
 {
- "image_id": "d61af6689097de0e9163fe62a76b7e6b2b7bbb0a9a9a58c550721dc64d78768b",
+ "image_id": "55377c4d9056f7489a2eaadc96d2db0af270f5edd48b8852cc748f0f93330063",
  "all_ok": true,
  "cases": [
   {
@@ -10,10 +10,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 710834,
+   "cycles_user": 710957,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.059363792,
+   "execute_seconds": 0.061229584,
    "ok": true
   },
   {
@@ -26,10 +26,10 @@
    "honoured": [
     true
    ],
-   "cycles_user": 364366,
+   "cycles_user": 363664,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.047633666,
+   "execute_seconds": 0.04376525,
    "ok": true
   },
   {
@@ -40,10 +40,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 62524,
+   "cycles_user": 62531,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.046755791,
+   "execute_seconds": 0.038191458,
    "ok": true
   },
   {
@@ -54,10 +54,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 62524,
+   "cycles_user": 62531,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.046605625,
+   "execute_seconds": 0.034903,
    "ok": true
   },
   {
@@ -68,10 +68,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 62524,
+   "cycles_user": 62531,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.040555209,
+   "execute_seconds": 0.0365545,
    "ok": true
   },
   {
@@ -102,10 +102,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 337011,
+   "cycles_user": 336369,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.054414875,
+   "execute_seconds": 0.045276791,
    "ok": true
   },
   {
@@ -118,10 +118,10 @@
    "honoured": [
     true
    ],
-   "cycles_user": 370153,
+   "cycles_user": 369468,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.041374958,
+   "execute_seconds": 0.042581959,
    "ok": true
   },
   {
@@ -134,10 +134,10 @@
    "honoured": [
     true
    ],
-   "cycles_user": 693327,
+   "cycles_user": 692472,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.053773375,
+   "execute_seconds": 0.051274959,
    "ok": true
   },
   {
@@ -148,10 +148,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 362896,
+   "cycles_user": 361714,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.043782208,
+   "execute_seconds": 0.043593917,
    "ok": true
   },
   {
@@ -164,10 +164,10 @@
    "honoured": [
     true
    ],
-   "cycles_user": 368853,
+   "cycles_user": 368168,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.063676292,
+   "execute_seconds": 0.041936208,
    "ok": true
   },
   {
@@ -184,10 +184,10 @@
     false,
     false
    ],
-   "cycles_user": 7758826,
+   "cycles_user": 7758268,
    "cycles_total": 8388608,
    "segments": 8,
-   "execute_seconds": 0.461500208,
+   "execute_seconds": 0.33396875,
    "ok": true
   },
   {
@@ -198,10 +198,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 20541609,
+   "cycles_user": 20532116,
    "cycles_total": 22020096,
    "segments": 21,
-   "execute_seconds": 1.520195083,
+   "execute_seconds": 1.203275584,
    "ok": true
   },
   {
@@ -212,10 +212,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 396672,
+   "cycles_user": 395968,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.069884708,
+   "execute_seconds": 0.05258925,
    "ok": true
   },
   {

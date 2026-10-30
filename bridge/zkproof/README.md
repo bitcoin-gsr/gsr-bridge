@@ -62,7 +62,7 @@ Only the gsr-net run keeps the stand-in: a real settlement does not fit gsr-net'
 |---|---|
 | Differential test (`difftest.py`, native run vs guest executor) | **37/37 pass** (branch `scale`, Q12 input):<br>• 15 valid batches: the guest's journal equals the native pi;<br>• 10 invalid batches: both reject;<br>• 10 witnesses only a dishonest prover could give: both reject;<br>• 2 witnesses both accept but that change `old_root`, so the settle leaf refuses them. |
 | Guest cycles | 672,293 for the lifecycle batch S1; 7.5 M (8 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests; 20.6 M (21 segments) for 70 withdrawals. About 0.32 M per BIP 340 verification. |
-| Image ID | `d61af6689097de0e9163fe62a76b7e6b2b7bbb0a9a9a58c550721dc64d78768b` on branch `scale` (Q12: the input is the touched part of the tree). On `main`: `2f5b61b0…6886` (D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
+| Image ID | `55377c4d9056f7489a2eaadc96d2db0af270f5edd48b8852cc748f0f93330063` on branch `scale` (Q5: diff-encoded DA); before it, `d61af668…768b` (Q12: the input is the touched part of the tree). On `main`: `2f5b61b0…6886` (D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
 | Old root (`verifier_leaf.py old-root` → `measurements/zkproof_old_root_check.json`) | The first run's receipt (2026-10-20, root `5edc9538`, kept in `fixtures/receipt-5edc9538/`), each verifier alone in a leaf: it passes the old verifier (control: 1,851,205,189 varops) and fails both the same verifier with only the root changed and the current one, at the output-globals check early in the verifier (`OP_VERIFY`). |
 
 ## How the proof is bound to the settlement
@@ -102,7 +102,7 @@ Still assumed: the same toolchain (`rust-toolchain.toml`, the RISC Zero toolchai
 
 | File | |
 |---|---|
-| `core/src/lib.rs` | The program (`run_program`): account sum tree, transfers, withdrawals, requests, deposits, payouts (`wd_hash`), DA blob, T_rest, th, pi; input parser. |
+| `core/src/lib.rs` | The program (`run_program`): account sum tree, transfers, withdrawals, requests, deposits, payouts (`wd_hash`), DA blob (diff-encoded, SPEC §8), T_rest, th, pi; input parser. |
 | `core/examples/ledger.rs` | Native run: prints T_rest, th, pi, the DA blob and the request results. `ledger.py::run_program` calls it (and builds it on first use). |
 | `methods/guest` | The guest: `journal(input)` (= pi of one batch) → `commit_slice`. |
 | `methods/build.rs`, `remap-rustc.sh`, `guest/vendor/` | Reproducible image ID (above). |

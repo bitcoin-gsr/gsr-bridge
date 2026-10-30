@@ -29,7 +29,7 @@ own. Numbers are estimates unless marked *measured*.
 | Module | On-chain WU per payment | What users carry | Exit after a freeze |
 |---|---:|---|---|
 | Account rollup (*measured*) | 2 × 49; 0 for repeat payments | Keys | Script exit, 2,753 WU, parallel |
-| Compact rollup (diff-encoded data) | ≈ 2 × 12; 0 for repeats | Keys | Same as accounts |
+| Compact rollup (*measured*) | 2 × 5.6, or 5.6 + 37 to a new account; 0 for repeats | Keys | Same as accounts |
 | Notes (join-split, nullifiers) | 16–32 | Notes and paths, ≈ 0.5 kB each; sender delivers | Script `note_exit` (≈ 6 kWU, ≈ 60 per block), or `rescue` |
 | Shielded CSV | 64 per transaction (batched; can pay many) | State, recursive proof (tens to hundreds of kB), nullifier index | `rescue` only |
 | Intmax2 style | ≈ 4 per sender, plus 32 B per block | Balance proof; signs the root after its inclusion proof | `rescue` only |
@@ -39,17 +39,18 @@ own. Numbers are estimates unless marked *measured*.
 - **Notes and Shielded CSV buy privacy, not bytes.**
 - **Exits differ by module.** The bridge is generic, its exit guarantee is not: it is only as strong as the
   module's on-chain data.
-- **The fixed cost dominates.** At about 24 WU per payment, the 306,605 WU verifier (77% of a full
+- **The fixed cost dominates.** At about 11 WU per payment, the 306,605 WU verifier (77% of a full
   settlement) is most of the cost. Q13–Q15 address it.
+- **Proving is the next limit.** A transfer is 394k cycles, 15 s on an M4 Pro with Metal, so a full block
+  (8,066 transfers) every block needs about 200 of them (*measured* cycles, derived machines).
 
 ## Build order
 
 1. **Module boundary** (done). The framework is `covlib.py`, `covenants.py`, `peg.py` and `transactions.py`. The
    account rollup is `accounts.py` plus `zkproof/core`. Every leaf script is byte-identical to before.
-2. **Compact rollup.**
-   - Q12: a guest that takes only the touched leaves.
-   - Q5: diff-encoded data.
-   - Measure both against `measurements/scalability.json`.
+2. **Compact rollup** (done, `measurements/compact_rollup.json`).
+   - Q12: the guest takes only the touched leaves; cycles no longer grow with the number of accounts.
+   - Q5: diff-encoded data; 920 → 8,066 transfers per block for one bridge.
 3. **Q13**, the shared verifier.
 4. **`rescue`, then a second module**, Intmax2 style or notes.
    - Notes would follow Ekrem's `sha256-notes` branch: join-split 148k cycles, 26 s on the CPU (*measured*
