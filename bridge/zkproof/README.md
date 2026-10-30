@@ -60,9 +60,9 @@ Only the gsr-net run keeps the stand-in: a real settlement does not fit gsr-net'
 
 | | Result |
 |---|---|
-| Differential test (`difftest.py`, native run vs guest executor) | **47/47 pass** (branch `scale`):<br>• 19 valid batches: the guest's journal equals the native pi;<br>• 16 invalid batches, 6 of them against the batch signature check (one bad signature among 12, two swapped, s = n, r = 0, r = p, a bad withdrawal signature): both reject, with the same reason;<br>• 10 witnesses only a dishonest prover could give: both reject;<br>• 2 witnesses both accept but that change `old_root`, so the settle leaf refuses them. |
-| Guest cycles | 4.8 M (5 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests (7.5 M before the batch signature check); 7.8 M (8 segments) for 70 withdrawals (20.6 M). A transfer between distinct accounts of a 16,000-account tree: 361k in a batch of 16, 296k in a batch of 1,024 (459k and 468k before; `measure/batch_verify.py`). A request's signature is still checked alone, ≈ 0.32 M. |
-| Image ID | `c4124b5e400ea080f8ab74cfa5f08f32b1ca3de69e459e510c1046f6364eaf0d` on branch `scale` (batch signature check); before it, `55377c4d…0063` (Q5: diff-encoded DA) and `d61af668…768b` (Q12: the input is the touched part of the tree). On `main`: `2f5b61b0…6886` (D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
+| Differential test (`difftest.py`, native run vs guest executor) | **55/55 pass** (branch `scale`):<br>• 35 recorded and synthetic batches: for a valid one the guest's journal equals the native pi; an invalid one both reject, with the same reason (6 of them against the batch signature check: one bad signature among 12, two swapped, s = n, r = 0, r = p, a bad withdrawal signature);<br>• 10 witnesses only a dishonest prover could give: both reject;<br>• 8 sets of lift_x hints for a valid batch: the honest ones and a surplus one pass; odd y for R or P, y off the curve, two swapped, one missing or none make the guest reject;<br>• 2 witnesses both accept but that change `old_root`, so the settle leaf refuses them. |
+| Guest cycles | 2.5 M (3 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests (7.5 M before the batch signature check); 3.1 M (4 segments) for 70 withdrawals (20.6 M). A transfer between distinct accounts of a 16,000-account tree: 108k in a batch of 16, 54k in a batch of 1,024 (459k and 468k before the batch check; `measure/guest_cycles.py` has every stage). A request's signature is still checked alone, ≈ 0.28 M. |
+| Image ID | `afa398087f61f5f4641858eddd130de194ecdca597742ce85d6af3e583dd2e04` on branch `scale` (level-by-level tree root, lift_x hints, in-place MSM); before it, `c4124b5e…af0d` (batch signature check), `55377c4d…0063` (Q5: diff-encoded DA) and `d61af668…768b` (Q12: the input is the touched part of the tree). On `main`: `2f5b61b0…6886` (D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
 | Old root (`verifier_leaf.py old-root` → `measurements/zkproof_old_root_check.json`) | The first run's receipt (2026-10-20, root `5edc9538`, kept in `fixtures/receipt-5edc9538/`), each verifier alone in a leaf: it passes the old verifier (control: 1,851,205,189 varops) and fails both the same verifier with only the root changed and the current one, at the output-globals check early in the verifier (`OP_VERIFY`). |
 
 ## How the proof is bound to the settlement
@@ -104,9 +104,9 @@ Still assumed: the same toolchain (`rust-toolchain.toml`, the RISC Zero toolchai
 |---|---|
 | `core/src/lib.rs` | The program (`run_program`): account sum tree, transfers, withdrawals, requests, deposits, payouts (`wd_hash`), DA blob (diff-encoded, SPEC §8), T_rest, th, pi; input parser. |
 | `core/examples/ledger.rs` | Native run: prints T_rest, th, pi, the DA blob and the request results. `ledger.py::run_program` calls it (and builds it on first use). |
-| `methods/guest` | The guest: `journal(input)` (= pi of one batch) → `commit_slice`. |
+| `methods/guest` | The guest: `journal(input, hints)` (= pi of one batch) → `commit_slice`. |
 | `methods/build.rs`, `remap-rustc.sh`, `guest/vendor/` | Reproducible image ID (above). |
-| `host/src/main.rs` | `bridge-host id \| exec <input> \| prove <input> <out>`. `prove` runs segments → lift/join → `identity_sha256_padded`, verifies natively, and writes `receipt.json`, `seal.bin`, `journal.bin` and `stats.json`. |
+| `host/src/main.rs` | `bridge-host id \| exec <input> [hints] \| hints <input> \| prove <input> <out>`. `exec` and `prove` compute the lift_x hints natively. `prove` runs segments → lift/join → `identity_sha256_padded`, verifies natively, and writes `receipt.json`, `seal.bin`, `journal.bin` and `stats.json`. |
 | `difftest.py` | Differential test: native run against the guest (executor) → `measurements/zkproof_difftest.json` |
 | `verifier_leaf.py` | The verifier for an image (`real_verifier`); measures the settlement with it (real and twin) and runs the old-root check |
 | `regtest_one_batch.py` | Two-phase regtest run with one real receipt |
@@ -168,6 +168,13 @@ on RISC Zero's accelerated affine points in the guest and k256 natively). A batc
 with probability about 2^-127 for each input the prover tries. A failing batch is rejected and names the first
 signature that fails alone, as before. Requests keep the single check, since each is honoured or rejected by
 itself.
+
+**lift_x hints.** The host runs the batch natively first (`bridge_core::hints`) and passes the y coordinate of every
+point the batch check lifts (each signature's R, each key's P at first use) as a second input frame. The guest checks
+y < p, y even and y² = x³ + 7 instead of taking a square root. x has exactly one such y, so a wrong hint can only make
+the guest reject. With the level-by-level tree root (`AccountTree::root` hashes the touched part once) and in-place
+point additions, a transfer costs 54k cycles in a batch of 1,024 instead of 296k
+(`docs/notes/decisions-autonomous-run.md`, section 1).
 
 ## What remains
 

@@ -1,5 +1,5 @@
 {
- "image_id": "c4124b5e400ea080f8ab74cfa5f08f32b1ca3de69e459e510c1046f6364eaf0d",
+ "image_id": "afa398087f61f5f4641858eddd130de194ecdca597742ce85d6af3e583dd2e04",
  "all_ok": true,
  "cases": [
   {
@@ -10,10 +10,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 979357,
-   "cycles_total": 1114112,
-   "segments": 2,
-   "execute_seconds": 0.048582333,
+   "cycles_user": 558613,
+   "cycles_total": 1048576,
+   "segments": 1,
+   "execute_seconds": 0.03612,
    "ok": true
   },
   {
@@ -26,10 +26,10 @@
    "honoured": [
     true
    ],
-   "cycles_user": 364976,
+   "cycles_user": 337636,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.038087,
+   "execute_seconds": 0.034742916,
    "ok": true
   },
   {
@@ -40,10 +40,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 60189,
+   "cycles_user": 54575,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.030620875,
+   "execute_seconds": 0.027552042,
    "ok": true
   },
   {
@@ -54,10 +54,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 60189,
+   "cycles_user": 54575,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.030269208,
+   "execute_seconds": 0.027935667,
    "ok": true
   },
   {
@@ -68,10 +68,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 60189,
+   "cycles_user": 54575,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.030865417,
+   "execute_seconds": 0.0273705,
    "ok": true
   },
   {
@@ -102,10 +102,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 743926,
+   "cycles_user": 477823,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.043341667,
+   "execute_seconds": 0.03387375,
    "ok": true
   },
   {
@@ -118,10 +118,10 @@
    "honoured": [
     true
    ],
-   "cycles_user": 360721,
+   "cycles_user": 333422,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.038431042,
+   "execute_seconds": 0.034591542,
    "ok": true
   },
   {
@@ -134,10 +134,10 @@
    "honoured": [
     true
    ],
-   "cycles_user": 1095854,
-   "cycles_total": 1310720,
-   "segments": 2,
-   "execute_seconds": 0.050293792,
+   "cycles_user": 767955,
+   "cycles_total": 1048576,
+   "segments": 1,
+   "execute_seconds": 0.040934333,
    "ok": true
   },
   {
@@ -148,10 +148,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 765000,
+   "cycles_user": 473166,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.042574333,
+   "execute_seconds": 0.034001667,
    "ok": true
   },
   {
@@ -164,10 +164,10 @@
    "honoured": [
     true
    ],
-   "cycles_user": 364288,
+   "cycles_user": 334139,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.038346583,
+   "execute_seconds": 0.034468625,
    "ok": true
   },
   {
@@ -178,10 +178,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 26323,
+   "cycles_user": 26000,
    "cycles_total": 65536,
    "segments": 1,
-   "execute_seconds": 0.029045625,
+   "execute_seconds": 0.026913375,
    "ok": true
   },
   {
@@ -192,10 +192,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 26323,
+   "cycles_user": 26000,
    "cycles_total": 65536,
    "segments": 1,
-   "execute_seconds": 0.029451292,
+   "execute_seconds": 0.02690575,
    "ok": true
   },
   {
@@ -212,10 +212,10 @@
     false,
     false
    ],
-   "cycles_user": 4799099,
-   "cycles_total": 5242880,
-   "segments": 5,
-   "execute_seconds": 0.111321708,
+   "cycles_user": 2485202,
+   "cycles_total": 3145728,
+   "segments": 3,
+   "execute_seconds": 0.074383875,
    "ok": true
   },
   {
@@ -226,10 +226,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 7810008,
-   "cycles_total": 8388608,
-   "segments": 8,
-   "execute_seconds": 0.148084792,
+   "cycles_user": 3101753,
+   "cycles_total": 3407872,
+   "segments": 4,
+   "execute_seconds": 0.0752065,
    "ok": true
   },
   {
@@ -240,10 +240,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 795971,
+   "cycles_user": 480634,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.044039792,
+   "execute_seconds": 0.034085375,
    "ok": true
   },
   {
@@ -254,10 +254,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 1973679,
-   "cycles_total": 2162688,
-   "segments": 3,
-   "execute_seconds": 0.061254083,
+   "cycles_user": 900983,
+   "cycles_total": 1048576,
+   "segments": 1,
+   "execute_seconds": 0.041839125,
    "ok": true
   },
   {
@@ -268,10 +268,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 2035077,
-   "cycles_total": 2228224,
-   "segments": 3,
-   "execute_seconds": 0.064053083,
+   "cycles_user": 916427,
+   "cycles_total": 1048576,
+   "segments": 1,
+   "execute_seconds": 0.042134459,
    "ok": true
   },
   {
@@ -525,8 +525,72 @@
    "ok": true
   },
   {
-   "case": "BOUND a sibling left out, old_value lowered by its sum",
+   "case": "HINT the honest hints",
    "input": "case45.bin",
+   "native": true,
+   "guest": true,
+   "guest_error": "",
+   "ok": true
+  },
+  {
+   "case": "HINT a surplus hint after the last",
+   "input": "case46.bin",
+   "native": true,
+   "guest": true,
+   "guest_error": "",
+   "ok": true
+  },
+  {
+   "case": "HINT R's hint with the odd y (p - y)",
+   "input": "case47.bin",
+   "native": true,
+   "guest": false,
+   "guest_error": "Guest panicked: rejected: bad signature",
+   "ok": true
+  },
+  {
+   "case": "HINT the key's hint with the odd y (p - y)",
+   "input": "case48.bin",
+   "native": true,
+   "guest": false,
+   "guest_error": "Guest panicked: rejected: bad signature",
+   "ok": true
+  },
+  {
+   "case": "HINT a hint off the curve (y + 2)",
+   "input": "case49.bin",
+   "native": true,
+   "guest": false,
+   "guest_error": "Guest panicked: rejected: bad signature",
+   "ok": true
+  },
+  {
+   "case": "HINT two hints swapped",
+   "input": "case50.bin",
+   "native": true,
+   "guest": false,
+   "guest_error": "Guest panicked: rejected: bad signature",
+   "ok": true
+  },
+  {
+   "case": "HINT the last hint missing",
+   "input": "case51.bin",
+   "native": true,
+   "guest": false,
+   "guest_error": "Guest panicked: rejected: bad signature",
+   "ok": true
+  },
+  {
+   "case": "HINT no hints",
+   "input": "case52.bin",
+   "native": true,
+   "guest": false,
+   "guest_error": "Guest panicked: rejected: bad signature",
+   "ok": true
+  },
+  {
+   "case": "BOUND a sibling left out, old_value lowered by its sum",
+   "input": "case53.bin",
    "native": true,
    "guest": true,
    "old_root_differs": true,
@@ -534,7 +598,7 @@
   },
   {
    "case": "BOUND a touched balance raised by 1 (with old_value)",
-   "input": "case46.bin",
+   "input": "case54.bin",
    "native": true,
    "guest": true,
    "old_root_differs": true,

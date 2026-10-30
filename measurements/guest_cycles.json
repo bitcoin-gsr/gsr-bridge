@@ -1,0 +1,152 @@
+{
+ "label": "guest cycles (bridge-host exec, executor) on identical inputs; per transfer = (batch - empty) / m",
+ "stages": [
+  "before-batch",
+  "batch-check",
+  "lazy-root",
+  "hints"
+ ],
+ "image_ids": {
+  "before-batch": "55377c4d9056f7489a2eaadc96d2db0af270f5edd48b8852cc748f0f93330063",
+  "batch-check": "c4124b5e400ea080f8ab74cfa5f08f32b1ca3de69e459e510c1046f6364eaf0d",
+  "lazy-root": "51c86a9f73f3345776901d1685176ba1960350e144a38e8fe6ed5468f597afe8",
+  "hints": "afa398087f61f5f4641858eddd130de194ecdca597742ce85d6af3e583dd2e04"
+ },
+ "empty_batch": {
+  "before-batch": 52949,
+  "batch-check": 51302,
+  "lazy-root": 49060,
+  "hints": 49218
+ },
+ "by_batch_size": [
+  {
+   "transfers": 16,
+   "before-batch": {
+    "cycles": 7399073,
+    "per_transfer": 459133
+   },
+   "batch-check": {
+    "cycles": 5826910,
+    "per_transfer": 360976
+   },
+   "lazy-root": {
+    "cycles": 3309751,
+    "per_transfer": 203793
+   },
+   "hints": {
+    "cycles": 1779832,
+    "per_transfer": 108163
+   }
+  },
+  {
+   "transfers": 64,
+   "before-batch": {
+    "cycles": 29477645,
+    "per_transfer": 459761
+   },
+   "batch-check": {
+    "cycles": 20430862,
+    "per_transfer": 318431
+   },
+   "lazy-root": {
+    "cycles": 9988569,
+    "per_transfer": 155305
+   },
+   "hints": {
+    "cycles": 4856042,
+    "per_transfer": 75107
+   }
+  },
+  {
+   "transfers": 256,
+   "before-batch": {
+    "cycles": 118698523,
+    "per_transfer": 463459
+   },
+   "batch-check": {
+    "cycles": 77414438,
+    "per_transfer": 302200
+   },
+   "lazy-root": {
+    "cycles": 34675631,
+    "per_transfer": 135260
+   },
+   "hints": {
+    "cycles": 15763561,
+    "per_transfer": 61384
+   }
+  },
+  {
+   "transfers": 1024,
+   "before-batch": {
+    "cycles": 478868292,
+    "per_transfer": 467593
+   },
+   "batch-check": {
+    "cycles": 303392810,
+    "per_transfer": 296232
+   },
+   "lazy-root": {
+    "cycles": 128507412,
+    "per_transfer": 125448
+   },
+   "hints": {
+    "cycles": 55515685,
+    "per_transfer": 54166
+   }
+  }
+ ],
+ "profile_hints_256_transfers": {
+  "total_cycles": 16833201,
+  "top": {
+   "<bridge_core::ec::Pt>": {
+    "flat": 4077985,
+    "cum": 6156035
+   },
+   "memcpy": {
+    "flat": 4055218,
+    "cum": 4334982
+   },
+   "bridge_core": {
+    "flat": 2374358,
+    "cum": 16722356
+   },
+   "sha2::sha256": {
+    "flat": 1420091,
+    "cum": 1443724
+   },
+   "[PageIn]": {
+    "flat": 744608,
+    "cum": 744608
+   },
+   "<bridge_core::AccountTree>": {
+    "flat": 544164,
+    "cum": 2497800
+   },
+   "<digest::core_api::ct_variable::CtVariableCoreWrapper<sha2::core_api::Sha256VarCore, typen": {
+    "flat": 494090,
+    "cum": 1658319
+   },
+   "<k256::arithmetic::affine::AffinePoint as elliptic_curve::sec1::ToEncodedPoint<k256::Secp2": {
+    "flat": 458109,
+    "cum": 626498
+   },
+   "<bridge_core::Lift>": {
+    "flat": 453120,
+    "cum": 818079
+   },
+   "[PageOut]": {
+    "flat": 325060,
+    "cum": 325060
+   },
+   "memset": {
+    "flat": 311258,
+    "cum": 311941
+   },
+   "<alloc::collections::btree::map::BTreeMap<u32, bridge_core::Leaf>>": {
+    "flat": 261227,
+    "cum": 447652
+   }
+  }
+ }
+}
