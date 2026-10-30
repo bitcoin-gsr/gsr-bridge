@@ -29,7 +29,7 @@ The code is split into a framework, the BTC peg, and one side-system module, the
 
 | Runs (`runs/`) | What it does |
 |---|---|
-| `test_offline.py` | 72 consensus cases (lifecycle, attacks, review regressions, positive controls, the shared verifier) and 6 program checks → `measurements/offline_lifecycle.json` |
+| `test_offline.py` | 82 consensus cases (lifecycle, attacks, review regressions, positive controls, the shared verifier, rescue) and 6 program checks → `measurements/offline_lifecycle.json` |
 | `live_runs.py` | `regtest`: full lifecycle, fallback, censorship-forced freeze, attacks, reorg, mass exit. `gsrnet`: the operator-gone path on gsr-net |
 
 | Measurements (`measure/`) | What it does |

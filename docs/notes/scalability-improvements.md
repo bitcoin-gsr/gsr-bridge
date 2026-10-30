@@ -9,8 +9,8 @@ What branch `scale` changed against `main`, the simple showcase bridge, and what
 | | `main` | `scale` | Label |
 |---|---|---|---|
 | Guest cost per account in the tree | 54,300 cycles; an empty batch at 1M accounts ≈ 579 Metal-hours | 0; an empty batch is 51k cycles at 1k, 16k or 100k accounts | measured |
-| Transfer to a new account (16k accounts) | 4.2M cycles | 304k cycles | measured |
-| Transfer between distinct accounts, batch of 1,024 | 468k cycles | 296k cycles | measured, same inputs |
+| Transfer to a new account (16k accounts) | 4.2M cycles | 64.6k cycles | measured |
+| Transfer between distinct accounts, batch of 1,024 | 468k cycles | 54k cycles | measured, same inputs |
 | On-chain data per changed account | 48 B | 5.6 B existing, 37 B new | measured |
 | Transfers per 400 kWU settlement | 920 | 8,066 | derived |
 | Transfers per block, one settlement filling the block | ≈ 37,600 (data only; the whole-tree guest could not prove them) | ≈ 329,000 (≈ 549 TPS, 12 WU per transfer all-in) | derived |
@@ -45,28 +45,38 @@ A base-layer payment is 616 WU; L1 carries 6,493 per block (10.8 TPS).
 8. **Batch signature check** (9c95028). Transfer and withdrawal signatures are checked with one BIP 340 batch
    equation (Pippenger, RISC Zero's accelerated points): −37% per transfer at a batch of 1,024; 70 withdrawals take
    7.8M cycles instead of 20.6M (`measurements/batch_verify.json`).
+9. **Guest cycles** (cd09afb, `measurements/guest_cycles.json`). The tree root is hashed once, level by level,
+   instead of a path per update; the host passes the y of every lifted point, so the guest checks the curve
+   equation instead of a square root; point additions write in place. 296k → 54k cycles per transfer.
+10. **Q13 aggregation guest** (d0d9a5c). V ran with the real verifier on a real aggregation receipt of two
+    settlements: 307,896 WU, passes consensus.
+11. **Rescue** (5ec62ce, SPEC §7.4, `measurements/rescue.json`). After a freeze anyone with a proof settles signed
+    withdrawals on the frozen pool: 175 WU per exit, 1M accounts in ≈ 48 blocks instead of 690.
+12. **Caps** (dce70bd). 256 deposits and 256 requests per settlement instead of 32; forcing a freeze by request
+    spam costs ≈ 3.7 BTC of bonds instead of 0.46. One V also covers consecutive settlements of one bridge (Q14).
 
 ## Provers scale with the load
 
-A transfer costs 11.4 s on an M4 Pro with Metal, so one machine proves about 7,600 transfers a day (derived). The
+A transfer costs 2.1 s on an M4 Pro with Metal, so one machine proves about 41,500 transfers a day (derived). The
 number of provers follows the sustained transfer rate, not the number of accounts or the block size:
 
 | Sustained load | M4 Pros (Metal) |
 |---|---:|
-| 100,000 transfers a day | ≈ 13 |
-| 1 TPS (86,400 a day) | ≈ 11 |
-| About today's L1 volume, 500,000 a day (estimated volume) | ≈ 66 |
-| L1 parity, 10.8 TPS | ≈ 123 |
-| 100 TPS | ≈ 1,140 |
-| One bridge filling every block, 549 TPS | ≈ 6,240 |
+| 100,000 transfers a day | ≈ 3 |
+| 1 TPS (86,400 a day) | ≈ 2 |
+| About today's L1 volume, 500,000 a day (estimated volume) | ≈ 12 |
+| L1 parity, 10.8 TPS | ≈ 23 |
+| 100 TPS | ≈ 210 |
+| One bridge filling every block, 549 TPS | ≈ 1,140 |
 
 - **Cadence does not change the compute.** A daily settlement spreads the same proving over the day; it smooths
   peaks, it does not save machines.
-- **Hardware cost per transfer** is about $0.0002 (estimated: a $1,400 Mac mini over three years), small next to an
-  L1 fee. The machine count is a question of scale of operation, not of cost per payment.
-- **The number should keep falling.** In the guest, the tree's Merkle paths are 58% of the cycles and the lift_x
-  square roots 18% (profile at 256 transfers); another 1.5–2× seems plausible (estimated). NVIDIA GPUs with RISC
-  Zero's CUDA prover, or a proving market, are several times faster per machine (estimated, not measured).
+- **Hardware cost per transfer** is about $0.00003 (estimated: a $1,400 Mac mini over three years), small next to
+  an L1 fee. The machine count is a question of scale of operation, not of cost per payment.
+- **The number can still fall.** In the guest, point additions of the batch check are 33% of the cycles and copies
+  23% (profile at 256 transfers); GLV and a copy-free point addition might give another 1.3× (estimated). NVIDIA
+  GPUs with RISC Zero's CUDA prover, or a proving market, are several times faster per machine (estimated, not
+  measured).
 
 ## Not scaled yet
 
@@ -77,5 +87,5 @@ number of provers follows the sustained transfer rate, not the number of account
 - **Older measurement files** (`cost_model.json` and others) predate the 32-byte config growth of Q13, so their
   settlement weights are about 32 WU low.
 
-**Tests on `scale`:** offline suite 72 cases (62 on `main`), difftest 47/47, regtest lifecycle with DA replay from
-chain data.
+**Tests on `scale`:** offline suite 82 consensus cases (62 on `main`) and 6 program checks, difftest 55/55, regtest
+lifecycle with DA replay from chain data.
