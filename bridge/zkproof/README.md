@@ -60,9 +60,9 @@ Only the gsr-net run keeps the stand-in: a real settlement does not fit gsr-net'
 
 | | Result |
 |---|---|
-| Differential test (`difftest.py`, native run vs guest executor) | **37/37 pass** (branch `scale`, Q12 input):<br>• 15 valid batches: the guest's journal equals the native pi;<br>• 10 invalid batches: both reject;<br>• 10 witnesses only a dishonest prover could give: both reject;<br>• 2 witnesses both accept but that change `old_root`, so the settle leaf refuses them. |
-| Guest cycles | 672,293 for the lifecycle batch S1; 7.5 M (8 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests; 20.6 M (21 segments) for 70 withdrawals. About 0.32 M per BIP 340 verification. |
-| Image ID | `55377c4d9056f7489a2eaadc96d2db0af270f5edd48b8852cc748f0f93330063` on branch `scale` (Q5: diff-encoded DA); before it, `d61af668…768b` (Q12: the input is the touched part of the tree). On `main`: `2f5b61b0…6886` (D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
+| Differential test (`difftest.py`, native run vs guest executor) | **47/47 pass** (branch `scale`):<br>• 19 valid batches: the guest's journal equals the native pi;<br>• 16 invalid batches, 6 of them against the batch signature check (one bad signature among 12, two swapped, s = n, r = 0, r = p, a bad withdrawal signature): both reject, with the same reason;<br>• 10 witnesses only a dishonest prover could give: both reject;<br>• 2 witnesses both accept but that change `old_root`, so the settle leaf refuses them. |
+| Guest cycles | 4.8 M (5 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests (7.5 M before the batch signature check); 7.8 M (8 segments) for 70 withdrawals (20.6 M). A transfer between distinct accounts of a 16,000-account tree: 361k in a batch of 16, 296k in a batch of 1,024 (459k and 468k before; `measure/batch_verify.py`). A request's signature is still checked alone, ≈ 0.32 M. |
+| Image ID | `c4124b5e400ea080f8ab74cfa5f08f32b1ca3de69e459e510c1046f6364eaf0d` on branch `scale` (batch signature check); before it, `55377c4d…0063` (Q5: diff-encoded DA) and `d61af668…768b` (Q12: the input is the touched part of the tree). On `main`: `2f5b61b0…6886` (D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
 | Old root (`verifier_leaf.py old-root` → `measurements/zkproof_old_root_check.json`) | The first run's receipt (2026-10-20, root `5edc9538`, kept in `fixtures/receipt-5edc9538/`), each verifier alone in a leaf: it passes the old verifier (control: 1,851,205,189 varops) and fails both the same verifier with only the root changed and the current one, at the output-globals check early in the verifier (`OP_VERIFY`). |
 
 ## How the proof is bound to the settlement
@@ -160,6 +160,14 @@ only splits the owner's balance over two leaves: exits sign `bal ‖ nonce`, rev
 name their account index (SPEC §4.5).
 
 Python exceptions (KeyError, overflow) are rejections in the guest. BIP 340 is written out on k256 arithmetic, because k256's `schnorr::Signature` also rejects r = 0 and s = 0, which BIP 340 allows.
+
+**Batch signature check.** Transfer and withdrawal signatures are checked together after their loops
+(`verify_schnorr_batch`): with a_1 = 1 and 128-bit a_i from a hash of every (key, message, signature), one
+multi-scalar multiplication checks (Σ a_i s_i)·G − Σ a_i·R_i − Σ a_i e_i·P_i = 0, with one term per key (Pippenger,
+on RISC Zero's accelerated affine points in the guest and k256 natively). A batch with an invalid signature passes
+with probability about 2^-127 for each input the prover tries. A failing batch is rejected and names the first
+signature that fails alone, as before. Requests keep the single check, since each is honoured or rejected by
+itself.
 
 ## What remains
 

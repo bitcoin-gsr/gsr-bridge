@@ -18,14 +18,15 @@ gsr consensus code (3.68 MB of data, 154M of a 36.8B varops budget; 3.99 MWU wit
 
 | Per block, one settlement | Data WU per transfer | Transfers | TPS | M4 Pros to prove it (Metal) |
 |---|---:|---:|---:|---:|
-| Transfers between existing accounts | 11.2 | ≈ 329,000 | ≈ 549 | ≈ 8,300 |
-| Transfers to a new account | 43.1 | ≈ 85,400 | ≈ 142 | ≈ 2,510 |
+| Transfers between existing accounts | 11.2 | ≈ 329,000 | ≈ 549 | ≈ 6,240 |
+| Transfers to a new account | 43.1 | ≈ 85,400 | ≈ 142 | ≈ 1,660 |
 | Before Q5 (48 B per changed account) | 98 | ≈ 37,600 | ≈ 63 | |
 | Bitcoin L1 payments | 616 | 6,493 | 10.8 | |
 
-- **Measured:** 5.6 B of on-chain data per changed existing account and 37 B per new one, at 1 WU per byte; 394k guest
-  cycles per transfer, independent of the number of accounts (Q12). See `measurements/compact_rollup.json`.
-- **Derived:** transfers per block, TPS and machines. Proving is the bound: about 15 s per transfer on an M4 Pro with
+- **Measured:** 5.6 B of on-chain data per changed existing account and 37 B per new one, at 1 WU per byte; 296k guest
+  cycles per transfer in a batch of 1,024 (468k before the batch signature check), independent of the number of
+  accounts (Q12). See `measurements/compact_rollup.json` and `measurements/batch_verify.json`.
+- **Derived:** transfers per block, TPS and machines. Proving is the bound: about 11 s per transfer on an M4 Pro with
   Metal.
 - **Under the 400 kWU policy limit:** 8,066 transfers per block (13 TPS).
 - **Exits do not scale with it.** An exit is 2,753 WU, about 1,450 per block, so if the operator disappears, 1M

@@ -42,8 +42,10 @@ own. Numbers are estimates unless marked *measured*.
 - **The fixed cost matters for small batches.** At about 11 WU per payment the verifier (306,605 WU) is 77% of a
   400 kWU settlement, but 8% of a block-sized one; 400 kWU is policy, and a 3.68 MB-DA settlement passes consensus
   (*measured*). Q13–Q15 address the fixed cost.
-- **Proving is the limit.** A transfer is 394k cycles, 15 s on an M4 Pro with Metal, so a block-sized settlement
-  (≈ 329,000 transfers) every block needs about 8,300 of them (*measured* cycles, derived machines).
+- **Proving is the limit.** A transfer is 296k cycles with the batch signature check (468k before), 11 s on an
+  M4 Pro with Metal, so a block-sized settlement (≈ 329,000 transfers) every block needs about 6,240 of them
+  (*measured* cycles, derived machines). The tree's Merkle paths are now the largest part (≈ 58%), then the square
+  roots of lift_x (18%) and the multi-scalar multiplication (10%).
 
 ## Build order
 

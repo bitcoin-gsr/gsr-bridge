@@ -37,6 +37,7 @@ The code is split into a framework, the BTC peg, and one side-system module, the
 | `measure_costs.py` | Settlement and exit weights vs parameters → `measurements/cost_model.json` |
 | `scalability.py` | Throughput, users and settlement cadence of the whole-tree guest → `measurements/scalability.json` |
 | `compact_rollup.py` | Q12 guest cycles, Q5 on-chain data per account and a block-sized settlement → `measurements/compact_rollup.json` |
+| `batch_verify.py` | Guest cycles before and after the batch signature check on identical inputs, and a profile → `measurements/batch_verify.json` |
 | `shared_verifier.py` | Q13: V shared by 1–32 settlements, against the verifier in each S → `measurements/shared_verifier.json` |
 | `amortize.py` | Derived batch capacity, per-transfer costs and minimum exitable balance → `measurements/amortization.json` |
 | `measure_verifier_tx.py` | Ekrem's ported verifiers alone in a leaf, on their own proofs (`stwo` and `risc0` as ported; `stwo_c` after `gsr anchor` + `gsr compress`): consensus measurement, gsr-net `testmempoolaccept`, regtest mining → `measurements/measure_verifier_tx.json` |

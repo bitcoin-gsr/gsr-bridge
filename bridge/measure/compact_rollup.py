@@ -105,6 +105,17 @@ def measure():
         "deposit_new_key": round(d("deposit_32", "deposit_8", 24)),
         "request_honoured": round(d("request_32", "request_8", 24)),
     })
+    # batch signature check: the cost per transfer falls with the batch (Pippenger); m distinct senders and recipients
+    many = [dt.k(f"compact batch {j}") for j in range(2 * 1024)]
+    base = execute(scenario(24, 16_000, many), "D24_N16000_batchbase")
+    per["transfer_by_batch_size"] = {}
+    for m in (16, 64, 256, 1024):
+        s = scenario(24, 16_000, many)
+        for j in range(m):
+            s.transfer(many[j], many[1024 + j][1], 1_000)
+        r = execute(s, f"D24_N16000_batch{m}")
+        rows[f"batch_{m}"] = r
+        per["transfer_by_batch_size"][m] = round((r["cycles_user"] - base["cycles_user"]) / m)
     per = {k: (round(v) if isinstance(v, float) else v) for k, v in per.items()}
     return list(rows.values()), per
 
@@ -198,7 +209,7 @@ def main():
     big_s = block_sized(zv["real_settle"]["weight"], verifier_wu)
     seg_s, cps = sc["proving"]["seconds_per_segment"], sc["proving"]["user_cycles_per_segment"]
     old = sc["cycles_model"]
-    tx = per["transfer_existing_D24"]
+    tx = per["transfer_by_batch_size"][1024]        # a block's settlement has far larger batches; this is an upper bound
     hours = lambda c, hal: round(c / cps * seg_s[hal] / 3600, 2)  # noqa: E731
     full = 920 * tx                                   # a full settlement of two-party transfers (L1-bound today)
     derived = {

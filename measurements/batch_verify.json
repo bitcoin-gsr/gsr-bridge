@@ -1,0 +1,98 @@
+{
+ "label": "guest cycles (bridge-host exec, executor) on identical inputs; per transfer = (batch - empty) / m",
+ "image_ids": {
+  "old": "55377c4d9056f7489a2eaadc96d2db0af270f5edd48b8852cc748f0f93330063",
+  "new": "c4124b5e400ea080f8ab74cfa5f08f32b1ca3de69e459e510c1046f6364eaf0d"
+ },
+ "empty_batch": {
+  "old": 52949,
+  "new": 51302
+ },
+ "by_batch_size": [
+  {
+   "transfers": 16,
+   "cycles_old": 7399073,
+   "cycles_new": 5826910,
+   "per_transfer_old": 459133,
+   "per_transfer_new": 360976,
+   "saving": 0.214
+  },
+  {
+   "transfers": 64,
+   "cycles_old": 29477645,
+   "cycles_new": 20430862,
+   "per_transfer_old": 459761,
+   "per_transfer_new": 318431,
+   "saving": 0.307
+  },
+  {
+   "transfers": 256,
+   "cycles_old": 118698523,
+   "cycles_new": 77414438,
+   "per_transfer_old": 463459,
+   "per_transfer_new": 302200,
+   "saving": 0.348
+  },
+  {
+   "transfers": 1024,
+   "cycles_old": 478868292,
+   "cycles_new": 303392810,
+   "per_transfer_old": 467593,
+   "per_transfer_new": 296232,
+   "saving": 0.366
+  }
+ ],
+ "profile_new_256_transfers": {
+  "total_cycles": 80855129,
+  "top": {
+   "memcpy": {
+    "flat": 17471618,
+    "cum": 18358365
+   },
+   "sha2::sha256": {
+    "flat": 16710803,
+    "cum": 16907864
+   },
+   "<k256::arithmetic::affine::AffinePoint as elliptic_curve::point::DecompactPoint<k256::Secp": {
+    "flat": 14457856,
+    "cum": 14799487
+   },
+   "bridge_core": {
+    "flat": 7956656,
+    "cum": 80795249
+   },
+   "<bridge_core::AccountTree>": {
+    "flat": 5173758,
+    "cum": 47246820
+   },
+   "<bridge_core::ec::Pt>": {
+    "flat": 4274159,
+    "cum": 8030748
+   },
+   "<digest::core_api::ct_variable::CtVariableCoreWrapper<sha2::core_api::Sha256VarCore, typen": {
+    "flat": 4184846,
+    "cum": 14105974
+   },
+   "memset": {
+    "flat": 2986862,
+    "cum": 3002617
+   },
+   "<alloc::collections::btree::map::BTreeMap<u64, ([u8; 32usize], u64)>>": {
+    "flat": 2886641,
+    "cum": 6550361
+   },
+   "[PageIn]": {
+    "flat": 2384016,
+    "cum": 2384016
+   },
+   "[PageOut]": {
+    "flat": 1056703,
+    "cum": 1056703
+   },
+   "bridge_transition": {
+    "flat": 5440,
+    "cum": 80838875
+   }
+  }
+ }
+}
