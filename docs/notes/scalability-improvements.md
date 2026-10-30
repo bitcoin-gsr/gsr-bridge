@@ -1,0 +1,80 @@
+# Scalability improvements on `scale`
+
+What branch `scale` changed against `main`, the simple showcase bridge, and what it buys. Labels: **measured**
+(run here), **derived** (arithmetic on measured numbers), **estimated** (our assumption, stated). The baseline is
+`docs/notes/scalability.md` (`main`, whole-tree guest).
+
+## Answer
+
+| | `main` | `scale` | Label |
+|---|---|---|---|
+| Guest cost per account in the tree | 54,300 cycles; an empty batch at 1M accounts ≈ 579 Metal-hours | 0; an empty batch is 51k cycles at 1k, 16k or 100k accounts | measured |
+| Transfer to a new account (16k accounts) | 4.2M cycles | 304k cycles | measured |
+| Transfer between distinct accounts, batch of 1,024 | 468k cycles | 296k cycles | measured, same inputs |
+| On-chain data per changed account | 48 B | 5.6 B existing, 37 B new | measured |
+| Transfers per 400 kWU settlement | 920 | 8,066 | derived |
+| Transfers per block, one settlement filling the block | ≈ 37,600 (data only; the whole-tree guest could not prove them) | ≈ 329,000 (≈ 549 TPS, 12 WU per transfer all-in) | derived |
+| Verifier cost per settlement | 309,820 WU | 15,740 WU when 32 settlements share one V | derived |
+| Bridges that can settle in one block | 12 | 254 with a shared V | derived |
+
+A base-layer payment is 616 WU; L1 carries 6,493 per block (10.8 TPS).
+
+## Steps
+
+1. **A generic peg** (4d0501f, `docs/notes/client-side.md`). The bridge is a BTC peg with pluggable side
+   systems: the framework is shared, each module brings its guest, exit leaves and on-chain data format.
+2. **Module boundary** (86605c2). Framework: `covlib.py`, `covenants.py`, `peg.py`, `transactions.py`. Account
+   rollup: `accounts.py` and `zkproof/core`. Every leaf script stayed byte-identical.
+3. **Q12, touched part of the tree** (3616e72). The guest takes the touched leaves, the siblings off their paths
+   and an operator-chosen index for every credit, so its cost grows with the batch, not with the number of
+   accounts. Forced requests name their account index (179 B). A key may end up with two accounts, which only
+   splits its balance.
+4. **Q5, diff-encoded on-chain data** (025b7e8, SPEC §8). Per changed leaf: varint index gap, varint (nonce delta
+   << 1 | new), the key only for a new account, varint balance. A settlement grows by exactly these bytes.
+5. **The consensus limit** (371cfe0). 400 kWU per transaction is policy. GSR's 0xc2 leaves take 4 MB stack
+   elements, and a stand-in settlement with 3.68 MB of data passes the consensus code (154M of a 36.8B varops
+   budget); with the real verifier it is 3.99 MWU and fits a block.
+6. **Q13, shared verifier** (667b351, SPEC §5.1). One verifier transaction V certifies up to 32 settlements of any
+   bridges and modules; each settlement spends a 330-sat certificate instead of running the verifier, and keeps
+   its own verifier as a fallback. The config grows by 32 B (`CERT_ROOT`). Measured with the stand-in verifier;
+   the aggregation guest is not written yet.
+7. **Q15, verifier size** (17e36dd, `docs/notes/verifier-size-levers.md`). 26-byte digests: 284 kWU. Blowup 16 and
+   25 queries keep 100 bits: 222 kWU. Smallest at about 100 bits: 168 kWU (−46%). All need a RISC Zero prover
+   fork; RISC Zero caps this circuit at 102.5 bits.
+8. **Batch signature check** (9c95028). Transfer and withdrawal signatures are checked with one BIP 340 batch
+   equation (Pippenger, RISC Zero's accelerated points): −37% per transfer at a batch of 1,024; 70 withdrawals take
+   7.8M cycles instead of 20.6M (`measurements/batch_verify.json`).
+
+## Provers scale with the load
+
+A transfer costs 11.4 s on an M4 Pro with Metal, so one machine proves about 7,600 transfers a day (derived). The
+number of provers follows the sustained transfer rate, not the number of accounts or the block size:
+
+| Sustained load | M4 Pros (Metal) |
+|---|---:|
+| 100,000 transfers a day | ≈ 13 |
+| 1 TPS (86,400 a day) | ≈ 11 |
+| About today's L1 volume, 500,000 a day (estimated volume) | ≈ 66 |
+| L1 parity, 10.8 TPS | ≈ 123 |
+| 100 TPS | ≈ 1,140 |
+| One bridge filling every block, 549 TPS | ≈ 6,240 |
+
+- **Cadence does not change the compute.** A daily settlement spreads the same proving over the day; it smooths
+  peaks, it does not save machines.
+- **Hardware cost per transfer** is about $0.0002 (estimated: a $1,400 Mac mini over three years), small next to an
+  L1 fee. The machine count is a question of scale of operation, not of cost per payment.
+- **The number should keep falling.** In the guest, the tree's Merkle paths are 58% of the cycles and the lift_x
+  square roots 18% (profile at 256 transfers); another 1.5–2× seems plausible (estimated). NVIDIA GPUs with RISC
+  Zero's CUDA prover, or a proving market, are several times faster per machine (estimated, not measured).
+
+## Not scaled yet
+
+- **Exits** are bound by L1: an exit is 2,753 WU, about 1,450 per block, so 1M accounts need about five days of
+  full blocks to leave if the operator disappears (Q11).
+- **Real proofs.** Q13 runs with the stand-in verifier; the aggregation guest and a real-proof rerun of the new
+  guest (image `c4124b5e…`) are still to do.
+- **Older measurement files** (`cost_model.json` and others) predate the 32-byte config growth of Q13, so their
+  settlement weights are about 32 WU low.
+
+**Tests on `scale`:** offline suite 72 cases (62 on `main`), difftest 47/47, regtest lifecycle with DA replay from
+chain data.

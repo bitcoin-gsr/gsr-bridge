@@ -32,6 +32,9 @@ gsr consensus code (3.68 MB of data, 154M of a 36.8B varops budget; 3.99 MWU wit
 - **Exits do not scale with it.** An exit is 2,753 WU, about 1,450 per block, so if the operator disappears, 1M
   accounts need about 5 days of full blocks to leave (Q11).
 
+What `scale` changed against `main`, step by step, and how many provers each load needs:
+`docs/notes/scalability-improvements.md`.
+
 ## Layout
 
 | Path | What it is |
