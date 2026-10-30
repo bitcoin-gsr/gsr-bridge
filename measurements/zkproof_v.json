@@ -227,10 +227,5 @@
    "final_stack_exact_true": true,
    "immediate_success": false
   }
- },
- "fixture_v_weights": {
-  "risc0_c_m1": 307723,
-  "risc0_c_m2": 308072,
-  "risc0_c_m4": 308774
  }
 }

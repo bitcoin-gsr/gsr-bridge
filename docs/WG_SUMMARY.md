@@ -47,8 +47,8 @@ All findings are fixed and tested.
 
 Effects:
 - One proof serves several sequential settlements, or several bridges.
-- Settlements stay small, so they chain and share no mempool cluster with the 77 kvB V.
-- At m = 4 and 1,000 transfers per settlement, each transfer costs ≈ 33 vB of L1 footprint (derived).
+- Settlements stay small, so they chain and share no mempool cluster with the ≈ 308 kWU V.
+- At m = 4 and 1,000 transfers per settlement, each transfer costs ≈ 131 WU of L1 footprint (derived).
 
 **Sequencing.**
 - The operator can settle any time (`settle_op`, CSFS over `pi`).
@@ -75,7 +75,7 @@ Effects:
 
 | Exit property | Measured / derived |
 |---|---|
-| Exit size at depth 24 | 697 vB (`exit_owner`, fee from the balance) / 743 vB (sponsored `exit`) |
+| Exit size at depth 24 | 2,785 WU (`exit_owner`, fee from the balance) / 2,970 WU (sponsored `exit`) |
 | Minimum exitable balance at 500 sat/vB | 348,500 sat |
 | Mass exit | 65 exits in one block (145,512 WU) |
 | 1M accounts | ≈ 700 full blocks (estimated) |
@@ -86,7 +86,7 @@ Effects:
 | | Weight | Label |
 |---|---:|---|
 | V with Ekrem's RISC Zero verifier, ported | 390,994 WU | measured, standard |
-| **V with `gsr anchor` + `gsr compress`** (gsr-tooling; same proof) | **307,723 WU (−21%)**; the bridge's V, bound to PI: 307,543 WU | measured, consensus pass on a real seal; mined on regtest |
+| **The bridge's V with `gsr anchor` + `gsr compress`** (gsr-tooling; bound to PI) | **307,543 WU (−21%)** | measured, consensus pass on a real seal; mined on regtest |
 | + 26-byte Merkle digests | ≈ 282k WU | estimated (needs a new recursion circuit) |
 | Varops floor (varops / 10,000) | ≈ 185k WU | measured varops |
 | Stwo with the same tools (fixture proof only, no prover for our program) | 259,997 WU | measured, comparison |

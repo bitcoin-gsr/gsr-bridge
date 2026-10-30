@@ -1,7 +1,7 @@
 # Round 2c: verification of the round-2b fixes
 
 Reviewer: an independent read-only agent (`gsr-reviewer`), given only the list of round-2b fixes
-and the code; it did not see the earlier conclusions. Scripts: `docs/reviews/round2/review2c/`.
+and the code; it did not see the earlier conclusions. Scripts: `docs/reviews/round2/review2c/` (since 2026-10-30: the `2c` cases in `bridge/runs/test_offline.py`).
 Date: 2026-10-13. Test status at review time: `test_offline.py` 51/51 consensus cases + 4/4 program checks.
 
 | Item | Verdict |

@@ -21,8 +21,8 @@ The answer and its evidence are in [docs/REPORT.md](docs/REPORT.md).
 | [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | Open questions, ranked |
 | [docs/WG_SUMMARY.md](docs/WG_SUMMARY.md) | Two-page summary for the working group |
 | [docs/BRIEF.md](docs/BRIEF.md) | The original research brief |
-| `docs/reviews/` | Adversarial reviews (rounds 1, 2, 2b, fix verification) and the round-2c regression scripts |
-| `docs/notes/` | Research notes on the GSR BIPs, Ekrem's verifiers and comparable systems |
+| `docs/reviews/` | Adversarial reviews (rounds 1, 2, 2b, fix verification); their regression cases are in `bridge/runs/test_offline.py` |
+| `docs/notes/` | Research notes on Ekrem's verifiers and comparable systems |
 | [bridge/](bridge/README.md) | The implementation: covenant scripts, the ledger (side system), transactions, end-to-end runs |
 | [bridge/zkproof/](bridge/zkproof/README.md) | The ledger transition proven with RISC Zero (Rust), and V with the real verifier bound to the proof |
 | [bridge/stark_verifier/](bridge/stark_verifier/README.md) | Ekrem's STARK verifiers (RISC Zero, Stwo) ported to gsr-net Script, for measurement |
@@ -50,7 +50,7 @@ Requirements, all used read-only:
 - `projects/risc0-stock`, for `bridge/zkproof`.
 
 ```sh
-python3 bridge/runs/test_offline.py        # 51 consensus cases + 5 program checks, no node
+python3 bridge/runs/test_offline.py        # 77 consensus cases + 6 program checks, no node
 python3 bridge/runs/live_runs.py regtest    # end-to-end on a private regtest node (test stand-in verifier)
 ```
 

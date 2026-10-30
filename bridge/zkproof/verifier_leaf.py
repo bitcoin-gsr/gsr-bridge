@@ -242,8 +242,6 @@ def measure():
                    "gsrnet_vector_runner": r, "gsr_meter": meter(leaf, tx, spent)}
             out[f"{name}_m{m}"] = row
             print(name, m, json.dumps(row), flush=True)
-    rv = json.loads((BRIDGE.parent / "measurements/measure_verifier_tx.json").read_text())   # V on Ekrem's own receipt
-    out["fixture_v_weights"] = {k: rv[k]["weight"] for k in ("risc0_c_m1", "risc0_c_m2", "risc0_c_m4") if k in rv}
     (BRIDGE.parent / "measurements/zkproof_v.json").write_text(json.dumps(out, indent=1) + "\n")
     return out
 

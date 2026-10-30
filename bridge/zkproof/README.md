@@ -50,7 +50,7 @@ Only the gsr-net run keeps the stand-in: a real V does not fit gsr-net's 3,200 W
 
 | | Result |
 |---|---|
-| Differential test (`difftest.py`, native run vs guest executor) | **29/29 pass**:<br>• 12 valid batches: the guest's journal equals the native pi values;<br>• 12 invalid batches: both reject;<br>• 5 inputs only a dishonest prover could give: the guest rejects all of them. |
+| Differential test (`difftest.py`, native run vs guest executor) | **31/31 pass**:<br>• 14 valid batches: the guest's journal equals the native pi values;<br>• 12 invalid batches: both reject;<br>• 5 inputs only a dishonest prover could give: the guest rejects all of them. |
 | Guest cycles | 674,653 for the lifecycle batch S1; 8.9 M (10 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests; 25.5 M (26 segments) for 70 withdrawals. About 0.32 M per BIP 340 verification. |
 | Image ID | `812d95807c1ab65d7e58c6cffa0acccbd92b4860047dc898c81c6de4a3540401` (since 2026-10-30, when the program started returning the DA blob to the native caller; before: `1c456dc1…924b`) |
 | V leaf (`verifier_leaf.py measure` → `measurements/zkproof_v.json`) | m = 1: 307,543 WU, leaf 77,382 B; m = 2: 307,894 WU; m = 4: 308,598 WU. On a real seal (the twin, below): 1,853,313,384 varops; unrolled script 3,378,671 B (84% of 4 MB). V in the runs weighs 32 WU more because the control block carries one more branch hash. |

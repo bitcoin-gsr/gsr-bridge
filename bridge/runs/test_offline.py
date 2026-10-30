@@ -42,6 +42,84 @@ def l2key(n):
     return covenants.key("L2 " + n)
 
 
+def review2c(prog):
+    """Review 2c regressions: idx bits above the depth (I-3) and the version pin (I-2) at subtree depths 0, 3
+    and 8; the residual of I-1; a 1-sat credit in an earlier batch before a full-balance forced request."""
+    from test_framework.key import sign_schnorr
+    bid = sha(b"review2c-bid-b")
+    sp = transactions.Wallet("2c sponsor")
+    for k in range(60):
+        sp.coins.append(Utxo(sha(b"2c-sp-%d" % k).hex(), 0, 2_000_000, bytes(sp.spk)))
+    keys = {i: covenants.key(f"2c L2 {i}") for i in (0, 5, 7, 8, 200, 255)}
+    tree = ledger.AccountTree(D)
+    for i, b in {0: 1000, 5: 4000, 7: 2500, 8: 7000, 200: 330, 255: 9000}.items():
+        tree.set(i, keys[i][1], b, 3 + i)
+
+    def frozen_at(lvl, i):
+        h, s = tree.subtree(lvl, i)
+        u = Utxo(sha(b"2c-f-%d-%d" % (lvl, i)).hex(), 0, s, bytes(covenants.f_spk(bid, h, lvl)))
+        return transactions.FrozenPool(bid, tree.copy(), {(lvl, i): u})
+
+    def exit_idx(lvl, i, idx, wit_idx=None):
+        E, Es, _ = transactions.exit_tx(frozen_at(lvl, i), idx, sp)
+        if wit_idx is not None:
+            E.wit.vtxinwit[0].scriptWitness.stack[-4] = num(wit_idx)
+        return E, Es
+
+    for label, args, expect in (("d=8 idx=255", (D, 0, 255), "pass"), ("d=8 idx=0", (D, 0, 0), "pass"),
+                                ("d=8 idx=7+2^8", (D, 0, 7, 7 + (1 << D)), "VERIFY"),
+                                ("d=8 idx=7+2^30", (D, 0, 7, 7 + (1 << 30)), "VERIFY"),
+                                ("d=3 local=7", (3, 0, 7), "pass"), ("d=3 local=15", (3, 0, 7, 15), "VERIFY"),
+                                ("d=3 (i=1) idx=8 local=0", (3, 1, 8), "pass"),
+                                ("d=0 local=0", (0, 200, 200), "pass"), ("d=0 local=1", (0, 200, 200, 1), "VERIFY")):
+        add(f"{'' if expect == 'pass' else 'NEG '}2c exit {label}", *exit_idx(*args), expect)
+    dest = b"\x00\x14" + b"\x33" * 20
+    for lvl, i, idx in ((0, 255, 255), (3, 0, 5), (D, 0, 8)):
+        add(f"2c exit_owner d={lvl} idx={idx}", *transactions.exit_owner_tx(frozen_at(lvl, i), idx, keys[idx][0], dest, 300)[:2])
+        EO, EOs, _ = transactions.exit_owner_tx(frozen_at(lvl, i), idx, keys[idx][0], dest, 300)
+        EO.wit.vtxinwit[0].scriptWitness.stack[-4] = num((idx - (i << lvl)) + (1 << lvl))
+        add(f"NEG 2c exit_owner d={lvl} idx bit above depth", EO, EOs, "VERIFY")
+        for v in (1, 3):
+            EO, EOs, _ = transactions.exit_owner_tx(frozen_at(lvl, i), idx, keys[idx][0], dest, 300)
+            EO.version = v
+            add(f"NEG 2c exit_owner d={lvl} version {v}", EO, EOs, "NUMEQUALVERIFY")
+    p2tr = b"\x51\x20" + b"\x44" * 32
+    add("2c exit_owner fee=0", *transactions.exit_owner_tx(frozen_at(D, 0), 5, keys[5][0], p2tr, 0)[:2])
+    add("2c exit_owner fee=bal-330 (largest fee leaving a standard output)",
+        *transactions.exit_owner_tx(frozen_at(D, 0), 5, keys[5][0], p2tr, 4000 - ledger.DUST)[:2])
+    EO, EOs, _ = transactions.exit_owner_tx(frozen_at(D, 0), 5, keys[5][0], p2tr, 300)
+    EO.nLockTime, EO.vin[0].nSequence = 123, 7
+    add("2c exit_owner with locktime/nSequence changed (unsigned, informational)", EO, EOs)
+
+    # residual of I-1: identical (pk, bal, nonce) leaves at two indices share one exit_owner signature
+    bid_c = sha(b"review2c-bid-c")
+    A = covenants.key("2c alice")
+    tc = ledger.AccountTree(D)
+    tc.set(0, A[1], 5000, 2)
+    tc.set(5, A[1], 5000, 2)
+    h, s = tc.root()
+    fz = transactions.FrozenPool(bid_c, tc, {(D, 0): Utxo(sha(b"2c-c").hex(), 0, s, bytes(covenants.f_spk(bid_c, h, D)))})
+    dest_c = b"\x00\x14" + b"\x55" * 20
+    E0, E0s, _ = transactions.exit_owner_tx(fz, 0, A[0], dest_c, 400)
+    E5, E5s, _ = transactions.exit_owner_tx(fz, 5, A[0], dest_c, 400)
+    E5.wit.vtxinwit[0].scriptWitness.stack[0] = E0.wit.vtxinwit[0].scriptWitness.stack[0]
+    add("2c exit_owner at index 0", E0, E0s)
+    add("2c residual I-1: index 0's signature reused for an identical leaf at index 5", E5, E5s)
+
+    # a 1-sat credit in an earlier batch must not flip a later full-balance forced request to "rejected"
+    bid_a = sha(b"review2c-bid")
+    V, M, OPB = covenants.key("2c victim"), covenants.key("2c mallory"), covenants.key("2c operator-beneficiary")
+    ta = ledger.AccountTree(D)
+    ta.set(0, V[1], 10_000, 0)
+    ta.set(1, M[1], 10_000, 0)
+    rq = (b"\x22" * 36, covenants.REQ_MIN, ledger.make_request(bid_a, V[0], V[1], 10_000, 0, b"\x51\x20" + b"\x11" * 32))
+    tm = (1, V[1], 1, 0, sign_schnorr(M[0], ledger.transfer_msg(bid_a, 1, V[1], 1, 0), aux=bytes(32)))
+    t1, _ = ledger.run_program(bid_a, ta, 20_000, 0, ledger.Batch(transfers=[tm], beneficiary=OPB[1]))
+    _, tr = ledger.run_program(bid_a, t1, 20_000, 1, ledger.Batch(requests=[rq], beneficiary=OPB[1]))
+    prog.append({"check": "1-sat credit in an earlier batch before a full-balance forced request: still honoured",
+                 "ok": tr.request_results == ["honoured"] and tr.wd_total == 10_001})
+
+
 def main():
     ws = wallets()
     A, Bk, C, OPB = l2key("alice"), l2key("bob"), l2key("carol"), l2key("operator-beneficiary")
@@ -367,6 +445,7 @@ def main():
     RB2 = mk([(bu, 0xffffffff)], [(bu.value - 300, bytes(ws["carol"].spk))])
     RB2.wit.vtxinwit[0].scriptWitness.stack = [transactions.keypath_sign(RB2, RBs, 0, C[0], C[1])]
     add("NEG 2b-I-5 the same spend signed BIP-86 style (tweaked key)", RB2, RBs, "SCHNORR_SIG")
+    review2c(prog)
 
     res = measure_txs([(tx, sp) for _, tx, sp, _ in cases])
     ok_all = True

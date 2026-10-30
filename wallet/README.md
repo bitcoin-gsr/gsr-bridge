@@ -42,7 +42,7 @@ a new bridge on the same chain. L1 wallets stay, and off-chain balances start ov
   signature (measured in this UI: 32 s for two deposits, 87 s for one transfer, including V's witness). The Operator
   card shows a timer. Alice and Bob keep transacting meanwhile, and their actions go into the
   next batch, which builds on the batch being proven. Then V is built from the receipt (`regtest_one_batch.real_v`,
-  307,575 WU in our run). Two unconfirmed real V exceed the mempool cluster limit (101,000 vB), so a proven batch
+  307,575 WU in our run). Two unconfirmed real V exceed the mempool cluster limit (404 kWU), so a proven batch
   waits until the previous settlement's V has confirmed: mine a block when the card asks. If proving fails, the batch
   goes back in front of the queue and the error is shown. Inputs, receipts and prover logs are kept in
   `wallet/regtest-data/proofs/`.

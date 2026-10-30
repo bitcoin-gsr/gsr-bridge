@@ -290,7 +290,7 @@ leaf with_head: [bridge_id, th, head_state] -> DATATWEAK(N_cert, H(bridge_id ‖
 The last condition (review H-3) keeps a certificate out of every 2-input
 transaction, in particular `freeze_timeout` on a fake head with the real
 `bridge_id`, which needs no lineage and would otherwise destroy the cert (and
-waste the ≈ 77 kvB verifier transaction) for 330 sat.
+waste the ≈ 308 kWU verifier transaction) for 330 sat.
 
 ### 5.3 Certificate authentication in S (T3)
 

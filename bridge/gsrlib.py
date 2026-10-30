@@ -72,13 +72,6 @@ def sel(tx=0, cur=0, in_scope=NONE, out_scope=NONE, inp=0, out=0):
     return bytes([0, tx, cur, (in_scope << 4) | out_scope, inp, out])
 
 
-S_INTERNAL_KEY = sel(cur=CUR_IKEY)
-S_TAPTREE_ROOT = sel(cur=CUR_ROOT)
-S_CUR_INDEX = sel(cur=CUR_INDEX)
-S_CUR_PREVOUT_SPK = sel(in_scope=CURRENT, inp=I_SPK)
-S_CUR_AMOUNT = sel(in_scope=CURRENT, inp=I_AMOUNT)
-S_CUR_TXID = sel(in_scope=CURRENT, inp=I_TXID)
-
 
 # ---------------------------------------------------------------------------
 # Script fragments (gsr-projects/extended-primitives/common.py)
@@ -89,7 +82,6 @@ def TAG(name):
 TAPTWEAK = [OP_OVER, OP_SWAP, OP_CAT, *TAG("TapTweak"), OP_SWAP, OP_CAT, OP_SHA256, OP_SWAP, OP_TWEAKADD]  # [P r] -> [Q]
 DATATWEAK = [OP_OVER, OP_SWAP, OP_CAT, OP_SHA256, OP_SWAP, OP_TWEAKADD]                                 # [N d] -> [K]
 P2TR_PREFIX = bytes([0x51, 0x20])
-SIZE32 = [OP_SIZE, 32, OP_EQUALVERIFY]
 
 
 def datatweak(key, data):
@@ -276,17 +268,6 @@ def measure_txs(items):
 
 def measure_tx(tx, spent):
     return measure_txs([(tx, spent)])[0]
-
-
-def script_tokens(script):
-    """Turn a CScript into vector-runner tokens: raw bytes as one 0x token."""
-    return ["0x" + bytes(script).hex()] if bytes(script) else []
-
-
-def measure_scripts(items):
-    """items: list of (script, stack[list of bytes]). Returns list of {varops, final_stack | error}."""
-    vecs = [{"comment": str(i), "script": script_tokens(s), "stack": [b.hex() for b in st]} for i, (s, st) in enumerate(items)]
-    return _fill("scripts", vecs)
 
 
 def rec(tx, spent, node=None, **extra):

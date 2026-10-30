@@ -8,8 +8,9 @@ the stand-in CSFS). The proof is Ekrem's fixed fixture, so its public input is n
 our PI: binding PI into the proof's transcript is the one piece that is not executed
 (it costs a few hashes). Everything else, including weight and varops, is measured.
 
-  python3 measure_verifier_tx.py measure [v…]     consensus (vector runner) for m = 1, 2, 4; v in stwo, risc0, stwo_c, risc0_c
-                                                  (_c: after `gsr anchor` + `gsr compress`)
+  python3 measure_verifier_tx.py measure [v…]     consensus (vector runner) for m = 1, 2, 4; v in stwo, risc0 (as ported), stwo_c
+                                                  (_c: after `gsr anchor` + `gsr compress`; RISC Zero's
+                                                  compressed V is the bridge's own, bridge/zkproof/verifier_leaf.py)
   python3 measure_verifier_tx.py gsrnet-accept    fund on gsr-net (small tx) and testmempoolaccept V there (never broadcast)
   python3 measure_verifier_tx.py regtest          mine V (m = 1, Stwo) on a private regtest node (ports 28643/28644)
 """
@@ -40,7 +41,7 @@ def split_decls(script):
 
 
 def build_real_verify(verifier, m):
-    """verifier: 'stwo' or 'risc0' as ported, or 'stwo_c' / 'risc0_c' after `gsr anchor` + `gsr compress` (same proof
+    """verifier: 'stwo' or 'risc0' as ported, or 'stwo_c' after `gsr anchor` + `gsr compress` (same proof
     items). Returns (leaf script, proof items, compression summary or None)."""
     base = verifier.removesuffix("_c")
     d = port.load(base)
@@ -117,7 +118,7 @@ def main():
     res = json.loads(out_path.read_text()) if out_path.exists() else {}
     fake = sha(b"realv").hex()
     if cmd == "measure":
-        for verifier in sys.argv[2:] or ("stwo", "risc0", "stwo_c", "risc0_c"):
+        for verifier in sys.argv[2:] or ("stwo", "risc0", "stwo_c"):
             for m in (1, 2, 4):
                 tx, spent, info, script, cinfo = build_v(verifier, m, fake, 0, 10_000_000)
                 r = measure_tx(tx, spent)

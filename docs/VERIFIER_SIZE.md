@@ -16,7 +16,7 @@ verifier with a real proof of our program (D-14). Ekrem's Stwo verifier is measu
   It is standard (< 400 kWU) and was mined on regtest under standard policy with real receipts (REPORT §5).
   **Weight binds, not varops.**
 - **How it got there (measured).** Ekrem's RISC Zero verifier, ported to gsr-net, is 390,994 WU in V's shape.
-  gsr-tooling's `gsr anchor` + `gsr compress` take it to **307,723 WU (−21%)** without touching the proof.
+  gsr-tooling's `gsr anchor` + `gsr compress` take the bridge's V to **307,543 WU (−21%)** without touching the proof.
   - `gsr anchor` makes deep `PICK`/`ROLL` reads address the stack from the bottom, so they repeat.
   - `gsr compress` extracts the repeats into macros; the script it writes unrolls to exactly its input.
 - **With prover-side changes (estimated):** 26-byte Merkle digests ≈ −25.6 kWU; each query dropped (traded for
@@ -34,28 +34,29 @@ verifier with a real proof of our program (D-14). Ekrem's Stwo verifier is measu
 
 ## C1. Where the bytes are (measured)
 
-V's shape, m = 1. The first two columns run Ekrem's committed receipt (its own statement); the last is the
-bridge's V, bound to PI (`measurements/zkproof_v.json`; varops from the twin on a real seal, `bridge/zkproof/README.md`).
+V's shape, m = 1. The first column runs Ekrem's committed receipt (its own statement) through the verifier as ported;
+the second is the bridge's V, bound to PI and compressed (`measurements/zkproof_v.json`; varops from the twin on a
+real seal, `bridge/zkproof/README.md`).
 
-| | RISC Zero as ported | RISC Zero, `gsr anchor` + `gsr compress` | **Bridge V** (same, bound to PI) |
-|---|---:|---:|---:|
-| Weight (V, m = 1) | 390,994 | 307,723 | **307,543** |
-| Proof items (witness, unchanged) | 227,724 B (762 items) | same | same |
-| ↳ of which per-query | 50 × 4,172 = 208,600 B (seal) | same | same |
-| Verifier script | 160,600 B | 77,321 B | 77,140 B |
-| ↳ macro declarations | 13,356 B (14) | 14,694 B (671) | 14,777 B (678) |
-| ↳ main script | 147,244 B | 62,627 B | 62,363 B |
-| Varops used / budget | 1.769 B / 3.909 B (45%) | 1.854 B / 3.077 B (60%) | 1.853 B / 3.075 B (60%) |
-| ↳ unrolling charge | 223.7 M | 287.5 M | 286.2 M |
-| Unrolled script (4 MB limit) | 3,361,215 B (84%) | 3,378,159 B (84%) | 3,378,671 B (84%) |
-| Varops floor (varops / 10,000) | 177k WU | 185k WU | 185k WU |
+| | RISC Zero as ported | **Bridge V** (`gsr anchor` + `gsr compress`, bound to PI) |
+|---|---:|---:|
+| Weight (V, m = 1) | 390,994 | **307,543** |
+| Proof items (witness, unchanged) | 227,724 B (762 items) | same |
+| ↳ of which per-query | 50 × 4,172 = 208,600 B (seal) | same |
+| Verifier script | 160,600 B | 77,140 B |
+| ↳ macro declarations | 13,356 B (14) | 14,777 B (678) |
+| ↳ main script | 147,244 B | 62,363 B |
+| Varops used / budget | 1.769 B / 3.909 B (45%) | 1.853 B / 3.075 B (60%) |
+| ↳ unrolling charge | 223.7 M | 286.2 M |
+| Unrolled script (4 MB limit) | 3,361,215 B (84%) | 3,378,671 B (84%) |
+| Varops floor (varops / 10,000) | 177k WU | 185k WU |
 
-`gsr anchor` rewrote 8,472 reads at depth ≥ 320 (`<d> PICK` → `OP_DEPTH <H−d> OP_SUB OP_PICK`, H fixed by the
-762 witness items). That adds 16,944 B to the unrolled script but lets `gsr compress` share the routing across
-queries: 91,550 B with `compress` alone, 77,321 B with both. The tool chose the depth by trying seven
-(`measurements/measure_verifier_tx.json`, field `gsr`).
+`gsr anchor` rewrote 8,479 reads at depth ≥ 320 (`<d> PICK` → `OP_DEPTH <H−d> OP_SUB OP_PICK`, H fixed by the
+763 witness items). That adds 16,958 B to the unrolled script but lets `gsr compress` share the routing across
+queries: 91,477 B with `compress` alone, 77,140 B with both. The tool chose the depth by trying seven
+(`measurements/zkproof_v.json`, field `verifier_real`).
 
-Committed script bytes by role, as ported (static histogram, measured; `stark_verifier/README.md`):
+Committed script bytes by role, as ported (static histogram, measured; `measurements/stark_verifier.json`, field `histogram`):
 
 | Role | RISC Zero |
 |---|---:|
@@ -72,7 +73,7 @@ anchoring plus compression removes. Hashing and field arithmetic take few commit
 
 | Lever | Effect | Label | Cost / caveat |
 |---|---|---|---|
-| **`gsr anchor` + `gsr compress`** (gsr-tooling @ 6bafd3b) | V 390,994 → 307,723 WU (−21%) | measured (consensus pass; real seal in the bridge's V) | +63.8 M varops of unrolling charge; within budget |
+| **`gsr anchor` + `gsr compress`** (gsr-tooling @ 6bafd3b) | V 390,994 → 307,543 WU (−21%) | measured (consensus pass on a real seal) | unrolling charge 223.7 M → 286.2 M varops; within budget |
 | Our own greedy macro compressor (superseded 2026-10-30, `compress.py` in git at 068d104) | V 390,994 → 331,795 WU (−15%) | measured | — |
 | Truncated digests (32 → 26 B; ≥ 104-bit collision resistance for a 100-bit target) | −25.6 kWU (Merkle paths and caps are 136,768 B of the seal, cited) | estimated | new recursion circuit with a truncated hasher; one OP_LEFT per hash inside a macro (≈ 0 committed bytes) |
 | Fewer queries, traded for grinding | ≈ −4.2 kWU per query dropped (4,172 B of seal per query) | estimated from the measured per-query bytes | RISC Zero's recursion circuit has no grinding today; conjectured FRI soundness |
@@ -97,7 +98,7 @@ including all coefficients = p − 1. Varops are the maximum over those inputs.
 | KoalaBear⁴ | **packed** | **69** | **70,164** | 85,268 |
 | QM31 (u⁴ = 4u² − 5) | naive | 211 | 283,048 | 338,460 |
 | QM31 | **packed** (two folds, offset keeps slots ≥ 0) | **131** | **113,102** | 137,654 |
-| BabyBear⁴ / KoalaBear⁴ | `OP_FIELD_MUL`, generic draft pricing | ~3 | ~441,000 | cited (`docs/notes/local-zk-verifiers.md` §0b, FOC branch) |
+| BabyBear⁴ / KoalaBear⁴ | `OP_FIELD_MUL`, generic draft pricing | ~3 | ~441,000 | measured 2026-10-12 on the field-opcode branch `core/gsr/gsr-groth16-field-ops` (our survey note, removed 2026-10-30, in git at e38061b) |
 | QM31 | `OP_FIELD_MUL`, generic draft pricing | ~3 | ~589,000 | cited (same) |
 
 - QM31 is written in the power basis of u (i = u² − 2). Stwo's tower basis
@@ -118,10 +119,10 @@ including all coefficients = p − 1. Varops are the maximum over those inputs.
 
 | Verifier | Weight | Varops | Source |
 |---|---:|---:|---|
-| BN254 Groth16, plain GSR Script (flat macros) | 243,900 WU | 2.44 B | `docs/notes/local-zk-verifiers.md` §0a (MN/BITCOIN_GSR_STATS.md:24-36) |
-| BN254 Groth16, generic field opcodes | 61,791 WU | 598 M | same (FO/GROTH16_NO_NEW_OPCODE_OPTIMIZATION_RESEARCH.md) |
-| BN254 Groth16, 16 BN254-specific opcodes | **1,865 WU** | 18.2 M | same (FOC/GROTH16_FIELD_OPS_LOG.md:11-16) |
-| SP1 → Groth16 withdrawal, plain GSR, regtest | 334,846 WU | 2.88 B | same (WITHDRAWAL_MILESTONE.md:123-129) |
+| BN254 Groth16, plain GSR Script (flat macros) | 243,900 WU | 2.44 B | cited (`zk/groth16/main/BITCOIN_GSR_STATS.md:24-36`) |
+| BN254 Groth16, generic field opcodes | 61,791 WU | 598 M | cited (`zk/groth16/field-ops/GROTH16_NO_NEW_OPCODE_OPTIMIZATION_RESEARCH.md`) |
+| BN254 Groth16, 16 BN254-specific opcodes | **1,865 WU** | 18.2 M | cited (`core/gsr/gsr-groth16-field-ops/GROTH16_FIELD_OPS_LOG.md:11-16`) |
+| SP1 → Groth16 withdrawal, plain GSR, regtest | 334,846 WU | 2.88 B | cited (`zk/groth16/field-ops/tools/coins-sp1/WITHDRAWAL_MILESTONE.md:123-129`) |
 | coins-gsr-v1 (SP1 → Groth16) per transition | 337–343 kWU | 3.33–3.35 B | `docs/notes/coins-gsr-v1-and-l2-ideas.md` §0 |
 
 These were measured on older cost schedules. A STARK → Groth16 wrap with BN254
@@ -156,10 +157,10 @@ Settlement fixed cost = V/m + S_base: 312k WU (m = 1) or **81.6k WU (m = 4)**.
 | 1,000 | 361 | 131 | 33 |
 | 10,000 | 80 | 57 | 14 |
 
-- **Deposit.** The user's deposit transaction is 616 WU (154 vB). The settlement adds 800 WU plus a share of the fixed cost.
+- **Deposit.** The user's deposit transaction is 616 WU. The settlement adds 800 WU plus a share of the fixed cost.
 - **Withdrawal.** About 364 WU each, plus a share of the fixed cost.
 - **Several bridges.** m certificates in one V can serve m different bridges (verify2/verify4 leaves, different `bridge_id` in each c_j), so small bridges can share one proof.
-- **Floor.** At high batch sizes the DA (48 B per changed account) dominates. A plain on-chain payment is ≈ 110 vB, so the bridge's per-transfer footprint falls below an L1 payment at about 210 transfers per settlement (m = 4; derived).
+- **Floor.** At high batch sizes the DA (48 B per changed account) dominates. A plain on-chain payment is ≈ 440 WU, so the bridge's per-transfer footprint falls below an L1 payment at about 210 transfers per settlement (m = 4; derived).
 
 ## C6. Decision table
 
@@ -202,7 +203,7 @@ All commands are run from `bridge/`:
 
 ```
 python3 stark_verifier/port.py measure        # ported verifiers, consensus
-python3 measure/measure_verifier_tx.py measure # V with each verifier (stwo, risc0, and _c after gsr anchor + compress), m = 1, 2, 4 -> measurements/measure_verifier_tx.json
+python3 measure/measure_verifier_tx.py measure # V with Ekrem's verifiers (stwo, risc0 as ported; stwo_c compressed), m = 1, 2, 4 -> measurements/measure_verifier_tx.json
 python3 zkproof/verifier_leaf.py measure       # the bridge's V leaf (real and twin) -> measurements/zkproof_v.json
 python3 measure/amortize.py                    # C5 -> measurements/amortization.json
 ```

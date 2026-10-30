@@ -102,14 +102,6 @@ def make_request(bid, sk, pk, amount, nonce, dest):
     return req
 
 
-def parse_req(req):
-    bid, pk, amount, nonce = req[0:32], req[32:64], int.from_bytes(req[64:72], "little"), int.from_bytes(req[72:76], "little")
-    dl = req[76]
-    dest = req[77:77 + dl]
-    sig = req[111:175]
-    return bid, pk, amount, nonce, dest, sig, req[:111]
-
-
 def make_dep(bid, recipient_pk, refund_pk, R):
     d = bid + recipient_pk + refund_pk + u32(R)
     assert len(d) == DEP_LEN

@@ -7,8 +7,8 @@ Date: 2026-10-13; real proofs and the stock control root added 2026-10-29/30; RI
 - `VERIFIER_SIZE.md`: workstream C;
 - `WG_SUMMARY.md`: the two working-group TODOs;
 - `OPEN_QUESTIONS.md`;
-- `docs/reviews/`: the adversarial reviews (rounds 1, 2, 2b and the fix verification) and the round-2c regression scripts;
-- `docs/notes/`: research notes on the GSR BIPs, Ekrem's verifiers and comparable systems;
+- `docs/reviews/`: the adversarial reviews (rounds 1, 2, 2b and the fix verification); their regression cases are in `bridge/runs/test_offline.py`;
+- `docs/notes/`: research notes on Ekrem's verifiers and comparable systems;
 - `bridge/`: code (layout in the repository `README.md`);
 - `measurements/`: JSON.
 
@@ -42,7 +42,7 @@ Two residuals are outside the allowed assumption set and are stated, not removed
 - Ekrem's RISC Zero verifier, ported to gsr-net, compressed with gsr-tooling and bound to proofs of our program inside the verifier transaction (Ekrem's Stwo verifier is measured for comparison, VERIFIER_SIZE §C7).
 
 **Real proofs (measured; `measurements/zkproof_regtest.json`, `measurements/zkproof_live_*.json`, `bridge/zkproof/README.md`).** The oracle stand-in is replaced in every regtest run.
-- The side-system program is Rust (`bridge/zkproof/core`). The Python side runs it natively and the RISC Zero guest proves the same code; native and guest agree on all 29 differential cases.
+- The side-system program is Rust (`bridge/zkproof/core`). The Python side runs it natively and the RISC Zero guest proves the same code; native and guest agree on all 31 differential cases.
 - V derives the receipt claim from PI, so a receipt verifies only for its own certificates.
 - V pins RISC Zero's stock inner control root `a54dc85a…1f56` (v3.0.6 recursion programs only). A receipt made under the earlier root `5edc9538…5b01`, which includes privacy-rollup's unaudited `resolve_zk`, is rejected.
 - One batch was proven in 89.0 s (Apple M4 Pro, CPU only).
@@ -101,14 +101,14 @@ Details: `SPEC.md`. Choices: `DECISIONS.md`.
 
 **P2 Unilateral exit.**
 - Path with the operator censoring or gone:
-  1. Post a request (616 WU, 154 vB).
-  2. After `K` blocks, `freeze_request` (3,187–3,703 WU, ≈ 800–930 vB; anyone can run it, and the bond returns to the requester; spending the returned bond needs a `rawtr` wallet, SPEC §7.3).
-  3. Exit: `exit_owner` takes the fee from the user's balance and needs no L1 coin (697 vB at depth 24, measured: 2,785 WU). A watcher can instead sponsor a signature-free `exit` (743 vB).
+  1. Post a request (616 WU).
+  2. After `K` blocks, `freeze_request` (3,187–3,703 WU; anyone can run it, and the bond returns to the requester; spending the returned bond needs a `rawtr` wallet, SPEC §7.3).
+  3. Exit: `exit_owner` takes the fee from the user's balance and needs no L1 coin (2,785 WU at depth 24, measured). A watcher can instead sponsor a signature-free `exit` (2,970 WU).
 - The program keeps every balance at 0 or ≥ 330 sat, so no exit or split ever has to create a dust output (review 2b M-1). Without that floor an attacker could park a 1-sat leaf next to a victim and make all of the victim's exits non-standard.
 - **Time bound**: `K + 3δ` blocks for the first user (about 1 day plus three inclusions), plus queueing in a mass exit (§7).
-- **Minimum economically exitable balance**: `exit_owner` vsize × fee rate, derived from the measured vsize.
+- **Minimum economically exitable balance**: ⌈`exit_owner` weight / 4⌉ × fee rate, derived from the measured weight.
 
-| Fee rate (sat/vB) | Depth 20 (657 vB) | Depth 24 (697 vB) | Depth 32 (777 vB) |
+| Fee rate (sat/vB) | Depth 20 (2,625 WU) | Depth 24 (2,785 WU) | Depth 32 (3,105 WU) |
 |---:|---:|---:|---:|
 | 10 | 6,570 sat | 6,970 sat | 7,770 sat |
 | 100 | 65,700 sat | 69,700 sat | 77,700 sat |
@@ -184,16 +184,16 @@ Proofs in these runs (`bridge-host prove`, Apple M4 Pro, CPU only; 542 s of prov
 | R batch 1 | 677,807 (1) | 88.7 s | 9.8 GB |
 | M batch 1 (64-account tree) | 1,595,862 (2) | 180.2 s | 9.8 GB |
 
-The offline suite (`bridge/runs/test_offline.py`) has 51 consensus cases and 5 side-system program checks, all as expected:
-- 22 positive, including 3 controls proving the negatives fail for the stated reason; every positive transaction is also checked for dust outputs (none);
-- 29 negative: every attack class and every finding from the three reviews;
-- program (5 checks): transfers that would leave a balance in (0, 330) are rejected; a withdrawal or forced request that would leave one pays out the whole balance, also after an attacker's 1-sat credit (fix-review case).
+The offline suite (`bridge/runs/test_offline.py`) has 77 consensus cases and 6 side-system program checks, all as expected:
+- 35 positive, including 3 controls proving the negatives fail for the stated reason; every positive transaction is also checked for dust outputs (none);
+- 42 negative: every attack class and every finding from the reviews, including round 2c's index and version checks at subtree depths 0, 3 and 8;
+- program (6 checks): transfers that would leave a balance in (0, 330) are rejected; a withdrawal or forced request that would leave one pays out the whole balance, also after an attacker's 1-sat credit in the same or an earlier batch (fix-review and round-2c cases).
 
 ## 6. Costs
 
 | Transaction | Weight | Label |
 |---|---:|---|
-| **Verifier tx V, RISC Zero verifier bound to PI, `gsr anchor` + `gsr compress`**, m = 1 / 4 certificates | **307,543 / 308,598 WU** (76.9–77.2 kvB) | measured; mined on standard-policy regtest with real receipts (§5) |
+| **Verifier tx V, RISC Zero verifier bound to PI, `gsr anchor` + `gsr compress`**, m = 1 / 4 certificates | **307,543 / 308,598 WU** | measured; mined on standard-policy regtest with real receipts (§5) |
 | V, RISC Zero as ported | 390,994 WU | measured |
 | V, Stwo with the same tools (fixture proof; comparison, VERIFIER_SIZE §C7) | 259,997 WU | measured |
 | Settlement S | 4,455 WU + 800 per deposit + 926 per request + 49 per new-account transfer + 50 per withdrawal | measured (fit over 0–32 deposits, 1–32 requests, 1–100 transfers, 1–64 withdrawals) |
@@ -221,16 +221,16 @@ Derivation: VERIFIER_SIZE §C5.
 ## 7. Economics and limits
 
 **Request spam (L4).**
-- Per processed request the operator spends ≈ 800 vB (estimated): 926 WU in S, plus a share of V and the base S at 32 requests per settlement.
+- Per processed request the operator spends ≈ 3.5 kWU (estimated): 926 WU in S, plus 1/128 of an m = 4 V (2.4 kWU) and 1/32 of the base S, at 32 requests per settlement.
 - The bond (≥ `REQ_MIN`) of a *processed* request goes to the beneficiary.
-- With `REQ_MIN = 10,000 sat`, every processed spam request pays its processor up to ≈ 12.5 sat/vB.
-- **Attacker's cost of a successful forced freeze** = posting fees (154 vB × fee per request) plus the bonds of the requests the operator manages to process. Unprocessed bonds come back (refund after 2K, or the freeze output), so `REQ_MIN` deters only through the requests that do get processed (review-2 L-2).
-- Capacity is 32 requests per settlement. One V can certify 4 consecutive settlements of the same bridge, or of 4 bridges, so 128 requests per V. The operator can add more V's per block, at ≈ 77 kvB each.
+- With `REQ_MIN = 10,000 sat`, every processed spam request pays its processor up to ≈ 11.5 sat/vB.
+- **Attacker's cost of a successful forced freeze** = posting fees (616 WU / 4 × fee rate, per request) plus the bonds of the requests the operator manages to process. Unprocessed bonds come back (refund after 2K, or the freeze output), so `REQ_MIN` deters only through the requests that do get processed (review-2 L-2).
+- Capacity is 32 requests per settlement. One V can certify 4 consecutive settlements of the same bridge, or of 4 bridges, so 128 requests per V. The operator can add more V's per block, at ≈ 308 kWU each.
 - A forced freeze is safe but costs every user an exit (Q9).
 
 **Mass exit (P2 at scale).**
-- An exit is ≈ 697 vB at depth 24 (`exit_owner`), so 1M accounts need ≈ 697 MvB, about 700 full blocks (≈ 5 days), if blocks were dedicated to it (estimated).
-- Splits make subtrees independent, so the 101 kvB cluster limit is not the bottleneck; block space is.
+- An exit is 2,785 WU at depth 24 (`exit_owner`), so 1M accounts need ≈ 2,785 MWU, about 700 full blocks (≈ 5 days), if blocks were dedicated to it (estimated).
+- Splits make subtrees independent, so the cluster limit (404 kWU) is not the bottleneck; block space is.
 - Measured: 64 exits from 4 subtrees in one block.
 - Batched multi-leaf exits are future work (Q11).
 
@@ -241,7 +241,7 @@ Derivation: VERIFIER_SIZE §C5.
 ## 8. Verifier size (summary of VERIFIER_SIZE.md)
 
 - Ekrem's RISC Zero verifier, ported to gsr-net, makes V 390,994 WU (measured). It is standard, and weight binds, not varops.
-- **Below that without touching the proof** (measured): gsr-tooling's `gsr anchor` + `gsr compress` give **307,723 WU** (−21%); the bridge's V, bound to PI, is **307,543 WU**, using 60% of its varops budget on a real seal.
+- **Below that without touching the proof** (measured): gsr-tooling's `gsr anchor` + `gsr compress` give the bridge's V, bound to PI, **307,543 WU** (−21%), using 60% of its varops budget on a real seal.
 - Proof-side levers need a new recursion circuit: 26-byte digests ≈ −25.6 kWU, ≈ −4.2 kWU per query traded for grinding (estimated).
 - **Extension-field opcodes do not help** a weight-bound verifier: ≤ 7% (RISC Zero).
   - Packed Script kernels (BabyBear⁴ / KoalaBear⁴: 70,164 varops; QM31: 113,102 varops; measured) beat the generic `OP_FIELD_MUL` draft pricing by 5–6×.
@@ -255,7 +255,7 @@ THREAT_MODEL §4 lists 43 attacks: theft, liveness, data withholding, miners/rel
 - **accepted risks**: one censored user freezes everyone (L2); majority censorship (M1); fee-spike dust (M4); verifier/program bugs (T19, T20); quantum adversary (R-PQ); fallback proving cost (R-PROVE); pinning of the large verifier transaction (M6);
 - **none**: all other rows.
 
-22 of them have a consensus or program test, offline (51 cases + 5 program checks) or live (standard-policy regtest): T1–T5, T7–T9, L1, L2, L4–L6, L8–L10, L12, D1, M2, M7, G3, G5.
+22 of them have a consensus or program test, offline (77 cases + 6 program checks) or live (standard-policy regtest): T1–T5, T7–T9, L1, L2, L4–L6, L8–L10, L12, D1, M2, M7, G3, G5.
 
 ## 10. Adversarial reviews
 
@@ -277,13 +277,13 @@ THREAT_MODEL §4 lists 43 attacks: theft, liveness, data withholding, miners/rel
   - **L-1 (demonstrated):** in the genesis case the grandparent items were not read, so a relayer could pad them and pin S1 or a genesis-head `freeze_request`.
   - **I-1 to I-6:** `exit_owner` signature not bound to the leaf, unsigned version (v3 re-wrap), ignored high index bits, `=` locking a mis-funded withdrawal node, raw-key payouts need `rawtr` wallets, `REQ_MIN ≥ 330`.
 
-  Fixes (D-27 to D-31): a dust floor in the program (every balance 0 or ≥ 330); empty lineage items in the genesis case; `exit_owner` signs `bal ‖ nonce` and pins version 2; `idx = 0` after the path loop; `≥` in the withdrawal-tree sum check; documentation and assertions for I-5/I-6. Each has a test (offline 51 cases + 5 program checks; live regtest and gsr-net rerun with the final code). Cost: +37 WU per settlement, +6 vB per `exit_owner`.
+  Fixes (D-27 to D-31): a dust floor in the program (every balance 0 or ≥ 330); empty lineage items in the genesis case; `exit_owner` signs `bal ‖ nonce` and pins version 2; `idx = 0` after the path loop; `≥` in the withdrawal-tree sum check; documentation and assertions for I-5/I-6. Each has a test (offline suite; live regtest and gsr-net rerun with the final code). Cost: +37 WU per settlement, +22 WU per `exit_owner`.
 - **Fix verification** (`docs/reviews/round2/REVIEW_ROUND2C.md`): a third reviewer checked the round-2b fixes. All sound except the first dust fix, which rejected a forced request whose remainder would be dust: a 1-sat credit from anyone then turned a forced full-balance request into "rejected" (demonstrated). Changed to paying out the whole balance; the reviewer's script now shows the request honoured.
 - No theft path of L2 principal was found in any round.
 
 ## 11. Scorecard
 
-Qualitative 0–5 scores; our assessment from the cited facts (`docs/notes/comparison-systems.md`, `docs/notes/coins-gsr-v1-and-l2-ideas.md`, `docs/notes/ekrem-gsr-stark-verifier.md`, `docs/notes/weikeng-bitcoinl2-gsr.md`). Not averaged. Dimension names from `docs/notes/crsp-reports.md` §7.2.
+Qualitative 0–5 scores; our assessment from the cited facts (`docs/notes/comparison-systems.md`, `docs/notes/coins-gsr-v1-and-l2-ideas.md`, `docs/notes/ekrem-gsr-stark-verifier.md`, `docs/notes/weikeng-bitcoinl2-gsr.md`). Not averaged. Dimension names from the CRSP reports (`projects/gsr-sovereign-payment/REPORT.md:720-791`, `SECOND_PASS_REPORT.md:751-822`).
 
 Columns:
 - **Ours**: gsr-bridge/v1 with the RISC Zero verifier.
@@ -382,7 +382,7 @@ Reasons for ours:
 **Reproduce** (from `bridge/`):
 
 ```
-python3 runs/test_offline.py                 # 51 consensus cases + 5 program checks -> measurements/offline_lifecycle.json
+python3 runs/test_offline.py                 # 77 consensus cases + 6 program checks -> measurements/offline_lifecycle.json
 python3 runs/live_runs.py regtest             # standard-policy regtest lifecycle + attacks + reorg + mass exit
 python3 runs/live_runs.py gsrnet              # operator-gone path on gsr-net
 python3 measure/measure_costs.py             # cost model -> measurements/cost_model.json

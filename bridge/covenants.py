@@ -21,7 +21,6 @@ def base_key(name):
 N_HEAD, N_FROZEN, N_DEP, N_REQ, N_CERT, N_VER, N_W = (base_key(n) for n in
                                                         ("head", "frozen", "deposit", "request", "cert", "verifier", "wtree"))
 ORACLE_SK, ORACLE_PK = key("proof-oracle (stand-in for the STARK verifier)")
-P2A_SPK = bytes.fromhex("51024e73")
 CERT_VALUE = 330
 MIN_DEP = 10_000
 REQ_MIN = 5_000          # minimum bond of a request that can force a freeze (review M-2)

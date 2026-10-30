@@ -22,13 +22,13 @@ V runs the STARK verifier once and mints a certificate output per verified `pi`;
 spends head + cert. S authenticates the cert by reflecting V and V's funding
 transaction (parent/grandparent).
 Why: V alone is 307,543 WU (RISC Zero, compressed, m = 1; 391 kWU before compression;
-measured on gsr-net consensus); a single-tx settlement is ≈ 78–98 kvB, so no other
-head transaction can share its mempool cluster (101 kvB). With V separate, S is
+measured on gsr-net consensus); a single-tx settlement is ≈ 312–343 kWU (V plus S's 4.4–35 kWU), so no other
+head transaction can share its mempool cluster (404 kWU). With V separate, S is
 7–8 kWU (measured), carries the DA blob, deposits and requests, can be chained,
 and one V can serve several bridges (#21, verify2 leaf).
 Cost: ≈ 2.5 kWU per settlement for cert reflection and the cert input/output
 (measured, REPORT §6). Rejected: single-tx (above); hub input in the same tx
-(still ≈ 78 kvB); certs without reflection (T3: anyone can pay to cert form).
+(still ≈ 312 kWU); certs without reflection (T3: anyone can pay to cert form).
 
 ## D-4 Lineage by parent/grandparent reflection; config in state (T2, T8, L9)
 Head leaves that output a head or consume foreign inputs reflect the parent and
@@ -90,7 +90,7 @@ for an offline user and anyone can rebuild an exit against the newest frozen out
 
 ## D-13 Merkle-sum account tree with a split leaf (B5; M7)
 Sums make splitting a frozen output into child subtrees checkable in Script, so
-mass exit is parallel across subtrees instead of one 101 kvB cluster per block.
+mass exit is parallel across subtrees instead of one 404 kWU cluster per block.
 
 ## D-14 Verifier: RISC Zero in V; a stand-in only in tests
 Revised 2026-10-30. `STARK_VERIFY` is RISC Zero's succinct verifier with the claim bound to PI
@@ -169,8 +169,8 @@ The ported verifier's main script is straight-line, and most of it is operand ro
 `gsr anchor` rewrites deep `PICK`/`ROLL` reads to address the stack from the bottom where it can prove the
 stack height, so the same reads repeat across queries; `gsr compress` then moves repeated sequences into
 macros and writes a script that unrolls to exactly its input. RISC Zero's verifier goes from 160,600 to
-77,321 B and V from 390,994 to 307,723 WU; the bridge's V is 307,543 WU (measured, consensus pass on a real
-seal; VERIFIER_SIZE §C1). The cost is the unrolling charge (+64 M varops) and 2 B more unrolled script per
+77,140 B and V from 390,994 to 307,543 WU (the bridge's V, bound to PI; measured, consensus pass on a real
+seal; VERIFIER_SIZE §C1). The cost is the unrolling charge (+63 M varops) and 2 B more unrolled script per
 anchored read; varops use rises from 45% to 60% of the budget.
 Superseded: our own greedy compressor (`bridge/stark_verifier/compress.py`, in git at 068d104): 101,393 B and
 331,795 WU for RISC Zero, 269,701 WU for Stwo (then the chosen verifier).
@@ -184,7 +184,7 @@ requester's signature to freeze (a watcher could no longer act for an offline us
 
 ## D-25 exit_owner implemented (round 2; review-2 L-1; G5, P2)
 Fee drawn from `bal`, one input, owner CSFS over `(bridge_id, fee, dest)` (extended
-by D-29). A user with no L1 coin can exit; at depth 24 it is 697 vB versus 743 vB for
+by D-29). A user with no L1 coin can exit; at depth 24 it is 2,785 WU versus 2,970 WU for
 a sponsored `exit` (measured, final code).
 
 ## D-26 Withdrawal-tree expansion checks its value (round 2; review-2 I-1; T5)
@@ -217,7 +217,7 @@ Message `H(tag ‖ bridge_id ‖ fee u64 ‖ bal u64 ‖ nonce u32 ‖ dest)`: o
 can no longer exit two leaves of the same pk; it still survives splits and other
 users' exits, so watchers can rebuild it (G2). `TX_VERSION == 2` stops a v3 (TRUC)
 re-wrap. Both exit leaves require `idx == 0` after the path loop (no high bits).
-Cost: `exit_owner` 941 → 963 B leaf, +6 vB per exit at depth 24 (measured).
+Cost: `exit_owner` 941 → 963 B leaf, so +22 WU per exit (measured).
 
 ## D-30 Withdrawal-tree sum check is `≥` (round 2b; I-4; T5)
 `OUT_TOTAL − amount(change) ≥ own value`. Outputs are pinned by `h_out`, so an
