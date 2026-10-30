@@ -20,8 +20,9 @@ state is in memory. Stopping the server stops the node.
 |---|---|
 | Alice, Bob: on-chain | Create a wallet (a bitcoind wallet), fund it from the miner (+1,000,000 sats) and send to the other party |
 | Alice, Bob: off-chain | Their account in the bridge's account tree. The big number is what they can spend now, pending payments included. Below it, where that balance stands: **Mined** (the last confirmed head), **In L1 settlement** (settlements in the mempool), **Being proven** (RISC Zero mode) and **Off-chain only** (the next batch). **Deposit** moves L1 coins into a deposit covenant output, and the first deposit opens the account. **Pay** is an off-chain transfer. **Withdraw** pays out to a new address of the party's L1 wallet |
-| Operator | **Real proof (RISC Zero)** picks the verifier (see below); **New bridge** starts over with a new bridge on the same chain. The head (seq, value, root, confirmations of the head output) and the pending batch, with the root and value it would produce. **Settle batch on L1** runs `ledger.run_program` on the batch and broadcasts the settlement S, which pays the withdrawals |
+| Operator | **Real proof (RISC Zero)** picks the verifier (see below). The head (seq, value, root, confirmations of the head output) and the pending batch, with the root and value it would produce. **Settle batch on L1** runs `ledger.run_program` on the batch and broadcasts the settlement S, which pays the withdrawals |
 | Bridge on L1 | The settlement as UTXOs: the head and the waiting deposit outputs go in (plus the Operator's fee coin), the new head and the withdrawal payouts come out. **Next** is the pending batch, with each deposit's refund countdown (CSV `R`); `#1`, `#2`, … are past settlements, with weights and fee |
+| Header | **Reset bridge** starts over with a new bridge on the same chain (L1 wallets stay, off-chain balances start over). **Mine block** mines one block |
 | Blocks | **Mine block** in the header. Each block shows its transactions, weight and which of this app's transactions it confirmed |
 | Transactions | Every transaction the app sent, with its weight (WU) and confirmations |
 
@@ -30,7 +31,7 @@ Settlements go to the mempool, and **Mine block** confirms them. The head shows 
 ## Verifier: stand-in or RISC Zero
 
 The verifier is part of the head's settle leaves (`covenants.use_verifier`), so it is fixed per bridge, and S checks
-the proof in the head input's witness. Flipping the toggle or **New bridge** creates a new bridge on the same chain. L1
+the proof in the head input's witness. Flipping the toggle or **Reset bridge** creates a new bridge on the same chain. L1
 wallets stay, off-chain balances start over, and the old bridge's head stays on L1.
 
 - **Stand-in** (default): the settle leaf checks an oracle signature over PI (`Bridge.proof_items`, `ledger.prove`).

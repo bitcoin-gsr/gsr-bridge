@@ -30,6 +30,11 @@ header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; bord
 header h1 { font-size: 15px; font-weight: 600; margin: 0; }
 header .chain { color: var(--muted); margin-left: auto; }
 header .chain b { color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  header { flex-wrap: wrap; gap: 6px 10px; padding: 10px 16px; }
+  header h1 { margin-right: auto; }
+  header .chain { order: 3; width: 100%; margin-left: 0; font-size: 12px; }
+}
 main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 16px; }
 .row3 { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .row2 { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -90,8 +95,6 @@ ul.list .r { color: var(--muted); white-space: nowrap; }
 .stages .detail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stages .amt { text-align: right; }
 .stages .amt.zero { color: var(--muted); } .stages .amt.up { color: var(--ok); } .stages .amt.down { color: var(--warn); }
-.mode-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-button.small { padding: 3px 9px; font-size: 12px; }
 .flow-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .flow-top h2 { margin: 0; }
 .seg { display: flex; align-items: center; gap: 2px; margin-left: auto; flex-wrap: wrap; }
@@ -130,6 +133,7 @@ button.small { padding: 3px 9px; font-size: 12px; }
 <header>
   <h1>Bridge playground</h1>
   <div class="chain">regtest · height <b id="height">–</b> · mempool <b id="mempool">–</b></div>
+  <button class="ghost" data-act="new_bridge" title="Start over with a new bridge on this chain: L1 wallets stay, off-chain balances start over">Reset bridge</button>
   <button id="mine" data-act="mine">Mine block</button>
 </header>
 <main id="app" hidden>
@@ -139,10 +143,7 @@ button.small { padding: 3px 9px; font-size: 12px; }
     <article class="card" id="op">
       <h2>Operator</h2>
       <div class="mode">
-        <div class="mode-row">
-          <label class="switch"><input type="checkbox" id="real"><span>Real proof (RISC Zero)</span></label>
-          <button class="ghost small" data-act="new_bridge" title="Start over with a new bridge on this chain">New bridge</button>
-        </div>
+        <label class="switch"><input type="checkbox" id="real"><span>Real proof (RISC Zero)</span></label>
         <div class="note">≈24 s deposits only · ≈52 s with one transfer · +40 s per extra signature</div>
       </div>
       <div class="layer">
