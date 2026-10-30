@@ -115,6 +115,73 @@ def review2c(prog):
                  "ok": tr.request_results == ["honoured"] and tr.wd_total == 10_001})
 
 
+def rescue_cases(ws, bid, tree, fu, sk_of):
+    """Q11 rescue (SPEC §7.4): a proof-based batch exit from the whole-tree frozen output fu, permissionless."""
+    from test_framework.key import sign_schnorr
+    seq = covenants.RESCUE_SEQ
+    R = l2key("rescuer")
+    dest = bytes(ws["sponsor"].spk)
+
+    def batch_for(t, leavers, tip_from=None):
+        """Every leaver withdraws its whole balance; tip_from pays the rescuer 2,000 sat, which it withdraws too."""
+        b = ledger.Batch(beneficiary=R[1])
+        nonce = {i: t.leaves[i][2] for i in t.leaves}
+        if tip_from is not None:
+            pk, _, n = t.leaves[tip_from]
+            b.transfers.append((tip_from, R[1], 2_000, n, sign_schnorr(sk_of[pk], ledger.transfer_msg(bid, tip_from, R[1], 2_000, n),
+                                                                        aux=bytes(32))))
+            nonce[tip_from] += 1
+            t2 = t.copy()
+            ledger.credit(t2, R[1], 2_000)
+            ir = t2.by_pk[R[1]]
+            b.withdrawals.append((ir, 2_000, dest, 0, sign_schnorr(R[0], ledger.withdraw_msg(bid, ir, 2_000, dest, 0), aux=bytes(32))))
+        for i in leavers:
+            pk, bal, _ = t.leaves[i]
+            bal -= 2_000 if i == tip_from else 0
+            b.withdrawals.append((i, bal, dest, nonce[i], sign_schnorr(sk_of[pk], ledger.withdraw_msg(bid, i, bal, dest, nonce[i]),
+                                                                       aux=bytes(32))))
+        return b
+
+    accts = sorted(tree.leaves)
+    for k in range(8):
+        fake_coin(ws["sponsor"], 1_000_000, f"rescue-{k}")
+    fz = lambda t, u: transactions.FrozenPool(bid, t.copy(), {(D, 0): u})   # noqa: E731
+    b1 = batch_for(tree, accts[1:3], tip_from=accts[1])
+    t1, tr1 = ledger.run_program(bid, tree, fu.value, seq, b1)
+    X1, X1s = transactions.rescue_tx(fz(tree, fu), tr1, ws["sponsor"])
+    add("rescue: 2 accounts leave and tip the prover, who leaves too; one proof, F' keeps the rest (Q11)", X1, X1s)
+    X1p, X1ps = transactions.rescue_tx(fz(tree, fu), tr1, ws["sponsor"])
+    X1p.vout[1].nValue -= 1_000
+    X1p.vout[-1].nValue += 1_000
+    ws["sponsor"].sign_input(X1p, X1ps, 1)
+    add("NEG rescue payout cut by 1,000 sat, moved to the sponsor change", X1p, X1ps, "EQUALVERIFY")
+    X1f, X1fs = transactions.rescue_tx(fz(tree, fu), tr1, ws["sponsor"])
+    X1f.vout[0].nValue -= 1_000
+    X1f.vout[-1].nValue += 1_000
+    ws["sponsor"].sign_input(X1f, X1fs, 1)
+    add("NEG rescue leaks 1,000 sat from F'", X1f, X1fs, "NUMEQUALVERIFY")
+    X1r, X1rs = transactions.rescue_tx(fz(tree, fu), dataclasses.replace(tr1, new_root=sha(b"other root")), ws["sponsor"],
+                                       proof=[peg.prove(peg.pi_of(bid, tr1.th()))])
+    add("NEG rescue whose F' carries another root", X1r, X1rs, "SCHNORR_SIG")
+    _, tr0 = ledger.run_program(bid, tree, fu.value, 0, b1)
+    X1s0, X1s0s = transactions.rescue_tx(fz(tree, fu), tr1, ws["sponsor"], proof=[peg.prove(peg.pi_of(bid, tr0.th()))])
+    add("NEG rescue with the proof of the same batch as a settlement (seq 0)", X1s0, X1s0s, "SCHNORR_SIG")
+    # a Script exit lands first: the proof no longer matches the frozen output's root
+    fe = fz(tree, fu)
+    pk0 = tree.leaves[accts[0]][0]
+    E, _, res = transactions.exit_tx(fe, accts[0], sk_of[pk0], dest, 500)
+    transactions.apply_exit(fe, E, res)
+    X2, X2s = transactions.rescue_tx(fe, tr1, ws["sponsor"])
+    add("NEG rescue after a Script exit changed F (stale proof; F's value no longer matches first)", X2, X2s, "NUMEQUALVERIFY")
+    # the last rescue empties the pool: no F'
+    b3 = batch_for(tree, accts)
+    t3, tr3 = ledger.run_program(bid, tree, fu.value, seq, b3)
+    assert tr3.new_value == 0
+    X3, X3s = transactions.rescue_tx(fz(tree, fu), tr3, ws["sponsor"])
+    add(f"rescue: all {len(accts)} accounts leave, no F' (Q11)", X3, X3s)
+    return X1, X3
+
+
 def shared_verifier(ws):
     """Q13: two bridges settle with certificates from one verifier transaction V (SPEC §5.4)."""
     mk = transactions.mk
@@ -258,6 +325,7 @@ def main():
         add(f"exit account {idx} (bal {fz.tree.leaves[idx][1]})", E, Es)
         exits.append((idx, E))
         transactions.apply_exit(fz, E, res)
+    rescue_cases(ws, bridge.bid, tree_frozen, transactions.utxo_of(FZ, 0), sk_of)
 
     # ---------------- negative cases ----------------
     # N1: covenant copy: fake head (same config, fake state) collecting a real deposit

@@ -374,6 +374,25 @@ exit a leaf; a wallet can hand a pre-signed exit to a watcher, who can rebuild i
 the latest frozen output (G2). Until 2026-10-30 a second, signature-free `exit` paid `bal` to
 `5120 ‖ pk` from a sponsor's fee; it was removed (D-32).
 
+### 7.4 Rescue (Q11)
+
+- `rescue` (anyone, with a proof): `[proof items, da, benef, wd_total, wd_hash, new_root, fstate]`. It settles a
+  batch on F as `settle_any` does on a head (§4.6), without deposits and requests: T_rest with
+  `old_root = fstate.node`, `old_value` = F's amount, `new_value = old_value − wd_total`, `seq = ffffffff`,
+  `dep_hash = req_hash = H("")`. Inputs `[F, sponsor]`; outputs `[F(bridge_id, new_root, depth)` with
+  `new_value` if it is not 0`]`, the payouts (pinned by `wd_hash`, as §4.6 step 6), the change.
+- Users leave with withdrawals they sign for the program (`withdraw_msg`); transfers are allowed too, e.g. a tip
+  to whoever proves. The program is the settlements' image; `seq = ffffffff` keeps a rescue proof from matching
+  any head, and a settlement proof from matching a rescue.
+- F's leaves are `[exit, [split, rescue]]`; `F_ROOT` embeds the verifier, as `HEAD_ROOT` does.
+- A Script exit or split that lands first changes F, so a pending rescue must be proven again: anyone with a
+  leaf can delay a rescue by one block per exit they pay for. On a subtree after a split the program's indices
+  are local, so only withdrawals signed for those indices match: rescue the whole-tree F. A fake F only pays
+  out of its own value. The depth is not in T_rest; a proof for another depth would need a leaf hash equal to
+  an internal node's hash, and the two are domain separated.
+- Cost (`measurements/rescue.json`): the verifier once, then one payout output and a DA record per exit, against
+  a Merkle path and a signature per Script exit.
+
 ## 8. Data availability (B6, D1–D3)
 
 `da_blob` (in the settlement witness, hashed into T) lists every changed account

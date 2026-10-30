@@ -1,13 +1,13 @@
 """gsr-bridge/v1 framework covenants (reference for SPEC.md): config and head, lineage, deposits, forced requests,
-the settlement leaves (verifier bound to pi) and the freezes. They know the side system only through MODULE: its
-frozen-output root F_ROOT and the module byte of the config (C_D). The account rollup (accounts.py) is the module
-of this code version.
+the settlement leaves (verifier bound to pi), the freezes and the frozen pool's `rescue` leaf. They know the side
+system only through MODULE: its frozen-output root F_ROOT (set_framework_leaves adds `rescue` to its leaves), fstate's
+length and the module byte of the config (C_D). The account rollup (accounts.py) is the module of this code version.
 
 Script helpers are in covlib.py; every leaf is Tapleaf 0xc2 on gsr-net (OP_TX = 0xbf).
 """
 from covlib import *  # noqa: F401,F403
 import accounts as MODULE
-from accounts import (EMPTY_LEAF, EXIT_TAG, F_EXIT, F_LEAVES, F_ROOT, F_SPLIT, F_TREE, FSTATE_LEN,  # noqa: F401
+from accounts import (EMPTY_LEAF, EXIT_TAG, F_EXIT, F_SPLIT, FSTATE_LEN,  # noqa: F401
                       TREE_DMAX, f_info, f_spk, fstate, leaf_hash, node_hash)   # re-exported for callers
 
 
@@ -412,6 +412,109 @@ def build_settle(mode, vscript=None, shared=False):
 
 
 # ---------------------------------------------------------------------------
+# Rescue (Q11, SPEC §7.4): a proof-based batch exit from a frozen pool.
+RESCUE_ITEMS = ["da", "benef", "wd_total", "wd_hash", "new_root", "fstate"]
+RESCUE_SEQ = 0xFFFFFFFF          # T_rest's seq for a rescue: no head reaches it, so no settlement proof matches
+
+
+def build_rescue(vscript=None):
+    """Frozen-pool leaf `rescue`: anyone with a proof settles a batch on F, as settle_any does on a head but without
+    deposits and requests. Users leave with signed withdrawals (and may transfer, e.g. to pay the prover) through
+    one proof, instead of a Script Merkle path each. Witness: [proof items | osig], da, benef, wd_total, wd_hash,
+    new_root, fstate. Inputs [F, sponsor]; outputs [F' = F(bid, new_root, depth) with the rest, if any value
+    remains], payouts, change. T_rest (SPEC §4.6) with old_root = fstate.node, old_value = F's value,
+    seq = ffffffff and no deposit or request records. vscript: the transition verifier (None: the stand-in,
+    CSFS(osig, pi, ORACLE_PK))."""
+    cx = Ctx()
+    if vscript is not None:
+        bodies, vmain = split_decls(vscript)
+        for k, body in enumerate(bodies):
+            mm = Macro(f"v{k}", body, 0, 0)
+            mm.index = k
+            cx.macros.append(mm)
+    u64m = M_U64(cx)
+    b = ScriptBuilder((["osig"] if vscript is None else []) + RESCUE_ITEMS, cx.macros)
+    size_eq(b, "fstate", MODULE.FSTATE_LEN)
+    own_key_check(b, cx, N_FROZEN, "fstate")
+    check_index(b, 0, exact=0)
+    check_count(b, S_NIN, 2)
+    canon(b, "wd_total")
+    size_eq(b, "new_root", 32)
+    optx(b, S_CUR_AMT, "oldv")
+    b.pick("oldv", as_="_o").pick("wd_total", as_="_w").push(0, "_z").op(OP_ADD, 2, ["_w"]).op(OP_SUB, 2, ["newv"])
+    b.pick("newv", as_="_n").push(0, "_z").op(OP_GREATERTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
+    b.pick("newv", as_="_n").op(OP_0NOTEQUAL, 1, ["st"])       # payouts start at 1 if F' is output 0, else at 0
+
+    def fprime(bb):
+        substr(bb, "fstate", 0, 32, "_b")
+        bb.pick("new_root", as_="_r").op(OP_CAT, 2, ["_x"])
+        substr(bb, "fstate", 64, MODULE.FSTATE_LEN - 64, "_t")
+        bb.top("_x", "_t").op(OP_CAT, 2, ["_fs"]).op(OP_SHA256, 1, ["_h"]).push(N_FROZEN, "_N").top("_h")
+        optx(bb, S_ROOT, "_R")
+        bb.call(M_FORM(cx), ["_N", "_h", "_R"], ["_spk"])
+        optx(bb, S_OUT_SPK, "_o0", operands=(0,))
+        eqv(bb, "_spk", "_o0")
+        optx(bb, S_OUT_AMT, "_a0", operands=(0,))
+        bb.pick("newv", as_="_n")
+        numeq(bb, "_a0", "_n")
+    b.pick("st", as_="_st")
+    b.if_("_st", fprime)
+    b.pick("wd_total", as_="_w").push(0, "_z").op(OP_ADD, 2, ["_w"]).op(OP_0NOTEQUAL, 1, ["haswd"])
+
+    def wd(bb):
+        size_eq(bb, "wd_hash", 32)
+        optx(bb, S_NOUT, "_no")
+        bb.pick("_no", as_="_k").op(OP_1SUB, 1, ["_k"]).pick("st", as_="_s").op(OP_SUB, 2, ["_k"])
+        bb.pick("st", as_="_s").top("_k").push(S_OUTS_RANGE, "_sel").op(OP_TX, 3, ["_outs"]).op(OP_SHA256, 1, ["_h"])
+        bb.pick("wd_hash", as_="_wh")
+        eqv(bb, "_h", "_wh")
+        optx(bb, S_OUT_TOTAL, "_tot")
+        bb.top("_no").op(OP_1SUB, 1, ["_ci"]).push(S_OUT_AMT, "_sel").op(OP_TX, 2, ["_chg"])
+        bb.top("_tot", "_chg").op(OP_SUB, 2, ["_s"]).pick("newv", as_="_n").op(OP_SUB, 2, ["_s"])
+        bb.pick("wd_total", as_="_w")
+        numeq(bb, "_s", "_w")
+
+    def nowd(bb):
+        bb.pick("st", as_="_s").op(OP_1ADD, 1, ["_n"])
+        check_count(bb, S_NOUT, "_n")
+        bb.pick("wd_hash", as_="_k").push(bytes(32), "_z")
+        eqv(bb, "_k", "_z")
+    b.if_("haswd", wd, nowd)
+    b.drop("st")
+    # T_rest
+    b.top("da").op(OP_SHA256, 1, ["da_hash"])
+    substr(b, "fstate", 32, 32, "old_root")
+    b.top("old_root", "new_root").op(OP_CAT, 2, ["T"])
+    b.top("oldv")
+    b.call(u64m, ["oldv"], ["o8"])
+    b.top("T", "o8").op(OP_CAT, 2, ["T"])
+    b.top("newv")
+    b.call(u64m, ["newv"], ["n8"])
+    b.top("T", "n8").op(OP_CAT, 2, ["T"])
+    b.push(u32(RESCUE_SEQ) + sha(b"") + sha(b""), "_c").op(OP_CAT, 2, ["T"])   # seq, dep_hash, req_hash
+    b.top("wd_hash").op(OP_CAT, 2, ["T"])
+    b.top("wd_total")
+    b.call(u64m, ["wd_total"], ["w8"])
+    b.top("T", "w8").op(OP_CAT, 2, ["T"]).top("da_hash").op(OP_CAT, 2, ["T"])
+    size_eq(b, "benef", 32)
+    b.top("benef").op(OP_CAT, 2, ["T"]).op(OP_SHA256, 1, ["th"])
+    substr(b, "fstate", 0, 32, "_b")
+    b.top("_b", "th").op(OP_CAT, 2, ["c"]).op(OP_SHA256, 1, ["pi"])
+    b.drop("fstate")
+    if vscript is None:
+        b.top("osig", "pi").push(ORACLE_PK, "_opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
+        b.finish()
+        return b.script()
+    b.top("pi").op(OP_SHA256, 1, ["jd"])
+    b.opc(OP_TOALTSTACK)
+    b.s.pop()
+    b.finish(keep_true=False)
+    b.opc(OP_FROMALTSTACK)
+    b.raw(vmain)                              # leaves exactly 01
+    return b.script()
+
+
+# ---------------------------------------------------------------------------
 # Shared verifier transaction V (Q13, SPEC §5.4). One aggregation proof certifies the claims h_j = H(image_id_j ‖ pi_j)
 # of several settlements, of any bridges and modules; V pays each a certificate that its settlement S spends.
 VERIFY_MS = (1, 2, 4, 8, 16, 32)
@@ -493,8 +596,6 @@ def build_cert_with_head():
     b.finish()
     return b.script()
 
-FREEZE_TIMEOUT = build_freeze_timeout()
-FREEZE_REQUEST = build_freeze_request()
 
 
 def head_state(bid, root, seq):
@@ -584,9 +685,12 @@ def use_verifier(vscript=None, image_id=bytes(32)):
     """Build the head leaves around a verifier (None: the stand-in), and the deposit, request and certificate leaves,
     which embed HEAD_ROOT. The verifier and the module's image ID (which the shared-verifier claims name; zero for the
     stand-in) are constants of the code version (SPEC §3), like every leaf."""
-    global _VERIFIER, IMAGE_ID, SETTLE_OP, SETTLE_ANY, SETTLE_OP_SHARED, SETTLE_ANY_SHARED, HEAD_LEAVES, HEAD_ROOT
+    global _VERIFIER, IMAGE_ID, RESCUE, FREEZE_TIMEOUT, FREEZE_REQUEST, SETTLE_OP, SETTLE_ANY, SETTLE_OP_SHARED, SETTLE_ANY_SHARED, HEAD_LEAVES, HEAD_ROOT
     global DEP_COLLECT, DEP_LEAVES, DEP_ROOT, REQ_WITH_HEAD, REQ_LEAVES, REQ_ROOT, CERT_WITH_HEAD, CERT_LEAVES, CERT_ROOT
     _VERIFIER, IMAGE_ID = (vscript, image_id), image_id
+    RESCUE = build_rescue(vscript)
+    MODULE.set_framework_leaves([("rescue", RESCUE)])     # F_ROOT changes with the verifier
+    FREEZE_TIMEOUT, FREEZE_REQUEST = build_freeze_timeout(), build_freeze_request()
     SETTLE_OP, SETTLE_ANY = build_settle("op", vscript), build_settle("any", vscript)
     SETTLE_OP_SHARED, SETTLE_ANY_SHARED = build_settle("op", shared=True), build_settle("any", shared=True)
     HEAD_LEAVES = [[("settle_op", SETTLE_OP), ("settle_op_shared", SETTLE_OP_SHARED)],
@@ -658,7 +762,7 @@ def leaf_sizes():
     return {"settle_op": len(SETTLE_OP), "settle_any": len(SETTLE_ANY), "freeze_timeout": len(FREEZE_TIMEOUT),
             "freeze_request": len(FREEZE_REQUEST), "dep_collect": len(DEP_COLLECT), "dep_refund": len(DEP_REFUND),
             "req_with_head": len(REQ_WITH_HEAD), "req_refund": len(REQ_REFUND), "f_exit": len(F_EXIT),
-            "f_split": len(F_SPLIT), "settle_op_shared": len(SETTLE_OP_SHARED), "settle_any_shared": len(SETTLE_ANY_SHARED),
+            "f_split": len(F_SPLIT), "f_rescue": len(RESCUE), "settle_op_shared": len(SETTLE_OP_SHARED), "settle_any_shared": len(SETTLE_ANY_SHARED),
             "cert_with_head": len(CERT_WITH_HEAD), **{f"verify{m}": len(build_verify(m)) for m in VERIFY_MS}}
 
 

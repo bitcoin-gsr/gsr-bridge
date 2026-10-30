@@ -29,8 +29,9 @@ gsr consensus code (3.68 MB of data, 154M of a 36.8B varops budget; 3.99 MWU wit
 - **Derived:** transfers per block, TPS and machines. Proving is the bound: about 11 s per transfer on an M4 Pro with
   Metal.
 - **Under the 400 kWU policy limit:** 8,066 transfers per block (13 TPS).
-- **Exits do not scale with it.** An exit is 2,753 WU, about 1,450 per block, so if the operator disappears, 1M
-  accounts need about 5 days of full blocks to leave (Q11).
+- **Exits scale with a prover.** After a freeze, anyone with a proof can settle a batch of signed withdrawals on the
+  frozen pool (`rescue`, SPEC §7.4): 175 WU per exit, so 1M accounts leave in ≈ 48 blocks. Without a prover each
+  Script exit is 2,753 WU, ≈ 1,450 per block, 690 blocks for 1M accounts (Q11).
 
 What `scale` changed against `main`, step by step, and how many provers each load needs:
 `docs/notes/scalability-improvements.md`.

@@ -73,3 +73,37 @@ Goal: replace the stand-in under V (SPEC §5.1) with a real proof that covers se
   recursion proof per settlement) dominates; at m = 32 it is estimated at ≈ 32 recursion proofs, minutes on CPU.
 - **Not done:** a regtest run where V's certificates are spent by real settlements of two bridges. The offline suite
   covers that path with the stand-in, and the real V leaf is the same script with the verifier in place of the CSFS.
+
+## 3 and 4. Q11 mass exit, and rescue after a freeze
+
+The plan had two items: batched exits (Q11) and a `rescue` option after a freeze. One design answers both.
+
+- **Rescue = settle_any on the frozen pool.** After a freeze the tree sits in F. A new F leaf `rescue` lets anyone
+  with a proof settle a batch on F: users' signed withdrawals (and transfers, e.g. a tip to the prover) through the
+  same guest, payouts as outputs, F' with the rest. No new guest, no new message format, no new proof system.
+- **Why not batched Script exits first.** A Script exit costs 2,753 WU, mostly a Merkle path and a signature. Batching
+  k leaves of one subtree shares the upper path and the transaction overhead: about 850 WU per exit (estimated),
+  3×. A proof removes the path and the signature from the chain altogether: 175 WU per exit, measured, 16×. Both
+  need users to sign; only the proof needs a prover. Decision: build rescue; keep single Script exits as the
+  no-prover fallback; batched Script exits stay open in Q11.
+- **seq = ffffffff in a rescue's T_rest.** The settle leaves take seq from the head, which never reaches 2^32 − 1,
+  so a rescue proof cannot settle a head, and a settlement proof cannot rescue. Deposits and requests are absent,
+  so dep_hash = req_hash = H("") are constants of the leaf.
+- **F's taptree is [exit, [split, rescue]].** The exit keeps its one-hash control block. F_ROOT now embeds the
+  verifier, so `use_verifier` rebuilds the rescue leaf, F_ROOT (`accounts.set_framework_leaves`) and the freeze
+  leaves, which embed F_ROOT.
+- **No lineage.** A fake F (anyone can pay to the F form) can only pay out its own value, as for Script exits.
+- **Depth is not in T_rest.** A proof for another depth would need a leaf hash equal to an internal node's hash;
+  leaves and nodes are domain separated (00 / 01). Splits make indices local, so rescue the whole-tree F.
+- **Griefing.** A Script exit that lands first changes F and invalidates a pending rescue proof; anyone with a leaf
+  can delay a rescue by a block per exit they pay for. Accepted: each delay costs the griefer an exit's fee and
+  their own leaf leaves the pool.
+- **Measured** (`bridge/measure/rescue.py`, stand-in, the 1,024-exit one through the gsr consensus code): 175 WU per
+  exit, 3 B of DA per exit (the payout output is the rest), 45.8k guest cycles per exit (1.8 Metal-seconds).
+  Derived: 21,037 exits per block with the real verifier, 1M accounts in 47.5 blocks instead of 690; 524 exits
+  in a 400 kWU rescue.
+- **Tests:** 7 offline cases (a rescue with a tip to the prover, the last rescue that empties the pool, a payout cut,
+  F' leaking value, F' with another root, a settlement proof of the same batch, a stale proof after a Script exit).
+- **Idea, not built:** migrate instead of exit. A rescue whose output is the head of a new bridge with the same
+  tree (a new operator) costs O(1) for all users, not O(users). It needs a rule for who may become operator;
+  a hostile successor can only censor, and the freeze path stays.

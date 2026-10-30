@@ -398,6 +398,37 @@ def split_tx(fz, lvl, i, sponsor_wallet, feerate=1.0):
     return tx, spent
 
 
+def rescue_tx(fz, tr, sponsor_wallet, feerate=1.0, proof=None):
+    """Rescue (Q11, SPEC §7.4): a batch settled on the whole-tree frozen output by anyone with a proof. tr: the
+    program run on fz.tree with seq = 0xffffffff (ledger.run_program(bid, fz.tree, F's value, RESCUE_SEQ, batch)).
+    Outputs: F' with the remaining value (if any), the payouts, the sponsor's change. proof: the verifier's items
+    (default: the stand-in, the oracle's signature over pi)."""
+    D = fz.tree.D
+    u = fz.utxos[(D, 0)]
+    node = fz.tree.root()[0]
+    fst = accounts.fstate(fz.bid, node, D)
+    info = accounts.f_info(fz.bid, node, D)
+    proof = [peg.prove(peg.pi_of(fz.bid, tr.th()))] if proof is None else proof
+    sponsor = sponsor_wallet.take(20_000)
+    outs = ([(tr.new_value, accounts.f_spk(fz.bid, tr.new_root, D))] if tr.new_value else []) + tr.payouts
+    tx = mk([(u, NONFINAL), (sponsor, NONFINAL)], [*outs, (0, sponsor_wallet.spk)])
+    spent = [u.txout(), sponsor.txout()]
+
+    def wit(t):
+        t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "rescue", *proof, tr.da, tr.beneficiary,
+                                                             num(tr.wd_total), tr.wd_hash, tr.new_root, fst)
+    finalize(tx, spent, sponsor_wallet, 1, feerate, wit)
+    return tx, spent
+
+
+def apply_rescue(fz, tx, new_tree):
+    D = fz.tree.D
+    fz.tree = new_tree
+    del fz.utxos[(D, 0)]
+    if new_tree.root()[1]:
+        fz.utxos[(D, 0)] = utxo_of(tx, 0)
+
+
 def apply_split(fz, lvl, i, tx):
     del fz.utxos[(lvl, i)]
     o = 0

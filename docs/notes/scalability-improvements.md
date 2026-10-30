@@ -70,8 +70,8 @@ number of provers follows the sustained transfer rate, not the number of account
 
 ## Not scaled yet
 
-- **Exits** are bound by L1: an exit is 2,753 WU, about 1,450 per block, so 1M accounts need about five days of
-  full blocks to leave if the operator disappears (Q11).
+- **Exits without a prover** are bound by L1: a Script exit is 2,753 WU, about 1,450 per block, so 1M accounts need
+  about five days of full blocks to leave. With a prover, `rescue` (SPEC §7.4) takes 175 WU per exit: ≈ 48 blocks.
 - **Real proofs.** Q13's V ran with real proofs (two small settlements and their aggregation, proven on CPU); a
   regtest rerun of the whole lifecycle with real proofs of the current guest is still to do.
 - **Older measurement files** (`cost_model.json` and others) predate the 32-byte config growth of Q13, so their

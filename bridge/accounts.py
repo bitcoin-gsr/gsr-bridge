@@ -254,6 +254,14 @@ F_TREE = c2tree(N_FROZEN, F_LEAVES)
 F_ROOT = F_TREE.merkle_root
 
 
+def set_framework_leaves(extra):
+    """The framework's frozen-pool leaves (covenants.use_verifier: `rescue`) beside this module's exit and split."""
+    global F_LEAVES, F_TREE, F_ROOT
+    F_LEAVES = [("exit", F_EXIT), [("split", F_SPLIT), *extra]]
+    F_TREE = c2tree(N_FROZEN, F_LEAVES)
+    F_ROOT = F_TREE.merkle_root
+
+
 def f_spk(bid, node, depth):
     return form_spk(N_FROZEN, sha(fstate(bid, node, depth)), F_ROOT)
 
