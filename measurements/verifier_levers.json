@@ -1,0 +1,2431 @@
+{
+ "selftest": {
+  "script_real": {
+   "equal": true,
+   "bytes": 160837
+  },
+  "script_twin": {
+   "equal": true,
+   "bytes": 160872
+  },
+  "witness_equal": true,
+  "sizes_q25_d32_r4": {
+   "items": 387,
+   "bytes": 123424,
+   "per_query": 4172
+  },
+  "sizes_q50_d26_r4": {
+   "items": 762,
+   "bytes": 202032,
+   "per_query": 3686
+  },
+  "sizes_q34_d32_r8": {
+   "items": 522,
+   "bytes": 171020,
+   "per_query": 4460
+  },
+  "sizes_q25_d26_r16": {
+   "items": 387,
+   "bytes": 124550,
+   "per_query": 4242
+  },
+  "ok": true
+ },
+ "security": {
+  "source": "risc0/zkp/src/prove/soundness.rs (RISC Zero v3.0.6), ported; recursion circuit, po2 18",
+  "rows": [
+   {
+    "queries": 50,
+    "inv_rate": 4,
+    "grind_bits": 0,
+    "fri_query_bits": 100.0,
+    "toy_conjectured": 99.76,
+    "conjectured_strict": 78.86,
+    "proven_list_decoding": 46.02,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 40,
+    "inv_rate": 4,
+    "grind_bits": 0,
+    "fri_query_bits": 80.0,
+    "toy_conjectured": 80.0,
+    "conjectured_strict": 69.48,
+    "proven_list_decoding": 38.22,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 30,
+    "inv_rate": 4,
+    "grind_bits": 0,
+    "fri_query_bits": 60.0,
+    "toy_conjectured": 60.0,
+    "conjectured_strict": 52.11,
+    "proven_list_decoding": 28.67,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 25,
+    "inv_rate": 4,
+    "grind_bits": 0,
+    "fri_query_bits": 50.0,
+    "toy_conjectured": 50.0,
+    "conjectured_strict": 43.42,
+    "proven_list_decoding": 23.89,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 20,
+    "inv_rate": 4,
+    "grind_bits": 0,
+    "fri_query_bits": 40.0,
+    "toy_conjectured": 40.0,
+    "conjectured_strict": 34.74,
+    "proven_list_decoding": 19.11,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 64,
+    "inv_rate": 4,
+    "grind_bits": 0,
+    "fri_query_bits": 128.0,
+    "toy_conjectured": 102.46,
+    "conjectured_strict": 78.87,
+    "proven_list_decoding": 46.52,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 30,
+    "inv_rate": 4,
+    "grind_bits": 40,
+    "fri_query_bits": 100.0,
+    "toy_conjectured": 99.76,
+    "conjectured_strict": 78.87,
+    "proven_list_decoding": 46.52,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 25,
+    "inv_rate": 4,
+    "grind_bits": 50,
+    "fri_query_bits": 100.0,
+    "toy_conjectured": 99.76,
+    "conjectured_strict": 78.87,
+    "proven_list_decoding": 46.52,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 34,
+    "inv_rate": 8,
+    "grind_bits": 0,
+    "fri_query_bits": 102.0,
+    "toy_conjectured": 101.21,
+    "conjectured_strict": 77.76,
+    "proven_list_decoding": 43.01,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 25,
+    "inv_rate": 16,
+    "grind_bits": 0,
+    "fri_query_bits": 100.0,
+    "toy_conjectured": 99.76,
+    "conjectured_strict": 76.29,
+    "proven_list_decoding": 39.52,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 20,
+    "inv_rate": 16,
+    "grind_bits": 20,
+    "fri_query_bits": 100.0,
+    "toy_conjectured": 99.76,
+    "conjectured_strict": 76.55,
+    "proven_list_decoding": 39.52,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 43,
+    "inv_rate": 8,
+    "grind_bits": 0,
+    "fri_query_bits": 129.0,
+    "toy_conjectured": 102.46,
+    "conjectured_strict": 77.76,
+    "proven_list_decoding": 43.02,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 32,
+    "inv_rate": 16,
+    "grind_bits": 0,
+    "fri_query_bits": 128.0,
+    "toy_conjectured": 102.46,
+    "conjectured_strict": 76.57,
+    "proven_list_decoding": 39.52,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 26,
+    "inv_rate": 32,
+    "grind_bits": 0,
+    "fri_query_bits": 130.0,
+    "toy_conjectured": 102.46,
+    "conjectured_strict": 75.25,
+    "proven_list_decoding": 36.02,
+    "cap_grand_product": 102.46
+   },
+   {
+    "queries": 22,
+    "inv_rate": 64,
+    "grind_bits": 0,
+    "fri_query_bits": 132.0,
+    "toy_conjectured": 102.46,
+    "conjectured_strict": 73.77,
+    "proven_list_decoding": 32.52,
+    "cap_grand_product": 102.46
+   }
+  ],
+  "digests": [
+   {
+    "digest_bytes": 32,
+    "collision_bits": 128,
+    "collision_bits_quantum_bht": 85.3
+   },
+   {
+    "digest_bytes": 26,
+    "collision_bits": 104,
+    "collision_bits_quantum_bht": 69.3
+   },
+   {
+    "digest_bytes": 24,
+    "collision_bits": 96,
+    "collision_bits_quantum_bht": 64.0
+   },
+   {
+    "digest_bytes": 20,
+    "collision_bits": 80,
+    "collision_bits_quantum_bht": 53.3
+   }
+  ]
+ },
+ "config_q50_d32_r4": {
+  "queries": 50,
+  "digest_bytes": 32,
+  "inv_rate": 4,
+  "witness": "real seal (first 50 queries of privacy-rollup full-joinsplit)",
+  "proof_items": 762,
+  "proof_item_bytes": 227724,
+  "verifier": {
+   "bytes": 77140,
+   "plain_bytes": 160837,
+   "query_body_bytes": 11732,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 160837,
+    "output_bytes": 177795,
+    "rewritten": 8479,
+    "kept": 0,
+    "witness_items": 763,
+    "min_depth": 320,
+    "compressed_bytes": 77140,
+    "tried": {
+     "none": 91477,
+     "512": 77836,
+     "384": 77658,
+     "320": 77140,
+     "288": 77292,
+     "256": 77496,
+     "224": 77629,
+     "192": 78719
+    },
+    "seconds": 174.8
+   },
+   "compress": {
+    "input_bytes": 177795,
+    "output_bytes": 77140,
+    "declarations": 678,
+    "decl_len": 14777,
+    "unrolling_charge": 286177912,
+    "start": "plain",
+    "min_saving": 0,
+    "seconds": 40.8
+   },
+   "anchored_bytes": 177795
+  },
+  "settlement": {
+   "weight": 309820,
+   "leaf_bytes": 78933,
+   "budget": 3095400000
+  },
+  "execution": {
+   "method": "twin leaf, real proof (consensus)",
+   "verifier_bytes": 77175,
+   "leaf_bytes": 78968,
+   "weight": 309855,
+   "vector_runner": {
+    "budget": 3095750000,
+    "varops": 1857019530
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 309855,
+    "budget": 3095750000,
+    "varops": 1857019530,
+    "sha256_calls": 4727,
+    "macro_references": 135226,
+    "unrolled_bytes": 3391127,
+    "peak_entries": 2652,
+    "peak_payload_bytes": 333527,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1857019530,
+  "headroom": 1238380470,
+  "budget_share": 0.5999,
+  "varops_floor_wu": 185982,
+  "security": {
+   "queries": 50,
+   "inv_rate": 4,
+   "grind_bits": 0,
+   "fri_query_bits": 100.0,
+   "toy_conjectured": 99.76,
+   "conjectured_strict": 78.86,
+   "proven_list_decoding": 46.02,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 32,
+   "collision_bits": 128,
+   "collision_bits_quantum_bht": 85.3
+  },
+  "seconds": 2.2
+ },
+ "calibrate": {
+  "A_twin_real_pass": {
+   "leaf_bytes": 78968,
+   "weight": 309855,
+   "vector_runner": {
+    "budget": 3095750000,
+    "varops": 1857019530
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 309855,
+    "budget": 3095750000,
+    "varops": 1857019530,
+    "sha256_calls": 4727,
+    "macro_references": 135226,
+    "unrolled_bytes": 3391127,
+    "peak_entries": 2652,
+    "peak_payload_bytes": 333527,
+    "final_stack_exact_true": true
+   }
+  },
+  "B_real_leaf_no_verify": {
+   "leaf_bytes": 78933,
+   "weight": 309820,
+   "vector_runner": {
+    "budget": 3095400000,
+    "varops": 1856277003
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 309820,
+    "budget": 3095400000,
+    "varops": 1856277003,
+    "sha256_calls": 4727,
+    "macro_references": 135226,
+    "unrolled_bytes": 3391092,
+    "peak_entries": 2652,
+    "peak_payload_bytes": 333527,
+    "final_stack_exact_true": true
+   },
+   "delta_vs_A": -742527
+  },
+  "C_real_leaf_no_verify_altered_caps": {
+   "leaf_bytes": 78933,
+   "weight": 309820,
+   "vector_runner": {
+    "budget": 3095400000,
+    "varops": 1856306693
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 309820,
+    "budget": 3095400000,
+    "varops": 1856306693,
+    "sha256_calls": 4727,
+    "macro_references": 135226,
+    "unrolled_bytes": 3391092,
+    "peak_entries": 2652,
+    "peak_payload_bytes": 333532,
+    "final_stack_exact_true": true
+   },
+   "delta_vs_A": -712837
+  },
+  "verify_ops_replaced": 29
+ },
+ "lever1_compress": {
+  "tool": {
+   "path": "/Users/julian/Code/bitcoin/projects/gsr-tooling/target/release/gsr",
+   "version": "gsr 0.1.0",
+   "binary_mtime": "2026-10-20 10:53"
+  },
+  "plain_bytes": 160837,
+  "anchored_bytes": 177795,
+  "compressed_bytes": 77140,
+  "baseline_bytes": 77140,
+  "anchor": {
+   "input_bytes": 160837,
+   "output_bytes": 177795,
+   "rewritten": 8479,
+   "kept": 0,
+   "witness_items": 763,
+   "min_depth": 320,
+   "compressed_bytes": 77140,
+   "tried": {
+    "none": 91477,
+    "512": 77836,
+    "384": 77658,
+    "320": 77140,
+    "288": 77292,
+    "256": 77496,
+    "224": 77629,
+    "192": 78719
+   },
+   "seconds": 232.9
+  },
+  "compress": {
+   "input_bytes": 177795,
+   "output_bytes": 77140,
+   "declarations": 678,
+   "decl_len": 14777,
+   "unrolling_charge": 286177912,
+   "start": "plain",
+   "min_saving": 0,
+   "seconds": 79.3
+  },
+  "compress_without_anchor": {
+   "input_bytes": 160837,
+   "output_bytes": 91477,
+   "declarations": 596,
+   "decl_len": 12811,
+   "unrolling_charge": 282900492,
+   "start": "plain",
+   "min_saving": 0,
+   "seconds": 16.2
+  },
+  "info_bounds": {
+   "bytes": 77140,
+   "declarations": 678,
+   "decl_len": 14777,
+   "unrolled_bytes": 3378410,
+   "substituted": 740198,
+   "references": 134896,
+   "unrolling_charge": 286177912,
+   "distinct_instruction_bytes": 12121,
+   "lz_bound": 51301
+  },
+  "near_duplicates_head": "  1. ~7191 B  800x 12 B  DEPTH $1 SUB PICK DEPTH $2 SUB PICK\n       $1: 839..2265 (565 distinct, before SUB)\n       $2: 793..2265 (183 distinct, before SUB)\n       at 26359, 26418, 26488, 26524, 26560, ...\n  2. ~3864 B  579x 12 B  ROLL call0 $1 PICK DEPTH $2 SUB\n       $1: 44..270 (35 distinct, before PICK)\n       $2: 833..1285 (192 distinct, before SUB)\n       at 127415, 127697, 127972, 128264, 128555, ...\n  3. ~3160 B  385x 10 B  ADD $1 PICK DEPTH $2 SUB PICK ADD\n       $1: 2..319 (223 distinct, before PICK)\n       $2: 822..877 (30 distinct, before SUB)\n       at 62611, 62649, 62792, 62815, 62838, ...\n  4. ~2313 B  354x 8 B  call0 $1 PICK $2 PICK call0\n       $1: 2..284 (125 distinct, before PICK)\n       $2: 2..317 (127 distinct, before PICK)\n       at 61141, 61353, 61465, 61477, 61490, ...\n  5. ~2060 B  413x 9 B  PICK call0 DEPTH $1 SUB PICK\n       $1: 838..1684 (392 distinct, before SUB)\n       at 26415, 27514, 27525, 27536, 27547, ...\n  6. ~1614 B  333x 10 B  DEPTH $1 SUB PICK ADD $2 ROLL SUB\n       $1: 838..876 (17 distinct, before SUB)\n       $2: 3..317 (147 distinct, before ROLL)\n       at 61031, 61058, 61085, 61112, 61243, ...\n  7. ~1530 B  185x 10 B  PICK MUL DEPTH $1 SUB PICK $2 PICK\n       $1: 860..1251 (68 distinct, before SUB)\n       $2: 7..319 (139 distinct, before PICK)\n       at 26499, 26535, 26571, 26607, 27046, ...\n  8. ~1269 B  151x 11 B  call0 $1 PICK DEPTH $2 SUB PICK\n       $1: 2..286 (101 distinct, before PICK)\n       $2: 755..1688 (19 distinct, before SUB)\n       at 68535, 68613, 69819, 69880, 69941, ...\n  9. ~1256 B  187x 11 B  DEPTH $1 SUB PICK ADD $2 PICK SUB\n       $1: 838..877 (9 distinct, before SUB)\n       $2: 2..309 (113 distinct, before PICK)\n       at 62796, 62819, 62842, 62865, 63410, ...\n 10. ~1251 B  311x 9 B  $1 PICK SWAP call0 SWAP SWAP ADD $2\n       $1: 2..312 (169 distinct, before PICK)\n       $2: 2..316 (171 distinct)\n       at 7954, 8497, 9566, 10109, 11122, ...\n 11. ~1126 B  159x 11 B  $1 MUL DEPTH $2 SUB ROLL call9\n       $1: 2..16384 (10 distinct, before MUL)\n       $2: 1673..1902 (126 distinct, before SUB)\n       at 73351, 73362, 73374, 73386, 73398, ...\n 12. ~1124 B  164x 9 B  call0 $1 PICK $2 ROLL call0\n       $1: 2..278 (79 distinct, before PICK)\n       $2: 4..317 (84 distinct, before ROLL)\n       at 65676, 98181, 98197, 98213, 98229, ...\n 13. ~1039 B  152x 8 B  SWAP ADD $1 PICK $2 PICK call0\n       $1: 2..312 (103 distinct, before PICK)\n       $2: 2..294 (95 distinct, before PICK)\n       at 8436, 8710, 8848, 10048, 10322, ...\n 14. ~763 B  73x 12 B  SUB PICK $1 MUL DEPTH $2 SUB PICK\n       $1: 2..1950429111 (52 distinct, before MUL)\n       $2: 1682..2058 (29 distinct, before SUB)\n       at 71967, 71987, 76011, 76040, 76058, ...\n 15. ~739 B  181x 8 B  call8 $1 PICK SWAP call0\n       $1: 10..309 (120 distinct, before PICK)\n       at 61013, 61041, 61068, 61095, 61122, ...\n 16. ~682 B  109x 9 B  call0 $1 ROLL SWAP ADD $2 PICK\n       $1: 3..67 (28 distinct, before ROLL)\n       $2: 3..316 (75 distinct,",
+  "seconds": {
+   "anchor": 233.0,
+   "compress": 79.3
+  }
+ },
+ "config_q40_d32_r4": {
+  "queries": 40,
+  "digest_bytes": 32,
+  "inv_rate": 4,
+  "witness": "real seal (first 40 queries of privacy-rollup full-joinsplit)",
+  "proof_items": 612,
+  "proof_item_bytes": 186004,
+  "verifier": {
+   "bytes": 77072,
+   "plain_bytes": 160669,
+   "query_body_bytes": 11732,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 160669,
+    "output_bytes": 177627,
+    "rewritten": 8479,
+    "kept": 0,
+    "witness_items": 613,
+    "min_depth": 320,
+    "compressed_bytes": 77072,
+    "tried": {
+     "none": 91409,
+     "512": 77768,
+     "384": 77590,
+     "320": 77072,
+     "288": 77224,
+     "256": 77428,
+     "224": 77561,
+     "192": 78651
+    },
+    "seconds": 175.4
+   },
+   "compress": {
+    "input_bytes": 177627,
+    "output_bytes": 77072,
+    "declarations": 678,
+    "decl_len": 14777,
+    "unrolling_charge": 252360512,
+    "start": "plain",
+    "min_saving": 0,
+    "seconds": 71.0
+   },
+   "anchored_bytes": 177627
+  },
+  "settlement": {
+   "weight": 267702,
+   "leaf_bytes": 78865,
+   "budget": 2674220000
+  },
+  "execution": {
+   "method": "twin leaf, real proof (consensus)",
+   "verifier_bytes": 77107,
+   "leaf_bytes": 78900,
+   "weight": 267737,
+   "vector_runner": {
+    "budget": 2674570000,
+    "varops": 1626493128
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 267737,
+    "budget": 2674570000,
+    "varops": 1626493128,
+    "sha256_calls": 3843,
+    "macro_references": 120974,
+    "unrolled_bytes": 3045929,
+    "peak_entries": 2502,
+    "peak_payload_bytes": 291807,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1626493128,
+  "headroom": 1047726872,
+  "budget_share": 0.6082,
+  "varops_floor_wu": 162930,
+  "security": {
+   "queries": 40,
+   "inv_rate": 4,
+   "grind_bits": 0,
+   "fri_query_bits": 80.0,
+   "toy_conjectured": 80.0,
+   "conjectured_strict": 69.48,
+   "proven_list_decoding": 38.22,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 32,
+   "collision_bits": 128,
+   "collision_bits_quantum_bht": 85.3
+  },
+  "seconds": 490.5
+ },
+ "config_q30_d32_r4": {
+  "queries": 30,
+  "digest_bytes": 32,
+  "inv_rate": 4,
+  "witness": "real seal (first 30 queries of privacy-rollup full-joinsplit)",
+  "proof_items": 462,
+  "proof_item_bytes": 144284,
+  "verifier": {
+   "bytes": 77008,
+   "plain_bytes": 160515,
+   "query_body_bytes": 11732,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 160515,
+    "output_bytes": 177473,
+    "rewritten": 8479,
+    "kept": 0,
+    "witness_items": 463,
+    "min_depth": 320,
+    "compressed_bytes": 77008,
+    "tried": {
+     "none": 91345,
+     "512": 77707,
+     "384": 77529,
+     "320": 77008,
+     "288": 77160,
+     "256": 77364,
+     "224": 77497,
+     "192": 78606
+    },
+    "seconds": 129.9
+   },
+   "compress": {
+    "input_bytes": 177473,
+    "output_bytes": 77008,
+    "declarations": 678,
+    "decl_len": 14777,
+    "unrolling_charge": 218547724,
+    "start": "plain",
+    "min_saving": 0,
+    "seconds": 30.2
+   },
+   "anchored_bytes": 177473
+  },
+  "settlement": {
+   "weight": 225588,
+   "leaf_bytes": 78801,
+   "budget": 2253080000
+  },
+  "execution": {
+   "method": "twin leaf, real proof (consensus)",
+   "verifier_bytes": 77043,
+   "leaf_bytes": 78836,
+   "weight": 225623,
+   "vector_runner": {
+    "budget": 2253430000,
+    "varops": 1395942036
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 225623,
+    "budget": 2253430000,
+    "varops": 1395942036,
+    "sha256_calls": 2961,
+    "macro_references": 106723,
+    "unrolled_bytes": 2700745,
+    "peak_entries": 2352,
+    "peak_payload_bytes": 250087,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1395942036,
+  "headroom": 857137964,
+  "budget_share": 0.6196,
+  "varops_floor_wu": 139875,
+  "security": {
+   "queries": 30,
+   "inv_rate": 4,
+   "grind_bits": 0,
+   "fri_query_bits": 60.0,
+   "toy_conjectured": 60.0,
+   "conjectured_strict": 52.11,
+   "proven_list_decoding": 28.67,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 32,
+   "collision_bits": 128,
+   "collision_bits_quantum_bht": 85.3
+  },
+  "seconds": 318.5
+ },
+ "config_q25_d32_r4": {
+  "queries": 25,
+  "digest_bytes": 32,
+  "inv_rate": 4,
+  "witness": "real seal (first 25 queries of privacy-rollup full-joinsplit)",
+  "proof_items": 387,
+  "proof_item_bytes": 123424,
+  "verifier": {
+   "bytes": 76978,
+   "plain_bytes": 160445,
+   "query_body_bytes": 11732,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 160445,
+    "output_bytes": 177403,
+    "rewritten": 8479,
+    "kept": 0,
+    "witness_items": 388,
+    "min_depth": 320,
+    "compressed_bytes": 76978,
+    "tried": {
+     "none": 91315,
+     "512": 77677,
+     "384": 77499,
+     "320": 76978,
+     "288": 77130,
+     "256": 77334,
+     "224": 77467,
+     "192": 78574
+    },
+    "seconds": 120.8
+   },
+   "compress": {
+    "input_bytes": 177403,
+    "output_bytes": 76978,
+    "declarations": 678,
+    "decl_len": 14777,
+    "unrolling_charge": 201643636,
+    "start": "plain",
+    "min_saving": 0,
+    "seconds": 28.4
+   },
+   "anchored_bytes": 177403
+  },
+  "settlement": {
+   "weight": 204533,
+   "leaf_bytes": 78771,
+   "budget": 2042530000
+  },
+  "execution": {
+   "method": "twin leaf, real proof (consensus)",
+   "verifier_bytes": 77013,
+   "leaf_bytes": 78806,
+   "weight": 204568,
+   "vector_runner": {
+    "budget": 2042880000,
+    "varops": 1280707757
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 204568,
+    "budget": 2042880000,
+    "varops": 1280707757,
+    "sha256_calls": 2521,
+    "macro_references": 99598,
+    "unrolled_bytes": 2528160,
+    "peak_entries": 2277,
+    "peak_payload_bytes": 229227,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1280707757,
+  "headroom": 761822243,
+  "budget_share": 0.627,
+  "varops_floor_wu": 128351,
+  "security": {
+   "queries": 25,
+   "inv_rate": 4,
+   "grind_bits": 0,
+   "fri_query_bits": 50.0,
+   "toy_conjectured": 50.0,
+   "conjectured_strict": 43.42,
+   "proven_list_decoding": 23.89,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 32,
+   "collision_bits": 128,
+   "collision_bits_quantum_bht": 85.3
+  },
+  "seconds": 301.4
+ },
+ "config_q20_d32_r4": {
+  "queries": 20,
+  "digest_bytes": 32,
+  "inv_rate": 4,
+  "witness": "real seal (first 20 queries of privacy-rollup full-joinsplit)",
+  "proof_items": 312,
+  "proof_item_bytes": 102564,
+  "verifier": {
+   "bytes": 76938,
+   "plain_bytes": 160361,
+   "query_body_bytes": 11732,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 160361,
+    "output_bytes": 177319,
+    "rewritten": 8479,
+    "kept": 0,
+    "witness_items": 313,
+    "min_depth": 320,
+    "compressed_bytes": 76938,
+    "tried": {
+     "none": 91275,
+     "512": 77637,
+     "384": 77459,
+     "320": 76938,
+     "288": 77090,
+     "256": 77294,
+     "224": 77427,
+     "192": 78529
+    },
+    "seconds": 114.1
+   },
+   "compress": {
+    "input_bytes": 177319,
+    "output_bytes": 76938,
+    "declarations": 677,
+    "decl_len": 14761,
+    "unrolling_charge": 184730436,
+    "start": "plain",
+    "min_saving": 0,
+    "seconds": 27.4
+   },
+   "anchored_bytes": 177319
+  },
+  "settlement": {
+   "weight": 183468,
+   "leaf_bytes": 78731,
+   "budget": 1831880000
+  },
+  "execution": {
+   "method": "twin leaf, real proof (consensus)",
+   "verifier_bytes": 76973,
+   "leaf_bytes": 78766,
+   "weight": 183503,
+   "vector_runner": {
+    "budget": 1832230000,
+    "varops": 1165443674
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 183503,
+    "budget": 1832230000,
+    "varops": 1165443674,
+    "sha256_calls": 2079,
+    "macro_references": 92471,
+    "unrolled_bytes": 2355561,
+    "peak_entries": 2202,
+    "peak_payload_bytes": 208367,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1165443674,
+  "headroom": 666436326,
+  "budget_share": 0.6362,
+  "varops_floor_wu": 116825,
+  "security": {
+   "queries": 20,
+   "inv_rate": 4,
+   "grind_bits": 0,
+   "fri_query_bits": 40.0,
+   "toy_conjectured": 40.0,
+   "conjectured_strict": 34.74,
+   "proven_list_decoding": 19.11,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 32,
+   "collision_bits": 128,
+   "collision_bits_quantum_bht": 85.3
+  },
+  "seconds": 291.0
+ },
+ "config_q18_d26_r16": {
+  "queries": 18,
+  "digest_bytes": 26,
+  "inv_rate": 16,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 282,
+  "proof_item_bytes": 94856,
+  "verifier": {
+   "bytes": 78058,
+   "plain_bytes": 164354,
+   "query_body_bytes": 13022,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 164354,
+    "output_bytes": 181668,
+    "rewritten": 8657,
+    "kept": 0,
+    "witness_items": 283,
+    "min_depth": 320,
+    "compressed_bytes": 78058,
+    "tried": {
+     "none": 92435,
+     "512": 78820,
+     "384": 78629,
+     "320": 78058,
+     "288": 78232,
+     "256": 78436,
+     "224": 78547,
+     "192": 79606
+    },
+    "seconds": 219.3
+   },
+   "compress": {
+    "input_bytes": 181668,
+    "output_bytes": 78058,
+    "declarations": 693,
+    "decl_len": 15334,
+    "unrolling_charge": 189250844,
+    "start": "inline",
+    "min_saving": 0,
+    "seconds": 28.2
+   },
+   "anchored_bytes": 181668
+  },
+  "settlement": {
+   "weight": 176848,
+   "leaf_bytes": 79851,
+   "budget": 1765680000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 29 places)",
+   "leaf_bytes": 79851,
+   "weight": 176848,
+   "vector_runner": {
+    "budget": 1765680000,
+    "varops": 1165242285
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 176848,
+    "budget": 1765680000,
+    "varops": 1165242285,
+    "sha256_calls": 2155,
+    "macro_references": 102252,
+    "unrolled_bytes": 2350473,
+    "peak_entries": 2231,
+    "peak_payload_bytes": 205314,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1165242285,
+  "headroom": 600437715,
+  "budget_share": 0.6599,
+  "varops_floor_wu": 116805,
+  "security": {
+   "queries": 18,
+   "inv_rate": 16,
+   "grind_bits": 0,
+   "fri_query_bits": 72.0,
+   "toy_conjectured": 72.0,
+   "conjectured_strict": 56.74,
+   "proven_list_decoding": 35.13,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 26,
+   "collision_bits": 104,
+   "collision_bits_quantum_bht": 69.3
+  },
+  "seconds": 250.6
+ },
+ "config_q50_d26_r4": {
+  "queries": 50,
+  "digest_bytes": 26,
+  "inv_rate": 4,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 762,
+  "proof_item_bytes": 202032,
+  "verifier": {
+   "bytes": 77197,
+   "plain_bytes": 161833,
+   "query_body_bytes": 11994,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 161833,
+    "output_bytes": 178791,
+    "rewritten": 8479,
+    "kept": 0,
+    "witness_items": 763,
+    "min_depth": 320,
+    "compressed_bytes": 77197,
+    "tried": {
+     "none": 91517,
+     "512": 77922,
+     "384": 77713,
+     "320": 77197,
+     "288": 77356,
+     "256": 77573,
+     "224": 77709,
+     "192": 78778
+    },
+    "seconds": 266.7
+   },
+   "compress": {
+    "input_bytes": 178791,
+    "output_bytes": 77197,
+    "declarations": 678,
+    "decl_len": 14789,
+    "unrolling_charge": 291875136,
+    "start": "plain",
+    "min_saving": 0,
+    "seconds": 81.3
+   },
+   "anchored_bytes": 178791
+  },
+  "settlement": {
+   "weight": 284183,
+   "leaf_bytes": 78990,
+   "budget": 2839030000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 31 places)",
+   "leaf_bytes": 78990,
+   "weight": 284183,
+   "vector_runner": {
+    "budget": 2839030000,
+    "varops": 1856947557
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 284183,
+    "budget": 2839030000,
+    "varops": 1856947557,
+    "sha256_calls": 4727,
+    "macro_references": 144268,
+    "unrolled_bytes": 3404926,
+    "peak_entries": 2652,
+    "peak_payload_bytes": 307890,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1856947557,
+  "headroom": 982082443,
+  "budget_share": 0.6541,
+  "varops_floor_wu": 185975,
+  "security": {
+   "queries": 50,
+   "inv_rate": 4,
+   "grind_bits": 0,
+   "fri_query_bits": 100.0,
+   "toy_conjectured": 99.76,
+   "conjectured_strict": 78.86,
+   "proven_list_decoding": 46.02,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 26,
+   "collision_bits": 104,
+   "collision_bits_quantum_bht": 69.3
+  },
+  "seconds": 349.3
+ },
+ "config_q14_d26_r32": {
+  "queries": 14,
+  "digest_bytes": 26,
+  "inv_rate": 32,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 222,
+  "proof_item_bytes": 85044,
+  "verifier": {
+   "bytes": 79010,
+   "plain_bytes": 168342,
+   "query_body_bytes": 14236,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 168342,
+    "output_bytes": 183801,
+    "rewritten": 8789,
+    "kept": 0,
+    "witness_items": 223,
+    "min_depth": 320,
+    "compressed_bytes": 79010,
+    "tried": {
+     "none": 93671,
+     "512": 79822,
+     "384": 79252,
+     "320": 79010,
+     "288": 79272,
+     "256": 79340,
+     "224": 79496,
+     "192": 80541
+    },
+    "seconds": 203.0
+   },
+   "compress": {
+    "input_bytes": 183801,
+    "output_bytes": 79010,
+    "declarations": 687,
+    "decl_len": 15944,
+    "unrolling_charge": 180636952,
+    "start": "inline",
+    "min_saving": 1,
+    "seconds": 71.4
+   },
+   "anchored_bytes": 183801
+  },
+  "settlement": {
+   "weight": 167874,
+   "leaf_bytes": 80803,
+   "budget": 1675940000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 31 places)",
+   "leaf_bytes": 80803,
+   "weight": 167874,
+   "vector_runner": {
+    "budget": 1675940000,
+    "varops": 1113550223
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 167874,
+    "budget": 1675940000,
+    "varops": 1113550223,
+    "sha256_calls": 1843,
+    "macro_references": 95946,
+    "unrolled_bytes": 2276414,
+    "peak_entries": 2251,
+    "peak_payload_bytes": 201774,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1113550223,
+  "headroom": 562389777,
+  "budget_share": 0.6644,
+  "varops_floor_wu": 111636,
+  "security": {
+   "queries": 14,
+   "inv_rate": 32,
+   "grind_bits": 0,
+   "fri_query_bits": 70.0,
+   "toy_conjectured": 70.0,
+   "conjectured_strict": 50.7,
+   "proven_list_decoding": 33.98,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 26,
+   "collision_bits": 104,
+   "collision_bits_quantum_bht": 69.3
+  },
+  "seconds": 275.8
+ },
+ "config_q34_d32_r8": {
+  "queries": 34,
+  "digest_bytes": 32,
+  "inv_rate": 8,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 522,
+  "proof_item_bytes": 171020,
+  "verifier": {
+   "bytes": 77413,
+   "plain_bytes": 161674,
+   "query_body_bytes": 12192,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 161674,
+    "output_bytes": 178748,
+    "rewritten": 8537,
+    "kept": 0,
+    "witness_items": 523,
+    "min_depth": 320,
+    "compressed_bytes": 77413,
+    "tried": {
+     "none": 91858,
+     "512": 78120,
+     "384": 78035,
+     "320": 77413,
+     "288": 77647,
+     "256": 77790,
+     "224": 77982,
+     "192": 79044
+    },
+    "seconds": 232.9
+   },
+   "compress": {
+    "input_bytes": 178748,
+    "output_bytes": 77413,
+    "declarations": 666,
+    "decl_len": 14908,
+    "unrolling_charge": 236951648,
+    "start": "inline",
+    "min_saving": 1,
+    "seconds": 97.7
+   },
+   "anchored_bytes": 178748
+  },
+  "settlement": {
+   "weight": 252929,
+   "leaf_bytes": 79206,
+   "budget": 2526490000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 29 places)",
+   "leaf_bytes": 79206,
+   "weight": 252929,
+   "vector_runner": {
+    "budget": 2526490000,
+    "varops": 1515964645
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 252929,
+    "budget": 2526490000,
+    "varops": 1515964645,
+    "sha256_calls": 3553,
+    "macro_references": 115066,
+    "unrolled_bytes": 2867141,
+    "peak_entries": 2431,
+    "peak_payload_bytes": 278287,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1515964645,
+  "headroom": 1010525355,
+  "budget_share": 0.6,
+  "varops_floor_wu": 151877,
+  "security": {
+   "queries": 34,
+   "inv_rate": 8,
+   "grind_bits": 0,
+   "fri_query_bits": 102.0,
+   "toy_conjectured": 101.21,
+   "conjectured_strict": 77.76,
+   "proven_list_decoding": 43.01,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 32,
+   "collision_bits": 128,
+   "collision_bits_quantum_bht": 85.3
+  },
+  "seconds": 332.5
+ },
+ "crosscheck_bare_leaf": {
+  "receipt": "/Users/julian/Code/bitcoin/projects/gsr-trustless-bridge/bridge/zkproof/build/proofs/147e3c7a13be4a5e",
+  "image_id": "812d95807c1ab65d7e58c6cffa0acccbd92b4860047dc898c81c6de4a3540401",
+  "rows": {
+   "50": {
+    "weight": 306999,
+    "verifier_bytes": 77140,
+    "proof_item_bytes": 227724,
+    "vector_runner": {
+     "budget": 3069490000,
+     "varops": 1851153645
+    }
+   },
+   "25": {
+    "weight": 201712,
+    "verifier_bytes": 76978,
+    "proof_item_bytes": 123424,
+    "vector_runner": {
+     "budget": 2016620000,
+     "varops": 1274871052
+    }
+   }
+  }
+ },
+ "config_q25_d32_r16": {
+  "queries": 25,
+  "digest_bytes": 32,
+  "inv_rate": 16,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 387,
+  "proof_item_bytes": 140192,
+  "verifier": {
+   "bytes": 78026,
+   "plain_bytes": 163427,
+   "query_body_bytes": 12717,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 163427,
+    "output_bytes": 180741,
+    "rewritten": 8657,
+    "kept": 0,
+    "witness_items": 388,
+    "min_depth": 320,
+    "compressed_bytes": 78026,
+    "tried": {
+     "none": 92448,
+     "512": 78766,
+     "384": 78628,
+     "320": 78026,
+     "288": 78227,
+     "256": 78432,
+     "224": 78534,
+     "192": 79621
+    },
+    "seconds": 165.8
+   },
+   "compress": {
+    "input_bytes": 180741,
+    "output_bytes": 78026,
+    "declarations": 670,
+    "decl_len": 15243,
+    "unrolling_charge": 210529472,
+    "start": "inline",
+    "min_saving": 1,
+    "seconds": 43.1
+   },
+   "anchored_bytes": 180741
+  },
+  "settlement": {
+   "weight": 222449,
+   "leaf_bytes": 79819,
+   "budget": 2221690000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 28 places)",
+   "leaf_bytes": 79819,
+   "weight": 222449,
+   "vector_runner": {
+    "budget": 2221690000,
+    "varops": 1335594746
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 222449,
+    "budget": 2221690000,
+    "varops": 1335594746,
+    "sha256_calls": 2871,
+    "macro_references": 103907,
+    "unrolled_bytes": 2592777,
+    "peak_entries": 2336,
+    "peak_payload_bytes": 250595,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1335594746,
+  "headroom": 886095254,
+  "budget_share": 0.6012,
+  "varops_floor_wu": 133840,
+  "security": {
+   "queries": 25,
+   "inv_rate": 16,
+   "grind_bits": 0,
+   "fri_query_bits": 100.0,
+   "toy_conjectured": 99.76,
+   "conjectured_strict": 76.29,
+   "proven_list_decoding": 39.52,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 32,
+   "collision_bits": 128,
+   "collision_bits_quantum_bht": 85.3
+  },
+  "seconds": 210.6
+ },
+ "config_q43_d32_r8": {
+  "queries": 43,
+  "digest_bytes": 32,
+  "inv_rate": 8,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 657,
+  "proof_item_bytes": 211160,
+  "verifier": {
+   "bytes": 77471,
+   "plain_bytes": 161814,
+   "query_body_bytes": 12192,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 161814,
+    "output_bytes": 178888,
+    "rewritten": 8537,
+    "kept": 0,
+    "witness_items": 658,
+    "min_depth": 320,
+    "compressed_bytes": 77471,
+    "tried": {
+     "none": 91916,
+     "512": 78178,
+     "384": 78093,
+     "320": 77471,
+     "288": 77705,
+     "256": 77848,
+     "224": 78040,
+     "192": 79102
+    },
+    "seconds": 180.1
+   },
+   "compress": {
+    "input_bytes": 178888,
+    "output_bytes": 77471,
+    "declarations": 666,
+    "decl_len": 14908,
+    "unrolling_charge": 268457504,
+    "start": "inline",
+    "min_saving": 1,
+    "seconds": 52.5
+   },
+   "anchored_bytes": 178888
+  },
+  "settlement": {
+   "weight": 293442,
+   "leaf_bytes": 79264,
+   "budget": 2931620000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 29 places)",
+   "leaf_bytes": 79264,
+   "weight": 293442,
+   "vector_runner": {
+    "budget": 2931620000,
+    "varops": 1729399440
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 293442,
+    "budget": 2931620000,
+    "varops": 1729399440,
+    "sha256_calls": 4410,
+    "macro_references": 128522,
+    "unrolled_bytes": 3181948,
+    "peak_entries": 2566,
+    "peak_payload_bytes": 318427,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1729399440,
+  "headroom": 1202220560,
+  "budget_share": 0.5899,
+  "varops_floor_wu": 173220,
+  "security": {
+   "queries": 43,
+   "inv_rate": 8,
+   "grind_bits": 0,
+   "fri_query_bits": 129.0,
+   "toy_conjectured": 102.46,
+   "conjectured_strict": 77.76,
+   "proven_list_decoding": 43.02,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 32,
+   "collision_bits": 128,
+   "collision_bits_quantum_bht": 85.3
+  },
+  "seconds": 233.9
+ },
+ "config_q32_d32_r16": {
+  "queries": 32,
+  "digest_bytes": 32,
+  "inv_rate": 16,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 492,
+  "proof_item_bytes": 173876,
+  "verifier": {
+   "bytes": 78075,
+   "plain_bytes": 163525,
+   "query_body_bytes": 12717,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 163525,
+    "output_bytes": 180839,
+    "rewritten": 8657,
+    "kept": 0,
+    "witness_items": 493,
+    "min_depth": 320,
+    "compressed_bytes": 78075,
+    "tried": {
+     "none": 92490,
+     "512": 78791,
+     "384": 78677,
+     "320": 78075,
+     "288": 78276,
+     "256": 78481,
+     "224": 78576,
+     "192": 79666
+    },
+    "seconds": 158.1
+   },
+   "compress": {
+    "input_bytes": 180839,
+    "output_bytes": 78075,
+    "declarations": 670,
+    "decl_len": 15243,
+    "unrolling_charge": 235923512,
+    "start": "inline",
+    "min_saving": 1,
+    "seconds": 46.6
+   },
+   "anchored_bytes": 180839
+  },
+  "settlement": {
+   "weight": 256441,
+   "leaf_bytes": 79868,
+   "budget": 2561610000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 28 places)",
+   "leaf_bytes": 79868,
+   "weight": 256441,
+   "vector_runner": {
+    "budget": 2561610000,
+    "varops": 1507619201
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 256441,
+    "budget": 2561610000,
+    "varops": 1507619201,
+    "sha256_calls": 3585,
+    "macro_references": 114764,
+    "unrolled_bytes": 2841291,
+    "peak_entries": 2441,
+    "peak_payload_bytes": 284279,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1507619201,
+  "headroom": 1053990799,
+  "budget_share": 0.5885,
+  "varops_floor_wu": 151042,
+  "security": {
+   "queries": 32,
+   "inv_rate": 16,
+   "grind_bits": 0,
+   "fri_query_bits": 128.0,
+   "toy_conjectured": 102.46,
+   "conjectured_strict": 76.57,
+   "proven_list_decoding": 39.52,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 32,
+   "collision_bits": 128,
+   "collision_bits_quantum_bht": 85.3
+  },
+  "seconds": 206.1
+ },
+ "config_q26_d32_r32": {
+  "queries": 26,
+  "digest_bytes": 32,
+  "inv_rate": 32,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 402,
+  "proof_item_bytes": 158508,
+  "verifier": {
+   "bytes": 79192,
+   "plain_bytes": 167480,
+   "query_body_bytes": 13912,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 167480,
+    "output_bytes": 185058,
+    "rewritten": 8789,
+    "kept": 0,
+    "witness_items": 403,
+    "min_depth": 320,
+    "compressed_bytes": 79192,
+    "tried": {
+     "none": 93741,
+     "512": 79961,
+     "384": 79431,
+     "320": 79192,
+     "288": 79415,
+     "256": 79503,
+     "224": 79699,
+     "192": 80749
+    },
+    "seconds": 154.7
+   },
+   "compress": {
+    "input_bytes": 185058,
+    "output_bytes": 79192,
+    "declarations": 695,
+    "decl_len": 16076,
+    "unrolling_charge": 226864332,
+    "start": "inline",
+    "min_saving": 1,
+    "seconds": 48.2
+   },
+   "anchored_bytes": 185058
+  },
+  "settlement": {
+   "weight": 241968,
+   "leaf_bytes": 80985,
+   "budget": 2416880000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 29 places)",
+   "leaf_bytes": 80985,
+   "weight": 241968,
+   "vector_runner": {
+    "budget": 2416880000,
+    "varops": 1431798601
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 241968,
+    "budget": 2416880000,
+    "varops": 1431798601,
+    "sha256_calls": 3155,
+    "macro_references": 118748,
+    "unrolled_bytes": 2713655,
+    "peak_entries": 2431,
+    "peak_payload_bytes": 275183,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1431798601,
+  "headroom": 985081399,
+  "budget_share": 0.5924,
+  "varops_floor_wu": 143460,
+  "security": {
+   "queries": 26,
+   "inv_rate": 32,
+   "grind_bits": 0,
+   "fri_query_bits": 130.0,
+   "toy_conjectured": 102.46,
+   "conjectured_strict": 75.25,
+   "proven_list_decoding": 36.02,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 32,
+   "collision_bits": 128,
+   "collision_bits_quantum_bht": 85.3
+  },
+  "seconds": 204.4
+ },
+ "config_q34_d26_r8": {
+  "queries": 34,
+  "digest_bytes": 26,
+  "inv_rate": 8,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 522,
+  "proof_item_bytes": 151676,
+  "verifier": {
+   "bytes": 77466,
+   "plain_bytes": 162690,
+   "query_body_bytes": 12474,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 162690,
+    "output_bytes": 179764,
+    "rewritten": 8537,
+    "kept": 0,
+    "witness_items": 523,
+    "min_depth": 320,
+    "compressed_bytes": 77466,
+    "tried": {
+     "none": 91903,
+     "512": 78193,
+     "384": 78101,
+     "320": 77466,
+     "288": 77699,
+     "256": 77885,
+     "224": 78024,
+     "192": 79105
+    },
+    "seconds": 126.4
+   },
+   "compress": {
+    "input_bytes": 179764,
+    "output_bytes": 77466,
+    "declarations": 695,
+    "decl_len": 15075,
+    "unrolling_charge": 244250288,
+    "start": "plain",
+    "min_saving": 0,
+    "seconds": 29.9
+   },
+   "anchored_bytes": 179764
+  },
+  "settlement": {
+   "weight": 233568,
+   "leaf_bytes": 79259,
+   "budget": 2332880000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 31 places)",
+   "leaf_bytes": 79259,
+   "weight": 233568,
+   "vector_runner": {
+    "budget": 2332880000,
+    "varops": 1519326569
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 233568,
+    "budget": 2332880000,
+    "varops": 1519326569,
+    "sha256_calls": 3553,
+    "macro_references": 131684,
+    "unrolled_bytes": 2877463,
+    "peak_entries": 2431,
+    "peak_payload_bytes": 258998,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1519326569,
+  "headroom": 813553431,
+  "budget_share": 0.6513,
+  "varops_floor_wu": 152213,
+  "security": {
+   "queries": 34,
+   "inv_rate": 8,
+   "grind_bits": 0,
+   "fri_query_bits": 102.0,
+   "toy_conjectured": 101.21,
+   "conjectured_strict": 77.76,
+   "proven_list_decoding": 43.01,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 26,
+   "collision_bits": 104,
+   "collision_bits_quantum_bht": 69.3
+  },
+  "seconds": 157.8
+ },
+ "config_q25_d26_r16": {
+  "queries": 25,
+  "digest_bytes": 26,
+  "inv_rate": 16,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 387,
+  "proof_item_bytes": 124550,
+  "verifier": {
+   "bytes": 78117,
+   "plain_bytes": 164466,
+   "query_body_bytes": 13022,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 164466,
+    "output_bytes": 181780,
+    "rewritten": 8657,
+    "kept": 0,
+    "witness_items": 388,
+    "min_depth": 320,
+    "compressed_bytes": 78117,
+    "tried": {
+     "none": 92487,
+     "512": 78872,
+     "384": 78688,
+     "320": 78117,
+     "288": 78291,
+     "256": 78488,
+     "224": 78606,
+     "192": 79665
+    },
+    "seconds": 131.6
+   },
+   "compress": {
+    "input_bytes": 181780,
+    "output_bytes": 78117,
+    "declarations": 694,
+    "decl_len": 15350,
+    "unrolling_charge": 215786092,
+    "start": "inline",
+    "min_saving": 0,
+    "seconds": 25.1
+   },
+   "anchored_bytes": 181780
+  },
+  "settlement": {
+   "weight": 206846,
+   "leaf_bytes": 79910,
+   "budget": 2065660000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 29 places)",
+   "leaf_bytes": 79910,
+   "weight": 206846,
+   "vector_runner": {
+    "budget": 2065660000,
+    "varops": 1337678406
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 206846,
+    "budget": 2065660000,
+    "varops": 1337678406,
+    "sha256_calls": 2871,
+    "macro_references": 115337,
+    "unrolled_bytes": 2601136,
+    "peak_entries": 2336,
+    "peak_payload_bytes": 235008,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1337678406,
+  "headroom": 727981594,
+  "budget_share": 0.6476,
+  "varops_floor_wu": 134048,
+  "security": {
+   "queries": 25,
+   "inv_rate": 16,
+   "grind_bits": 0,
+   "fri_query_bits": 100.0,
+   "toy_conjectured": 99.76,
+   "conjectured_strict": 76.29,
+   "proven_list_decoding": 39.52,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 26,
+   "collision_bits": 104,
+   "collision_bits_quantum_bht": 69.3
+  },
+  "seconds": 158.1
+ },
+ "config_q25_d26_r4": {
+  "queries": 25,
+  "digest_bytes": 26,
+  "inv_rate": 4,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 387,
+  "proof_item_bytes": 109882,
+  "verifier": {
+   "bytes": 77035,
+   "plain_bytes": 161441,
+   "query_body_bytes": 11994,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 161441,
+    "output_bytes": 178399,
+    "rewritten": 8479,
+    "kept": 0,
+    "witness_items": 388,
+    "min_depth": 320,
+    "compressed_bytes": 77035,
+    "tried": {
+     "none": 91353,
+     "512": 77760,
+     "384": 77555,
+     "320": 77035,
+     "288": 77195,
+     "256": 77411,
+     "224": 77564,
+     "192": 78633
+    },
+    "seconds": 220.6
+   },
+   "compress": {
+    "input_bytes": 178399,
+    "output_bytes": 77035,
+    "declarations": 678,
+    "decl_len": 14789,
+    "unrolling_charge": 204579996,
+    "start": "plain",
+    "min_saving": 0,
+    "seconds": 40.9
+   },
+   "anchored_bytes": 178399
+  },
+  "settlement": {
+   "weight": 191046,
+   "leaf_bytes": 78828,
+   "budget": 1907660000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 31 places)",
+   "leaf_bytes": 78828,
+   "weight": 191046,
+   "vector_runner": {
+    "budget": 1907660000,
+    "varops": 1280584892
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 191046,
+    "budget": 1907660000,
+    "varops": 1280584892,
+    "sha256_calls": 2521,
+    "macro_references": 104190,
+    "unrolled_bytes": 2535409,
+    "peak_entries": 2277,
+    "peak_payload_bytes": 215740,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1280584892,
+  "headroom": 627075108,
+  "budget_share": 0.6713,
+  "varops_floor_wu": 128339,
+  "security": {
+   "queries": 25,
+   "inv_rate": 4,
+   "grind_bits": 0,
+   "fri_query_bits": 50.0,
+   "toy_conjectured": 50.0,
+   "conjectured_strict": 43.42,
+   "proven_list_decoding": 23.89,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 26,
+   "collision_bits": 104,
+   "collision_bits_quantum_bht": 69.3
+  },
+  "seconds": 263.3
+ },
+ "config_q35_d26_r4": {
+  "queries": 35,
+  "digest_bytes": 26,
+  "inv_rate": 4,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 537,
+  "proof_item_bytes": 146742,
+  "verifier": {
+   "bytes": 77099,
+   "plain_bytes": 161595,
+   "query_body_bytes": 11994,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 161595,
+    "output_bytes": 178553,
+    "rewritten": 8479,
+    "kept": 0,
+    "witness_items": 538,
+    "min_depth": 320,
+    "compressed_bytes": 77099,
+    "tried": {
+     "none": 91417,
+     "512": 77824,
+     "384": 77615,
+     "320": 77099,
+     "288": 77258,
+     "256": 77475,
+     "224": 77611,
+     "192": 78680
+    },
+    "seconds": 218.2
+   },
+   "compress": {
+    "input_bytes": 178553,
+    "output_bytes": 77099,
+    "declarations": 678,
+    "decl_len": 14789,
+    "unrolling_charge": 239497152,
+    "start": "plain",
+    "min_saving": 0,
+    "seconds": 68.0
+   },
+   "anchored_bytes": 178553
+  },
+  "settlement": {
+   "weight": 228300,
+   "leaf_bytes": 78892,
+   "budget": 2280200000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 31 places)",
+   "leaf_bytes": 78892,
+   "weight": 228300,
+   "vector_runner": {
+    "budget": 2280200000,
+    "varops": 1511108878
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 228300,
+    "budget": 2280200000,
+    "varops": 1511108878,
+    "sha256_calls": 3403,
+    "macro_references": 120221,
+    "unrolled_bytes": 2883213,
+    "peak_entries": 2427,
+    "peak_payload_bytes": 252600,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1511108878,
+  "headroom": 769091122,
+  "budget_share": 0.6627,
+  "varops_floor_wu": 151391,
+  "security": {
+   "queries": 35,
+   "inv_rate": 4,
+   "grind_bits": 0,
+   "fri_query_bits": 70.0,
+   "toy_conjectured": 70.0,
+   "conjectured_strict": 60.79,
+   "proven_list_decoding": 33.45,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 26,
+   "collision_bits": 104,
+   "collision_bits_quantum_bht": 69.3
+  },
+  "seconds": 288.6
+ },
+ "config_q20_d26_r16": {
+  "queries": 20,
+  "digest_bytes": 26,
+  "inv_rate": 16,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 312,
+  "proof_item_bytes": 103340,
+  "verifier": {
+   "bytes": 78072,
+   "plain_bytes": 164382,
+   "query_body_bytes": 13022,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 164382,
+    "output_bytes": 181696,
+    "rewritten": 8657,
+    "kept": 0,
+    "witness_items": 313,
+    "min_depth": 320,
+    "compressed_bytes": 78072,
+    "tried": {
+     "none": 92447,
+     "512": 78832,
+     "384": 78643,
+     "320": 78072,
+     "288": 78246,
+     "256": 78448,
+     "224": 78561,
+     "192": 79620
+    },
+    "seconds": 177.6
+   },
+   "compress": {
+    "input_bytes": 181696,
+    "output_bytes": 78072,
+    "declarations": 693,
+    "decl_len": 15334,
+    "unrolling_charge": 196829756,
+    "start": "inline",
+    "min_saving": 0,
+    "seconds": 55.9
+   },
+   "anchored_bytes": 181696
+  },
+  "settlement": {
+   "weight": 185416,
+   "leaf_bytes": 79865,
+   "budget": 1851360000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 29 places)",
+   "leaf_bytes": 79865,
+   "weight": 185416,
+   "vector_runner": {
+    "budget": 1851360000,
+    "varops": 1214481243
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 185416,
+    "budget": 1851360000,
+    "varops": 1214481243,
+    "sha256_calls": 2359,
+    "macro_references": 105990,
+    "unrolled_bytes": 2422087,
+    "peak_entries": 2261,
+    "peak_payload_bytes": 213798,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1214481243,
+  "headroom": 636878757,
+  "budget_share": 0.656,
+  "varops_floor_wu": 121729,
+  "security": {
+   "queries": 20,
+   "inv_rate": 16,
+   "grind_bits": 0,
+   "fri_query_bits": 80.0,
+   "toy_conjectured": 80.0,
+   "conjectured_strict": 63.04,
+   "proven_list_decoding": 38.3,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 26,
+   "collision_bits": 104,
+   "collision_bits_quantum_bht": 69.3
+  },
+  "seconds": 234.9
+ },
+ "config_q20_d32_r32": {
+  "queries": 20,
+  "digest_bytes": 32,
+  "inv_rate": 32,
+  "witness": "synthetic (real seal re-cut to the sizes of this setting)",
+  "proof_items": 312,
+  "proof_item_bytes": 126756,
+  "verifier": {
+   "bytes": 79140,
+   "plain_bytes": 167382,
+   "query_body_bytes": 13912,
+   "functions": 14,
+   "anchor": {
+    "input_bytes": 167382,
+    "output_bytes": 184960,
+    "rewritten": 8789,
+    "kept": 0,
+    "witness_items": 313,
+    "min_depth": 320,
+    "compressed_bytes": 79140,
+    "tried": {
+     "none": 93695,
+     "512": 79915,
+     "384": 79380,
+     "320": 79140,
+     "288": 79363,
+     "256": 79457,
+     "224": 79647,
+     "192": 80692
+    },
+    "seconds": 200.2
+   },
+   "compress": {
+    "input_bytes": 184960,
+    "output_bytes": 79140,
+    "declarations": 694,
+    "decl_len": 16060,
+    "unrolling_charge": 203267588,
+    "start": "inline",
+    "min_saving": 1,
+    "seconds": 43.0
+   },
+   "anchored_bytes": 184960
+  },
+  "settlement": {
+   "weight": 209942,
+   "leaf_bytes": 80933,
+   "budget": 2096620000
+  },
+  "execution": {
+   "method": "real leaf, no-verify (OP_VERIFY -> OP_DROP in 29 places)",
+   "leaf_bytes": 80933,
+   "weight": 209942,
+   "vector_runner": {
+    "budget": 2096620000,
+    "varops": 1273274699
+   },
+   "gsr_meter": {
+    "ok": true,
+    "error": "No error",
+    "transaction_weight": 209942,
+    "budget": 2096620000,
+    "varops": 1273274699,
+    "sha256_calls": 2499,
+    "macro_references": 107538,
+    "unrolled_bytes": 2493459,
+    "peak_entries": 2341,
+    "peak_payload_bytes": 243431,
+    "final_stack_exact_true": true
+   }
+  },
+  "varops": 1273274699,
+  "headroom": 823345301,
+  "budget_share": 0.6073,
+  "varops_floor_wu": 127608,
+  "security": {
+   "queries": 20,
+   "inv_rate": 32,
+   "grind_bits": 0,
+   "fri_query_bits": 100.0,
+   "toy_conjectured": 99.76,
+   "conjectured_strict": 72.24,
+   "proven_list_decoding": 36.02,
+   "cap_grand_product": 102.46,
+   "digest_bytes": 32,
+   "collision_bits": 128,
+   "collision_bits_quantum_bht": 85.3
+  },
+  "seconds": 244.7
+ },
+ "combinations": {
+  "grind_check_estimate": {
+   "wu": 25,
+   "varops": 20000
+  },
+  "rows": [
+   {
+    "name": "today",
+    "queries": 50,
+    "digest_bytes": 32,
+    "inv_rate": 4,
+    "grind_bits": 0,
+    "witness": "real",
+    "weight": 309820,
+    "varops": 1857019530,
+    "budget": 3095400000,
+    "varops_floor_wu": 185982,
+    "label": "measured",
+    "security": {
+     "queries": 50,
+     "inv_rate": 4,
+     "grind_bits": 0,
+     "fri_query_bits": 100.0,
+     "toy_conjectured": 99.76,
+     "conjectured_strict": 78.86,
+     "proven_list_decoding": 46.02,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 32,
+     "collision_bits": 128,
+     "collision_bits_quantum_bht": 85.3
+    }
+   },
+   {
+    "name": "~100: 26-byte digests",
+    "queries": 50,
+    "digest_bytes": 26,
+    "inv_rate": 4,
+    "grind_bits": 0,
+    "witness": "synthetic",
+    "weight": 284183,
+    "varops": 1856947557,
+    "budget": 2839030000,
+    "varops_floor_wu": 185975,
+    "label": "synthetic",
+    "security": {
+     "queries": 50,
+     "inv_rate": 4,
+     "grind_bits": 0,
+     "fri_query_bits": 100.0,
+     "toy_conjectured": 99.76,
+     "conjectured_strict": 78.86,
+     "proven_list_decoding": 46.02,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 26,
+     "collision_bits": 104,
+     "collision_bits_quantum_bht": 69.3
+    }
+   },
+   {
+    "name": "~100: 26 B, 35 queries + 30 grinding bits",
+    "queries": 35,
+    "digest_bytes": 26,
+    "inv_rate": 4,
+    "grind_bits": 30,
+    "witness": "synthetic",
+    "weight": 228325,
+    "varops": 1511128878,
+    "budget": 2280450000,
+    "varops_floor_wu": 151393,
+    "label": "synthetic + estimated grinding check",
+    "security": {
+     "queries": 35,
+     "inv_rate": 4,
+     "grind_bits": 30,
+     "fri_query_bits": 100.0,
+     "toy_conjectured": 99.76,
+     "conjectured_strict": 78.87,
+     "proven_list_decoding": 46.52,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 26,
+     "collision_bits": 104,
+     "collision_bits_quantum_bht": 69.3
+    }
+   },
+   {
+    "name": "~100: 26 B, blowup 8, 34 queries",
+    "queries": 34,
+    "digest_bytes": 26,
+    "inv_rate": 8,
+    "grind_bits": 0,
+    "witness": "synthetic",
+    "weight": 233568,
+    "varops": 1519326569,
+    "budget": 2332880000,
+    "varops_floor_wu": 152213,
+    "label": "synthetic",
+    "security": {
+     "queries": 34,
+     "inv_rate": 8,
+     "grind_bits": 0,
+     "fri_query_bits": 102.0,
+     "toy_conjectured": 101.21,
+     "conjectured_strict": 77.76,
+     "proven_list_decoding": 43.01,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 26,
+     "collision_bits": 104,
+     "collision_bits_quantum_bht": 69.3
+    }
+   },
+   {
+    "name": "~100: 26 B, blowup 16, 25 queries",
+    "queries": 25,
+    "digest_bytes": 26,
+    "inv_rate": 16,
+    "grind_bits": 0,
+    "witness": "synthetic",
+    "weight": 206846,
+    "varops": 1337678406,
+    "budget": 2065660000,
+    "varops_floor_wu": 134048,
+    "label": "synthetic",
+    "security": {
+     "queries": 25,
+     "inv_rate": 16,
+     "grind_bits": 0,
+     "fri_query_bits": 100.0,
+     "toy_conjectured": 99.76,
+     "conjectured_strict": 76.29,
+     "proven_list_decoding": 39.52,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 26,
+     "collision_bits": 104,
+     "collision_bits_quantum_bht": 69.3
+    }
+   },
+   {
+    "name": "~100: 26 B, blowup 16, 20 queries + 20 bits",
+    "queries": 20,
+    "digest_bytes": 26,
+    "inv_rate": 16,
+    "grind_bits": 20,
+    "witness": "synthetic",
+    "weight": 185441,
+    "varops": 1214501243,
+    "budget": 1851610000,
+    "varops_floor_wu": 121731,
+    "label": "synthetic + estimated grinding check",
+    "security": {
+     "queries": 20,
+     "inv_rate": 16,
+     "grind_bits": 20,
+     "fri_query_bits": 100.0,
+     "toy_conjectured": 99.76,
+     "conjectured_strict": 76.55,
+     "proven_list_decoding": 39.52,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 26,
+     "collision_bits": 104,
+     "collision_bits_quantum_bht": 69.3
+    }
+   },
+   {
+    "name": "~100: 26 B, blowup 16, 18 queries + 28 bits",
+    "queries": 18,
+    "digest_bytes": 26,
+    "inv_rate": 16,
+    "grind_bits": 28,
+    "witness": "synthetic",
+    "weight": 176873,
+    "varops": 1165262285,
+    "budget": 1765930000,
+    "varops_floor_wu": 116807,
+    "label": "synthetic + estimated grinding check",
+    "security": {
+     "queries": 18,
+     "inv_rate": 16,
+     "grind_bits": 28,
+     "fri_query_bits": 100.0,
+     "toy_conjectured": 99.76,
+     "conjectured_strict": 76.57,
+     "proven_list_decoding": 39.52,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 26,
+     "collision_bits": 104,
+     "collision_bits_quantum_bht": 69.3
+    }
+   },
+   {
+    "name": "~100: 26 B, blowup 32, 14 queries + 30 bits",
+    "queries": 14,
+    "digest_bytes": 26,
+    "inv_rate": 32,
+    "grind_bits": 30,
+    "witness": "synthetic",
+    "weight": 167899,
+    "varops": 1113570223,
+    "budget": 1676190000,
+    "varops_floor_wu": 111638,
+    "label": "synthetic + estimated grinding check",
+    "security": {
+     "queries": 14,
+     "inv_rate": 32,
+     "grind_bits": 30,
+     "fri_query_bits": 100.0,
+     "toy_conjectured": 99.76,
+     "conjectured_strict": 75.22,
+     "proven_list_decoding": 36.02,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 26,
+     "collision_bits": 104,
+     "collision_bits_quantum_bht": 69.3
+    }
+   },
+   {
+    "name": "128 FRI: blowup 8, 43 queries",
+    "queries": 43,
+    "digest_bytes": 32,
+    "inv_rate": 8,
+    "grind_bits": 0,
+    "witness": "synthetic",
+    "weight": 293442,
+    "varops": 1729399440,
+    "budget": 2931620000,
+    "varops_floor_wu": 173220,
+    "label": "synthetic",
+    "security": {
+     "queries": 43,
+     "inv_rate": 8,
+     "grind_bits": 0,
+     "fri_query_bits": 129.0,
+     "toy_conjectured": 102.46,
+     "conjectured_strict": 77.76,
+     "proven_list_decoding": 43.02,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 32,
+     "collision_bits": 128,
+     "collision_bits_quantum_bht": 85.3
+    }
+   },
+   {
+    "name": "128 FRI: blowup 16, 32 queries",
+    "queries": 32,
+    "digest_bytes": 32,
+    "inv_rate": 16,
+    "grind_bits": 0,
+    "witness": "synthetic",
+    "weight": 256441,
+    "varops": 1507619201,
+    "budget": 2561610000,
+    "varops_floor_wu": 151042,
+    "label": "synthetic",
+    "security": {
+     "queries": 32,
+     "inv_rate": 16,
+     "grind_bits": 0,
+     "fri_query_bits": 128.0,
+     "toy_conjectured": 102.46,
+     "conjectured_strict": 76.57,
+     "proven_list_decoding": 39.52,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 32,
+     "collision_bits": 128,
+     "collision_bits_quantum_bht": 85.3
+    }
+   },
+   {
+    "name": "128 FRI: blowup 32, 26 queries",
+    "queries": 26,
+    "digest_bytes": 32,
+    "inv_rate": 32,
+    "grind_bits": 0,
+    "witness": "synthetic",
+    "weight": 241968,
+    "varops": 1431798601,
+    "budget": 2416880000,
+    "varops_floor_wu": 143460,
+    "label": "synthetic",
+    "security": {
+     "queries": 26,
+     "inv_rate": 32,
+     "grind_bits": 0,
+     "fri_query_bits": 130.0,
+     "toy_conjectured": 102.46,
+     "conjectured_strict": 75.25,
+     "proven_list_decoding": 36.02,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 32,
+     "collision_bits": 128,
+     "collision_bits_quantum_bht": 85.3
+    }
+   },
+   {
+    "name": "128 FRI: blowup 16, 25 queries + 28 bits",
+    "queries": 25,
+    "digest_bytes": 32,
+    "inv_rate": 16,
+    "grind_bits": 28,
+    "witness": "synthetic",
+    "weight": 222474,
+    "varops": 1335614746,
+    "budget": 2221940000,
+    "varops_floor_wu": 133842,
+    "label": "synthetic + estimated grinding check",
+    "security": {
+     "queries": 25,
+     "inv_rate": 16,
+     "grind_bits": 28,
+     "fri_query_bits": 128.0,
+     "toy_conjectured": 102.46,
+     "conjectured_strict": 76.57,
+     "proven_list_decoding": 39.52,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 32,
+     "collision_bits": 128,
+     "collision_bits_quantum_bht": 85.3
+    }
+   },
+   {
+    "name": "128 FRI: blowup 32, 20 queries + 28 bits",
+    "queries": 20,
+    "digest_bytes": 32,
+    "inv_rate": 32,
+    "grind_bits": 28,
+    "witness": "synthetic",
+    "weight": 209967,
+    "varops": 1273294699,
+    "budget": 2096870000,
+    "varops_floor_wu": 127610,
+    "label": "synthetic + estimated grinding check",
+    "security": {
+     "queries": 20,
+     "inv_rate": 32,
+     "grind_bits": 28,
+     "fri_query_bits": 128.0,
+     "toy_conjectured": 102.46,
+     "conjectured_strict": 75.25,
+     "proven_list_decoding": 36.02,
+     "cap_grand_product": 102.46,
+     "digest_bytes": 32,
+     "collision_bits": 128,
+     "collision_bits_quantum_bht": 85.3
+    }
+   }
+  ]
+ }
+}
