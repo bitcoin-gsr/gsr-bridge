@@ -2,10 +2,10 @@
  "A_da_replay_root_matches": true,
  "A_exits_complete": true,
  "reorg": {
-  "invalidated_block": "1f2ac1097f1c9cde63b515ad36844d3f274747a0cc7d40f4b7e1430a6dabbcc4",
+  "invalidated_block": "459eef3e5b2bf064e3b75e81671a17beda40f690ccab899bf9629803feb27c95",
   "s1_back_in_mempool": true,
-  "height_after_invalidate": 153,
-  "s1_reconfirmed_height": 154
+  "height_after_invalidate": 149,
+  "s1_reconfirmed_height": 150
  },
  "mass_exit": {
   "accounts": 64,
@@ -24,7 +24,7 @@
  "log": [
   {
    "label": "A genesis",
-   "txid": "f055a0b62abdae53f55a0fc3cc955122111bd58aa510c7de5f3734886a842136",
+   "txid": "4c8f76017bdefc839fc594d719aecaa4fd2c5b54e24f960c19729b3b99b963aa",
    "weight": 872,
    "vsize": 218,
    "varops": 0,
@@ -37,7 +37,7 @@
   },
   {
    "label": "A deposit alice 200k",
-   "txid": "c46735083505b1f814472b41de0727b4b9b16c3d456e221078710f40cb80a6a7",
+   "txid": "70ec2ac45ac5ff004744a105c590dc9e6f0a2fff6ea1d001c3c6001666137fec",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -49,7 +49,7 @@
   },
   {
    "label": "A deposit bob 150k",
-   "txid": "5057743a203ffe9419be6bcc508c40797a92b50feacaa47180263a255b680320",
+   "txid": "0fca5931b2f72298fbf006c5a13efafad49191970963e16f3296eb4705392306",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -61,7 +61,7 @@
   },
   {
    "label": "A malformed deposit (wrong bridge id)",
-   "txid": "c2a77fa3e74519e3b300deb9cdfe3359f1e042bee28473e7491aeb65f8f380ca",
+   "txid": "69730b152624d9373aff27f89f25532709c4a30b98de73a0bf4b06e7574b281f",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -73,47 +73,22 @@
    "height": 113
   },
   {
-   "label": "A batch 1: G_v (VSPK funding)",
-   "txid": "bc894a5d34a1e61006ed2a0088acfc6926d05176ba53e915471587c041e64d13",
-   "weight": 616,
-   "vsize": 154,
-   "varops": 0,
-   "varops_budget": 0,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest"
-  },
-  {
-   "label": "A batch 1: V verifier tx (stand-in STARK check)",
-   "txid": "bbb5bfd570f519daae487eef03a694c6a33ac795166e468561d08abee41aff9b",
-   "weight": 1111,
-   "vsize": 278,
-   "varops": 2652584,
-   "varops_budget": 10610000,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest",
-   "height": 114
-  },
-  {
    "label": "A S1 settlement (operator; 2 deposits, 1 transfer, 1 withdrawal paying bob 30k)",
-   "txid": "17b187842efbccea941d61b55e5ecedf90bc678e9530bfdf99b667d575dfef04",
-   "weight": 6222,
-   "vsize": 1556,
-   "varops": 15678750,
-   "varops_budget": 57920000,
+   "txid": "c609e6d837ef7f9fd93f5b43fd98c82bef51c01cc63fb9691bfcaefb936dc73a",
+   "weight": 5037,
+   "vsize": 1260,
+   "varops": 12051333,
+   "varops_budget": 46570000,
    "consensus_error": null,
    "accepted": true,
    "reject": null,
    "network": "regtest",
    "da_bytes": 148,
-   "height": 115
+   "height": 114
   },
   {
    "label": "A refund of malformed deposit too early (CSV)",
-   "txid": "7744c04b0c165deaac782b8921ae3fac35c74b816c17cb3d0b99b78ce6af8400",
+   "txid": "e581fbeb8843bcb9094f4ab57b20a3d2aa10b36bf286f801712fdf70ba2df2a4",
    "weight": 688,
    "vsize": 172,
    "varops": 1055162,
@@ -125,35 +100,11 @@
   },
   {
    "label": "A forced withdrawal request (carol 20k, bond 5000)",
-   "txid": "669fe3bc80b9dcfb1737fc7b543bddffc1c49b10a1a69aa25a1f02b3d9ff2513",
+   "txid": "f3bd814d5bc8ae94f510e3b54974d30dcdbad55cfc438184a4387df00dcbf3f7",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
    "varops_budget": 0,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest"
-  },
-  {
-   "label": "A batch 2: G_v (VSPK funding)",
-   "txid": "1bdf2ee4372bf17304a846632437721112172cf65f0849acb38e413d4254148c",
-   "weight": 616,
-   "vsize": 154,
-   "varops": 0,
-   "varops_budget": 0,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest"
-  },
-  {
-   "label": "A batch 2: V verifier tx (stand-in STARK check)",
-   "txid": "537ef6538f653c1606c2a4b49ab5550878fa2990b0cf01e0d63142b0d5a23a25",
-   "weight": 1111,
-   "vsize": 278,
-   "varops": 2652584,
-   "varops_budget": 10610000,
    "consensus_error": null,
    "accepted": true,
    "reject": null,
@@ -161,11 +112,11 @@
   },
   {
    "label": "A settle_any 1 blocks after S1 (< T_op = 3; BIP 68)",
-   "txid": "7e8573aa09bb3dcb934f0ed2c5fd6d8403742e5590220aff1191f9c16dc0bdea",
-   "weight": 5888,
-   "vsize": 1472,
-   "varops": 13626850,
-   "varops_budget": 55080000,
+   "txid": "f58180648de0b559c478193ba304762f5e07b8b1c5fe57a905b577945d59f016",
+   "weight": 4661,
+   "vsize": 1166,
+   "varops": 9996175,
+   "varops_budget": 43310000,
    "consensus_error": null,
    "accepted": false,
    "reject": "non-BIP68-final",
@@ -173,21 +124,21 @@
   },
   {
    "label": "A S2 fallback settlement by a third party, T_op blocks after S1 (forced request honoured, pays carol 20k)",
-   "txid": "3642696dcae1b8f1529b6db7e6f9daa6e3057a8f216060aa435bacd9c614abdd",
-   "weight": 5888,
-   "vsize": 1472,
-   "varops": 13626850,
-   "varops_budget": 55080000,
+   "txid": "b6a36a8058d552797a05e0f61358e047732540da16d1867532f3a2294462204d",
+   "weight": 4661,
+   "vsize": 1166,
+   "varops": 9996175,
+   "varops_budget": 43310000,
    "consensus_error": null,
    "accepted": true,
    "reject": null,
    "network": "regtest",
    "da_bytes": 100,
-   "height": 118
+   "height": 117
   },
   {
    "label": "A refund of malformed deposit after R=5",
-   "txid": "7744c04b0c165deaac782b8921ae3fac35c74b816c17cb3d0b99b78ce6af8400",
+   "txid": "e581fbeb8843bcb9094f4ab57b20a3d2aa10b36bf286f801712fdf70ba2df2a4",
    "weight": 688,
    "vsize": 172,
    "varops": 1055162,
@@ -196,15 +147,15 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 119
+   "height": 118
   },
   {
    "label": "A freeze_timeout 5 blocks after S2 (< T_freeze = 6; BIP 68)",
-   "txid": "ec2d222836f51c0424fc65c8f3e9d23dabb0a0f228d31004c1f23782982a608c",
-   "weight": 1432,
-   "vsize": 358,
-   "varops": 1693906,
-   "varops_budget": 11520000,
+   "txid": "2399ca8b11f7e954427c9c3a0bc3d2409a0a460ad18ba6620647b9b01120047b",
+   "weight": 1368,
+   "vsize": 342,
+   "varops": 1689554,
+   "varops_budget": 10880000,
    "consensus_error": null,
    "accepted": false,
    "reject": "non-BIP68-final",
@@ -212,20 +163,20 @@
   },
   {
    "label": "A freeze_timeout by a watcher (operator gone)",
-   "txid": "56b52e525492cafd1ac2b8e593af34e2829119e908f48739753533dd52720425",
-   "weight": 1432,
-   "vsize": 358,
-   "varops": 1693906,
-   "varops_budget": 11520000,
+   "txid": "2ede78fe571b4db4621a86f5e8cf94a18fb2ca0aa380ff5adf92d08102a7107d",
+   "weight": 1368,
+   "vsize": 342,
+   "varops": 1689554,
+   "varops_budget": 10880000,
    "consensus_error": null,
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 124
+   "height": 123
   },
   {
    "label": "A exit account 0 (bal 10000) to its owner's address",
-   "txid": "ac97cd61edcf3bfee2b2a5fe276022e357464700899e3799700327ef42c5c17a",
+   "txid": "47c4fafb52ef006e925431f88c709d604b9833b72abe2f795c4973d3611ad4a3",
    "weight": 2113,
    "vsize": 529,
    "varops": 5531744,
@@ -234,11 +185,11 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 125
+   "height": 124
   },
   {
    "label": "A exit: alice exits 150000 to her L1 wallet, fee from balance",
-   "txid": "91084fa9921443e6b8196e11bd3b8a7b1b2ea8768f13101029653b833159f6c8",
+   "txid": "4bb296e89a9937890271b92270c8b93dbd72f4a72acf722becb87a90913ddfe0",
    "weight": 2116,
    "vsize": 529,
    "varops": 5532296,
@@ -247,11 +198,11 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 126
+   "height": 125
   },
   {
    "label": "A exit account 2 (bal 120000) to its owner's address",
-   "txid": "ddc4ba4a737dca55d11032e90180513ca13c989a56bf9b3d802136c357a21000",
+   "txid": "0619c013cff86b4e8ced1381da0bbaf83e5315c8cc3a41786791dfca9d1e7457",
    "weight": 2116,
    "vsize": 529,
    "varops": 5532592,
@@ -260,11 +211,11 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 127
+   "height": 126
   },
   {
    "label": "A exit account 3 (bal 30000) to its owner's address",
-   "txid": "b465f9b09d75262999ba91919235f83dd199ff7b6296dd37f8ca1581a404bfc7",
+   "txid": "8aca26b1e7efe6a197a36e17074fdf10e2bc6de1ff596457e5115b1094cba688",
    "weight": 2115,
    "vsize": 529,
    "varops": 5532144,
@@ -273,11 +224,11 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 128
+   "height": 127
   },
   {
    "label": "A exit account 4 (bal 5000) to its owner's address",
-   "txid": "86d148123be2d0a5c4eb6e985e463257defde579b76e5413c1d0cc052b3fa118",
+   "txid": "dc65bfcc18f113d05119e990f7bb15d0cbaa37d039d4080c968c29a8510a8fba",
    "weight": 1942,
    "vsize": 486,
    "varops": 4443870,
@@ -286,11 +237,11 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 129
+   "height": 128
   },
   {
    "label": "B genesis",
-   "txid": "3ac9243fa99e9be3515564914c40ca01186df43e97b79b677ba626f1b019bfec",
+   "txid": "e6e9a974e94341f5ee78043bf4161650c02bff125a53bfbe8fabb507cf3ea60c",
    "weight": 872,
    "vsize": 218,
    "varops": 0,
@@ -299,11 +250,11 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 131
+   "height": 130
   },
   {
    "label": "B deposit alice 200k",
-   "txid": "301284089cf62079ba72132ac1a02387de3579cb8d02c5dc324da2e9fc3d23a1",
+   "txid": "118279acf0bbdb0203a0e6d1acf19827359ae0379b4f50559cbcb2f5a97744b0",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -315,7 +266,7 @@
   },
   {
    "label": "B deposit bob 150k",
-   "txid": "5dfa64c08a19ee8e1f80e097a5dcf77a50e43cace48e8c1c7428f3a70b2ef601",
+   "txid": "9d3a73c6d3b4d5a5883c907472a228b5ca1c87495934ce5a8105277ad46a2b66",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -327,7 +278,7 @@
   },
   {
    "label": "B malformed deposit (wrong bridge id)",
-   "txid": "575a8287a19acb7d4e3ae0dfca2d7aeb110c0b4a2c4d0b643dfa370ed4d2ea1c",
+   "txid": "91dda3f075d62da37541b98a910145d32efcb1dbc009bc51e8da849f72fec133",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -336,50 +287,25 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 132
-  },
-  {
-   "label": "B batch 1: G_v (VSPK funding)",
-   "txid": "8f445a9313877ef6eb0924c5a9ab896f20389d965e41f4624b63da5bebcd0a18",
-   "weight": 616,
-   "vsize": 154,
-   "varops": 0,
-   "varops_budget": 0,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest"
-  },
-  {
-   "label": "B batch 1: V verifier tx (stand-in STARK check)",
-   "txid": "9b26bfa8b16c4fb3ebb8ee6ff5cf069c1382aecfcb8ce398a05aaa42a6e4a2d5",
-   "weight": 1111,
-   "vsize": 278,
-   "varops": 2652584,
-   "varops_budget": 10610000,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest",
-   "height": 133
+   "height": 131
   },
   {
    "label": "B S1 settlement (operator; 2 deposits, 1 transfer, 1 withdrawal paying bob 30k)",
-   "txid": "3b497e969bf7eaeba4049a3e388f2c5601994b982c85a3ef9576b37286609c72",
-   "weight": 6222,
-   "vsize": 1556,
-   "varops": 15678750,
-   "varops_budget": 57920000,
+   "txid": "59f5eeb213d80b8e5b6e5e7ed692ff75d57016b5148c9d972827f27c79b41718",
+   "weight": 5037,
+   "vsize": 1260,
+   "varops": 12051333,
+   "varops_budget": 46570000,
    "consensus_error": null,
    "accepted": true,
    "reject": null,
    "network": "regtest",
    "da_bytes": 148,
-   "height": 134
+   "height": 132
   },
   {
    "label": "B refund of malformed deposit too early (CSV)",
-   "txid": "12c5a6ae2c50768d19b043cd89480ab677947f85802a5c6f8b0ccf96eb5ea395",
+   "txid": "014ff3f40c3784588fe24919ad95c15246312a77bfd0c770d3d30dbd0f016aa8",
    "weight": 688,
    "vsize": 172,
    "varops": 1055162,
@@ -391,7 +317,69 @@
   },
   {
    "label": "B deposit carol 60k",
-   "txid": "9d98569def7b770eb35e174ac21b12112b61763f04a398528d9b5d35b2268966",
+   "txid": "24e83399e1928fc1a1860f972efb378939ab0c1ca04560985c85cc4e8002ce61",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 133
+  },
+  {
+   "label": "B covenant copy: fake head with the real config",
+   "txid": "90bcde6a94c3a8aeccc18fcf10cb5fc21e7cffacc253722fc9cea4ad796c94f1",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 134
+  },
+  {
+   "label": "B covenant copy collects carol's deposit (lineage must reject)",
+   "txid": "27d750064f2806cda5f6f9952a9e4deb3634bb9a61f6c070e82e7ab36d20607d",
+   "weight": 3951,
+   "vsize": 988,
+   "varops": null,
+   "varops_budget": 36210000,
+   "consensus_error": "EQUALVERIFY",
+   "accepted": false,
+   "reject": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+   "network": "regtest"
+  },
+  {
+   "label": "B stale competing settlement on the spent head",
+   "txid": "e20a0b494937bab19752e70a071178f0359fc991d02557d8848b16a23dd913c0",
+   "weight": 4015,
+   "vsize": 1004,
+   "varops": 9187668,
+   "varops_budget": 36850000,
+   "consensus_error": null,
+   "accepted": false,
+   "reject": "missing-inputs",
+   "network": "regtest"
+  },
+  {
+   "label": "B competing proof rebased onto the new head (old root/seq bound)",
+   "txid": "8a4917022c39e415fc5b62dd59f3349775d8fe8b3adbcaab2ef316b0f621d03f",
+   "weight": 3736,
+   "vsize": 934,
+   "varops": null,
+   "varops_budget": 34560000,
+   "consensus_error": "NUMEQUALVERIFY",
+   "accepted": false,
+   "reject": "mempool-script-verify-flag-failed (Script failed an OP_NUMEQUALVERIFY operation)",
+   "network": "regtest"
+  },
+  {
+   "label": "B forced request (carol 40k) ignored by the operator",
+   "txid": "ed54c4ff655bcdfe779dbc7d5deaf98e59d398bbac991f1a56fcae03b121e3c9",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -403,8 +391,20 @@
    "height": 135
   },
   {
-   "label": "B covenant copy: fake head with the real config",
-   "txid": "fcb4a5850854e5b2e31c44cfd6c5de972f77e3c4538f2f2a9a20b55b67c0acd0",
+   "label": "B freeze_request in a version-1 tx right away (H-1)",
+   "txid": "0a441f1d216da49ea838418985913f1e5b74378b5473784304ccf2096e5edf52",
+   "weight": 3502,
+   "vsize": 876,
+   "varops": null,
+   "varops_budget": 31720000,
+   "consensus_error": "VERIFY",
+   "accepted": false,
+   "reject": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+   "network": "regtest"
+  },
+  {
+   "label": "B dust request by mallory (bond below REQ_MIN)",
+   "txid": "17ada21b8e9fc05512b3883a2f84e639bfe64b7f1e557fd96fa84179a02b5a46",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -416,148 +416,12 @@
    "height": 136
   },
   {
-   "label": "B fake: G_v (VSPK funding)",
-   "txid": "a6afc71b9bc2c3600af9ec4701e2d57db2544072d20c8685847f4a3e4785d896",
-   "weight": 616,
-   "vsize": 154,
-   "varops": 0,
-   "varops_budget": 0,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest"
-  },
-  {
-   "label": "B fake: V verifier tx (stand-in STARK check)",
-   "txid": "186db67ab73c3c0d287b4f8b87b13a92d0bac1eccaaee735437452413cd41444",
-   "weight": 1111,
-   "vsize": 278,
-   "varops": 2652584,
-   "varops_budget": 10610000,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest",
-   "height": 137
-  },
-  {
-   "label": "B covenant copy collects carol's deposit (lineage must reject)",
-   "txid": "3956f94a2d1dd8fc89687bbea4110be01ae64171a2a655abd39d32acafe9c707",
-   "weight": 5136,
-   "vsize": 1284,
-   "varops": null,
-   "varops_budget": 47560000,
-   "consensus_error": "EQUALVERIFY",
-   "accepted": false,
-   "reject": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
-   "network": "regtest"
-  },
-  {
-   "label": "B competing batch: G_v (VSPK funding)",
-   "txid": "39e019554be89680ca791033901d7fc275deb1221be9cbeb7b5f869d51747a39",
-   "weight": 616,
-   "vsize": 154,
-   "varops": 0,
-   "varops_budget": 0,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest"
-  },
-  {
-   "label": "B competing batch: V verifier tx (stand-in STARK check)",
-   "txid": "afaacc0ce506efe73d1b8edaa6cfcd5b07bf59d674c78d154aef3010e86077bb",
-   "weight": 1111,
-   "vsize": 278,
-   "varops": 2652584,
-   "varops_budget": 10610000,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest",
-   "height": 138
-  },
-  {
-   "label": "B stale competing settlement on the spent head",
-   "txid": "b66f7ff94161ba9dab7a6201943718093bddaf68d1b3339d7b5d887bc18bdb81",
-   "weight": 5200,
-   "vsize": 1300,
-   "varops": 12813563,
-   "varops_budget": 48200000,
-   "consensus_error": null,
-   "accepted": false,
-   "reject": "missing-inputs",
-   "network": "regtest"
-  },
-  {
-   "label": "B competing proof rebased onto the new head (old root/seq bound)",
-   "txid": "f4f225bdcdf8f69d26f9c60540ef99f751d3c595434c14e203137f6c29ac6022",
-   "weight": 4962,
-   "vsize": 1241,
-   "varops": null,
-   "varops_budget": 46320000,
-   "consensus_error": "NUMEQUALVERIFY",
-   "accepted": false,
-   "reject": "mempool-script-verify-flag-failed (Script failed an OP_NUMEQUALVERIFY operation)",
-   "network": "regtest"
-  },
-  {
-   "label": "B forced request (carol 40k) ignored by the operator",
-   "txid": "0bcdac8f20ce477f4be9fe1f2772a8bdf231e88fc7b35d1f6b0715382c97b833",
-   "weight": 616,
-   "vsize": 154,
-   "varops": 0,
-   "varops_budget": 0,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest",
-   "height": 139
-  },
-  {
-   "label": "B freeze_request in a version-1 tx right away (H-1)",
-   "txid": "93168d2d38b35d4ea171b427531b029a37e7fe4cf93c53651239256d722fd599",
-   "weight": 3607,
-   "vsize": 902,
-   "varops": null,
-   "varops_budget": 32770000,
-   "consensus_error": "VERIFY",
-   "accepted": false,
-   "reject": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
-   "network": "regtest"
-  },
-  {
-   "label": "B dust request by mallory (bond below REQ_MIN)",
-   "txid": "0ed87daa4b011fdf626523dc7b902c73fff1197ff7c5efb024f9c7a1e95ce640",
-   "weight": 616,
-   "vsize": 154,
-   "varops": 0,
-   "varops_budget": 0,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest",
-   "height": 140
-  },
-  {
-   "label": "B fake head + freeze_timeout consumes a real certificate (H-3)",
-   "txid": "6e7c03fd0ac869a2cf193683bbab1ee2cd8f9e324306f5de0abae8d804cd29eb",
-   "weight": 1642,
-   "vsize": 411,
-   "varops": null,
-   "varops_budget": 15420000,
-   "consensus_error": "VERIFY",
-   "accepted": false,
-   "reject": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
-   "network": "regtest"
-  },
-  {
    "label": "B freeze_request with age 3 < K",
-   "txid": "69f9b8d1e87666c64b50d2cc1539d93f1bf8f2cffb5346332724362066ec69b5",
-   "weight": 3607,
-   "vsize": 902,
+   "txid": "d8a09aa94344cc5a3c5110b21089af3a28a3fa3d9f018f7fa09b54c474da7363",
+   "weight": 3502,
+   "vsize": 876,
    "varops": null,
-   "varops_budget": 32770000,
+   "varops_budget": 31720000,
    "consensus_error": "VERIFY",
    "accepted": false,
    "reject": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
@@ -565,11 +429,11 @@
   },
   {
    "label": "B covenant copy consumes carol's request (lineage must reject)",
-   "txid": "bc7857151a14f26d2fdf6c43cf19bcff08c608415219dea7f9db10bbde0c3b1c",
-   "weight": 3129,
-   "vsize": 783,
+   "txid": "0f15e8402401a7d43c052c85cc557a65d291c65ff5cea8c65c0bd0bfe7564370",
+   "weight": 3065,
+   "vsize": 767,
    "varops": null,
-   "varops_budget": 27990000,
+   "varops_budget": 27350000,
    "consensus_error": "EQUALVERIFY",
    "accepted": false,
    "reject": "mempool-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
@@ -577,11 +441,11 @@
   },
   {
    "label": "B freeze_request with the dust request after K (M-2)",
-   "txid": "d885f1c4343f8e5486ae75287098b9de5df4b3b572911b9da51780b6f50ec032",
-   "weight": 3607,
-   "vsize": 902,
+   "txid": "0d62c9e09817a2c846d599007cc58d0350ae2a811d62b3f5ef9f1bd7bd89a499",
+   "weight": 3502,
+   "vsize": 876,
    "varops": null,
-   "varops_budget": 32770000,
+   "varops_budget": 31720000,
    "consensus_error": "VERIFY",
    "accepted": false,
    "reject": "mempool-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
@@ -589,11 +453,24 @@
   },
   {
    "label": "B freeze_request by a watcher after K=4 blocks; bond returned to the request's destination",
-   "txid": "318ef4452058ff0485d8f7d678edfbad0c192dc1bf801196be5dc7cd37423b81",
-   "weight": 3607,
-   "vsize": 902,
-   "varops": 5938129,
-   "varops_budget": 32770000,
+   "txid": "242a58b8621f9a8493dfdb93380ec899d1309d295defe52dc1d5a765bb5cd204",
+   "weight": 3502,
+   "vsize": 876,
+   "varops": 5929481,
+   "varops_budget": 31720000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 144
+  },
+  {
+   "label": "B post-freeze request bond refunded to the requester after 2K (M-1)",
+   "txid": "40dc94cfbbce8f14624ab0224b761363b6397e789a5066f3bb70490e7df5c1d8",
+   "weight": 925,
+   "vsize": 232,
+   "varops": 1085600,
+   "varops_budget": 8750000,
    "consensus_error": null,
    "accepted": true,
    "reject": null,
@@ -601,33 +478,8 @@
    "height": 145
   },
   {
-   "label": "B request refund 6 blocks after posting (< 2K = 8; BIP 68)",
-   "txid": "127a1f28761fad37906996c86d69114342239bf31bf2228c4d235921736e0d69",
-   "weight": 989,
-   "vsize": 248,
-   "varops": 1089056,
-   "varops_budget": 9390000,
-   "consensus_error": null,
-   "accepted": false,
-   "reject": "non-BIP68-final",
-   "network": "regtest"
-  },
-  {
-   "label": "B post-freeze request bond refunded to the requester after 2K (M-1)",
-   "txid": "127a1f28761fad37906996c86d69114342239bf31bf2228c4d235921736e0d69",
-   "weight": 989,
-   "vsize": 248,
-   "varops": 1089056,
-   "varops_budget": 9390000,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest",
-   "height": 148
-  },
-  {
    "label": "B carol exits her full balance from the frozen pool",
-   "txid": "d9dff28a562614bb69c4ba5e449c2edc901d4ed98ef3e41d71cd090e581fbb83",
+   "txid": "1318151bf23fe93e75cb972aaea2988c24b21d1e646b9068da26159992b24407",
    "weight": 2114,
    "vsize": 529,
    "varops": 5532296,
@@ -636,11 +488,11 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 149
+   "height": 146
   },
   {
    "label": "R genesis",
-   "txid": "3db3d8f737adf24c4654e13916e358cec9da45037560f89edcadf44d3483ff3b",
+   "txid": "cefbad2749087f0b6e00cc445d9dcfeee4a5e0fe69e8e666b3686da4864f58c1",
    "weight": 872,
    "vsize": 218,
    "varops": 0,
@@ -649,11 +501,11 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 151
+   "height": 148
   },
   {
    "label": "R deposit alice 200k",
-   "txid": "46f3a08a199872c82563f82a618d6dc48e8de8ab2174f098d360bd507780f6c6",
+   "txid": "69ebfc320b0cb31f213684ae4976b19892f795cf52ea7e2bec421c38c6005b0e",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -665,7 +517,7 @@
   },
   {
    "label": "R deposit bob 150k",
-   "txid": "b03b99ad31fdb0e66f65dc06f139267bce3f9b267c770cb472c6bc6e72ab4716",
+   "txid": "8904ed797c811fa2ada122fdb36bb74dbaf9b51ac6efc40e2c79755cecb629a9",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -677,7 +529,7 @@
   },
   {
    "label": "R malformed deposit (wrong bridge id)",
-   "txid": "2c31d10fa00c4050faf79b29df4972dfc348df7f17d49c9896db7b03432f71ba",
+   "txid": "8c0354b211523abf4568de8149b800a4134d67f463cdc8bb87847475a5dd6199",
    "weight": 616,
    "vsize": 154,
    "varops": 0,
@@ -686,50 +538,25 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 152
-  },
-  {
-   "label": "R batch 1: G_v (VSPK funding)",
-   "txid": "bde2e5c69570ce09b7b6459a69ed69f77f9ea062e1563f754717e57c293b1b25",
-   "weight": 616,
-   "vsize": 154,
-   "varops": 0,
-   "varops_budget": 0,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest"
-  },
-  {
-   "label": "R batch 1: V verifier tx (stand-in STARK check)",
-   "txid": "8946a7d4df17bd6bf0e707661ce64861e1ae8b84e1ffa0b9678306586fb79c75",
-   "weight": 1111,
-   "vsize": 278,
-   "varops": 2652584,
-   "varops_budget": 10610000,
-   "consensus_error": null,
-   "accepted": true,
-   "reject": null,
-   "network": "regtest",
-   "height": 153
+   "height": 149
   },
   {
    "label": "R S1 settlement (operator; 2 deposits, 1 transfer, 1 withdrawal paying bob 30k)",
-   "txid": "b2ab418fda8d907c04cf342ceb9304e630642ec40762c4d19461c6c12fc3b400",
-   "weight": 6222,
-   "vsize": 1556,
-   "varops": 15678750,
-   "varops_budget": 57920000,
+   "txid": "6c45f4eb10e2b394e61a8a2b8becb2203f5124db303c041be8d837a81ec514b1",
+   "weight": 5037,
+   "vsize": 1260,
+   "varops": 12051333,
+   "varops_budget": 46570000,
    "consensus_error": null,
    "accepted": true,
    "reject": null,
    "network": "regtest",
    "da_bytes": 148,
-   "height": 154
+   "height": 150
   },
   {
    "label": "R refund of malformed deposit too early (CSV)",
-   "txid": "c414b33177471507abb9fde312ffc37f03fbc75ecacf4e4e14809ffa1f3cec6f",
+   "txid": "74737bd566b8ddb45fca14411663d5d60bd3e95c15c3d42869b9c8e1bab71cca",
    "weight": 688,
    "vsize": 172,
    "varops": 1055162,
@@ -741,7 +568,7 @@
   },
   {
    "label": "M fan-out of sponsor coins",
-   "txid": "ff527e1f927c1dece7a4a7ca8792f4d5191b93628d133fdb00fc1745508eae25",
+   "txid": "dee8017bd83f306f97b5637bc8da331a756d7b8cbb3dbce56dac6d7865f455ee",
    "weight": 26244,
    "vsize": 6561,
    "varops": 0,
@@ -750,11 +577,11 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 157
+   "height": 153
   },
   {
    "label": "M genesis with 64 funded accounts",
-   "txid": "8815630536c47492f4af2556bb29bdcb44c54c2dd53b310b7b81313d6592e9ee",
+   "txid": "f4ce9ecdaefc533b79d5a79508e9a3ea185dc1f37fdedb0b9b58ded1f8c8fd98",
    "weight": 12980,
    "vsize": 3245,
    "varops": 0,
@@ -763,24 +590,24 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 158
+   "height": 154
   },
   {
    "label": "M freeze_timeout",
-   "txid": "ff276e661d971519471ee8b3a5560d2433409eeb5c68310e3b75731c19e12776",
-   "weight": 1432,
-   "vsize": 358,
-   "varops": 1693906,
-   "varops_budget": 11520000,
+   "txid": "f244d077f0e560311ddf315c36cfcdc1fb98bfe68fee8298721fba8877d8de43",
+   "weight": 1368,
+   "vsize": 342,
+   "varops": 1689554,
+   "varops_budget": 10880000,
    "consensus_error": null,
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 161
+   "height": 157
   },
   {
    "label": "M split (8,0)",
-   "txid": "9f1f39a698be33fe5f9d61a7623e86ece4155ddbccbebbed4b9f4d2614d78482",
+   "txid": "7d32b4ef7215c67dcb9b974b7d46bed0bbf692883c432d6d678f3e59bda472c6",
    "weight": 1578,
    "vsize": 395,
    "varops": 2886955,
@@ -789,11 +616,11 @@
    "accepted": true,
    "reject": null,
    "network": "regtest",
-   "height": 162
+   "height": 158
   },
   {
    "label": "M split (7,0)",
-   "txid": "fa8601510172a0ded67f4f25e47a409645865735db519fe93965f5a8e30b4daf",
+   "txid": "97d7b8eb29ecd1da0f36d0b18d40cbfcdb61cf9443e843a0586e1519931ff625",
    "weight": 1578,
    "vsize": 395,
    "varops": 2886955,
@@ -805,7 +632,7 @@
   },
   {
    "label": "M split (7,1)",
-   "txid": "7f39087c0019b2bca3ad41f01d2ebb63a187da91e4cc223c80c657f6c00b2f4a",
+   "txid": "754d730328563ff5b594549663a486df7fee92f4e98284ec5e2346e1722a470b",
    "weight": 1578,
    "vsize": 395,
    "varops": 2886955,
@@ -817,7 +644,7 @@
   },
   {
    "label": "M exit 0",
-   "txid": "3852deed65e69c26c07a2e4b810a789acdc5ad950c68b1165b7c86905d6abe5d",
+   "txid": "652da9fea0921022bb9d31c90ca7b8d186c25b4fa7a0fbba6680f0d5995fd495",
    "weight": 2031,
    "vsize": 508,
    "varops": 5199084,
@@ -826,7 +653,7 @@
   },
   {
    "label": "M exit 4",
-   "txid": "f505b897f6dd8eb8ee445674eccb84cd37f720878ff2e2fa1a132e77d2dc024b",
+   "txid": "610ec29a0cbda39028a0d354728d377c4395dc5e955fb70292f7742ce6d89926",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199404,
@@ -835,7 +662,7 @@
   },
   {
    "label": "M exit 8",
-   "txid": "6b690496a0d8bb5fb61fa9d8d9402a5f11fc82834639ee4d53e040d3bd1dab1f",
+   "txid": "2b63c105144d91123ea35a60e7477552504790b97a0e87fb55800073a0184b67",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199700,
@@ -844,7 +671,7 @@
   },
   {
    "label": "M exit 12",
-   "txid": "4192d5ab03432d32036306b3ff5f35c56a496ac5e06530fa0911632d21c6e8ec",
+   "txid": "cee62ece83197e0cc655fe88936f78419102e4fdf1a394491e31e89d3e4609ad",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199252,
@@ -853,7 +680,7 @@
   },
   {
    "label": "M exit 16",
-   "txid": "31d4e065343530cec5922cc880aa0a5244e6b5a4b5b78663a9771841a37f9ce3",
+   "txid": "a46c3bf6571db5d3938e5360bc4c8d165c7ee7cb6547b043601a005d6e68ace0",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199788,
@@ -862,7 +689,7 @@
   },
   {
    "label": "M exit 20",
-   "txid": "c3549b10a4337366d8d763f62b2116d1411d360712b7a2f0094d8f5ca8c48663",
+   "txid": "6d60c952815b29a0db103a10c0c9f8608778bd25c7028a308469890e08ba3735",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199548,
@@ -871,7 +698,7 @@
   },
   {
    "label": "M exit 24",
-   "txid": "1bdce384d6a344cb0a40a34365b939b64baa523749eb06982f2cae4beff0860f",
+   "txid": "0b07d4742768f0e839da71a003f14dc96be7dc9850b946b8200830928243cbec",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199756,
@@ -880,7 +707,7 @@
   },
   {
    "label": "M exit 28",
-   "txid": "1923301b82a4659effffe27bf279eb19d4f0ee5a52b5e542575ecf8c1a6c8f45",
+   "txid": "3ad0d60ef3e9705ebdb8be98ce62b362789b9acff6a3145dc525889f845b19a2",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199100,
@@ -889,7 +716,7 @@
   },
   {
    "label": "M exit 32",
-   "txid": "16f0f908dc6a6345c1a126bd75681e789a768b5d4968d48d01f8e11be9931f5f",
+   "txid": "71d1f4d847ef96364e14aa2ba539aac8a9a1b766e2b59154c9cde9676462f130",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199876,
@@ -898,7 +725,7 @@
   },
   {
    "label": "M exit 36",
-   "txid": "cd3149fa6a12731f4f4c8e162516f2032170c5b5c41dd1201e0abbcdebcf0d45",
+   "txid": "2a0b7cea1fc7f825c00977e4e185856b0da5aa6063e04259d6f53ac37016e58c",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199636,
@@ -907,7 +734,7 @@
   },
   {
    "label": "M exit 40",
-   "txid": "12ff271b3e01fb967e234855ae549d99eea9c2d0b8bbc32f872652b1785d6290",
+   "txid": "3a488839e27af39a20c2e616ed2dea4623a4d66edb5bfb542e567198635b43f6",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199844,
@@ -916,7 +743,7 @@
   },
   {
    "label": "M exit 44",
-   "txid": "d4a54cded92dd2c6046b3dc048471ed7148bd4557165012bb98e3fb24e5fe067",
+   "txid": "0980ed840014330e50c8d05533f296b001ee40db0aa07ef9fc2489929f43618a",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199396,
@@ -925,7 +752,7 @@
   },
   {
    "label": "M exit 48",
-   "txid": "ddc21f1ce182fb68e38210ebeb688b6e3b8133d67c4100acf24c70231ba2a7e1",
+   "txid": "d0917c42c7fa85538d10f179de00139406639df0f292d30cfaff8fdbc742a821",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199844,
@@ -934,7 +761,7 @@
   },
   {
    "label": "M exit 52",
-   "txid": "dc81ebe2a4363d649148e821cef3ee7acc84b33023b5bb7ca276c2fbccaa0a97",
+   "txid": "bd4869d334d9758178e2b6c0847768f1dabf56cea2a1d77a3dc7c7a19abceb20",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199604,
@@ -943,7 +770,7 @@
   },
   {
    "label": "M exit 56",
-   "txid": "5cfd0b4d38eb27ae5b36e588ce79bf3d7f88c65b4b20099dac152912c162a434",
+   "txid": "c027852abddbf9345f5f01164ad569e3df11bf593f5a3fa8388a3af614af748c",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199812,
@@ -952,7 +779,7 @@
   },
   {
    "label": "M exit 60",
-   "txid": "8c04cf0e6d639bd4b0b04bfefd96de19f96b6e263a097ba67c17a10e2c993eac",
+   "txid": "4a0bcf359d56fe857210cb0aaefcc4ddaca41f495c92de5793b18b3201db2807",
    "weight": 1860,
    "vsize": 465,
    "varops": 4112498,
@@ -961,7 +788,7 @@
   },
   {
    "label": "M exit 64",
-   "txid": "809194fec1d6f69ad1698db79b05377a451790c54cf304c8658469cc38eb3195",
+   "txid": "3c360c924cb53e2428d9e44be6fd3bf8fa0b340a8e2d4421c62a5689a0d68195",
    "weight": 2031,
    "vsize": 508,
    "varops": 5199084,
@@ -970,7 +797,7 @@
   },
   {
    "label": "M exit 68",
-   "txid": "1bcef8fb12f331add32344bf7c84e649f1e920d732fd7379155a60fdac39d9d2",
+   "txid": "c08948b9495d6bed53b5e03ce8d79e1cf94715da6e8260bd331b94dc16253fb4",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199404,
@@ -979,7 +806,7 @@
   },
   {
    "label": "M exit 72",
-   "txid": "6c4106305aaec0a1cd34622aa1f56d999c90ba087b4cea4100715233d8dda2f1",
+   "txid": "850ef99de2850a692ad16e7382a7d8e8e5ccb992455c2e0cf7950256d179fef3",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199700,
@@ -988,7 +815,7 @@
   },
   {
    "label": "M exit 76",
-   "txid": "fa0c5e596a6561597782b3fcf1cab4426e05ff748044b39e960ff2729bb87d30",
+   "txid": "d8fe1223af908fd4854cc889643b77b0156ae59a2b62fe648e074dedfb872da6",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199252,
@@ -997,7 +824,7 @@
   },
   {
    "label": "M exit 80",
-   "txid": "b14fb68bf0b751312bd5fb499bfbd6fe8f2f17c09120a27854323070e4345fb4",
+   "txid": "4877b86bddd56b55112f7fed13ac4acffde765decae6cff147b18a68d009d5b1",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199788,
@@ -1006,7 +833,7 @@
   },
   {
    "label": "M exit 84",
-   "txid": "97f600d7da231f1276181a0a635b2bbaee16e6a8c31eba0e011c16b8dbe82b64",
+   "txid": "57e78f17a62380a813070026f8aa27e75cbb4d88edaaa45ef5dc1a4e656bc0db",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199548,
@@ -1015,7 +842,7 @@
   },
   {
    "label": "M exit 88",
-   "txid": "f1dcd1691b9bea1b7b7af19132e8cd3adb679bbc7597ae5c4342fc8992864412",
+   "txid": "4c5f97a180649f2fc56e8bb1c16931dfaf0a2f784d886b2277bcc2bc1255f477",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199756,
@@ -1024,7 +851,7 @@
   },
   {
    "label": "M exit 92",
-   "txid": "28f5636c8df7dc5c6c514e801ef81625fd627d31785aa148c8010663833aa597",
+   "txid": "7ff8c56bc19073e9cec73020ac6ef595cfafeb484d46934212b1fa27e043e475",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199100,
@@ -1033,7 +860,7 @@
   },
   {
    "label": "M exit 96",
-   "txid": "00ecd5882d1f2dd50f9f262daac8506767a54dfcba477791cd6154f7ec8dd014",
+   "txid": "4f5417937f5e548f1a26b2006e754086f836b9ed11c01064357928ec2cd94c13",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199876,
@@ -1042,7 +869,7 @@
   },
   {
    "label": "M exit 100",
-   "txid": "19a2b5f2b4c2b5e41c243857d38406f2c9ae0edf116ab5d4e845206277f218c1",
+   "txid": "2322d23ffd243520bae174bc0f7d9c42c9f7e9cf3aa991939d7f47df5acbd840",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199636,
@@ -1051,7 +878,7 @@
   },
   {
    "label": "M exit 104",
-   "txid": "d1f43a472fa775b7bbfc88fc7638adc00a7d72d221493014ed1c81ebd0d2c980",
+   "txid": "d7183771056079280ec11323ccb77fd22e13f747eae6a303ed16b5beb7f08372",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199844,
@@ -1060,7 +887,7 @@
   },
   {
    "label": "M exit 108",
-   "txid": "e7da6faedf42ce069e8a3d3c88955052b4a52519cd7cef5f47d6015c52aa28d3",
+   "txid": "3def65c2cbd65d951f3fe76dd5fb8d56e1e376b46f3e107c50e806f520b87cdd",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199396,
@@ -1069,7 +896,7 @@
   },
   {
    "label": "M exit 112",
-   "txid": "9ab487eb9d7817a2e7ef59125c5aac31b0af5fe0bddc72aa4cafef58096807ad",
+   "txid": "3b5e2b2dfd5886589b15a44a1eb7cd203c559506b8e5db979dd5d8f3f0f7746c",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199844,
@@ -1078,7 +905,7 @@
   },
   {
    "label": "M exit 116",
-   "txid": "a894f2097ed794060dab816bca6098af76390f91e8a2e23ee5f02fa848e5a2d8",
+   "txid": "84f54c1901d36e35b0268d893f8926980c0cdf272b34fb2984173b86e6cc9759",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199604,
@@ -1087,7 +914,7 @@
   },
   {
    "label": "M exit 120",
-   "txid": "f691bb9b596bae23d15bfb8c7600d0d505b6cfdd19906671cd25063401d9206e",
+   "txid": "009d3e5f39c94e37230282dbbb1a376814db2dfdee6d68851bc64b1f32185026",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199812,
@@ -1096,7 +923,7 @@
   },
   {
    "label": "M exit 124",
-   "txid": "f648bfddbb5dfbb3a5ad9cec2705400688739027520d2f85487771566a21d28d",
+   "txid": "68ee62014a954f47dc970992731171a60dd74a63334f7c921d9ff1dc43cf352d",
    "weight": 1860,
    "vsize": 465,
    "varops": 4112498,
@@ -1105,7 +932,7 @@
   },
   {
    "label": "M exit 128",
-   "txid": "1630e158c208c5ebe6ad74dc216afa40eb265f2069a8ae8c648200a0755104b5",
+   "txid": "03302d9a936fadbc0d1fa2c0fe428b4b683a41447351686cb139618776bbcdc4",
    "weight": 2031,
    "vsize": 508,
    "varops": 5199084,
@@ -1114,7 +941,7 @@
   },
   {
    "label": "M exit 132",
-   "txid": "7d94e65fce60a4cb64978a6b423f39aaf9fe8148063ba6bf42091b79b85da989",
+   "txid": "80fe711a511ff3bd6518814b995670b8e9cc1c3a0c0c5c5d0b026d13705211f4",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199404,
@@ -1123,7 +950,7 @@
   },
   {
    "label": "M exit 136",
-   "txid": "95ec8708a2035ecc552274fe66acedcec9ee22e89165755e3045df98f2d9f230",
+   "txid": "1baf40587a6e204442b800ebdea71b11309d481abe79e7fcdc30f2b50caccc28",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199700,
@@ -1132,7 +959,7 @@
   },
   {
    "label": "M exit 140",
-   "txid": "7e072d6ddb2740b86cb93f54a3db502b766cfe996ed52bdec75bd52bce2f5102",
+   "txid": "b3baab836e92ea69364846ee14cdf8a7441e0ed935fa0f7310ea23e1b465acc0",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199252,
@@ -1141,7 +968,7 @@
   },
   {
    "label": "M exit 144",
-   "txid": "34fe9d1865d6a6a0456cbb9f01144415f2442cc4182144daa9a94d39842dccab",
+   "txid": "bc3f270cae12d46c0cb3a445a7096f8048c239dad811de09ba01fc6f22182632",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199788,
@@ -1150,7 +977,7 @@
   },
   {
    "label": "M exit 148",
-   "txid": "f320b8a441121a097f837c775211b1a3018057b8c5c00e053e7cb3413afa8501",
+   "txid": "5dcadee5b47ea61e203c89a056efd54da071d93ec337e9a4c28d5cabb1268103",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199548,
@@ -1159,7 +986,7 @@
   },
   {
    "label": "M exit 152",
-   "txid": "93587be9106b67fffb3957bb923e8e89000f941fb50571da6b7be77a4596c9b5",
+   "txid": "e184866bce605596cb52c0492a3c84c8743243f3ca3e416c0a2fca09b57cf8b0",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199756,
@@ -1168,7 +995,7 @@
   },
   {
    "label": "M exit 156",
-   "txid": "45623033717a2b0894c94c1f02532cdf198a4af9dd76a16c820c3ed3e5b8b9f6",
+   "txid": "750a0db40c449841a2792eeee78b4d47fb76371182dee0f1d70d86ef1c8d3f52",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199100,
@@ -1177,7 +1004,7 @@
   },
   {
    "label": "M exit 160",
-   "txid": "df72a03f11ff37319f7862b333fcd345366ade992ec4cf6900319322599c0526",
+   "txid": "62bb8b4455f63d1aeb7ad90d1a4fc8548c8de4de4a816d36f26dd966193aba24",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199876,
@@ -1186,7 +1013,7 @@
   },
   {
    "label": "M exit 164",
-   "txid": "911eb819aa5831d33d968af4f33d5478f3451c6a039e8584ffcb0f76b0ca6fa8",
+   "txid": "3c969ce4e825919ce9a556d5da08f9c39214e3e175c5b6941c9a3a0c82c014c2",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199636,
@@ -1195,7 +1022,7 @@
   },
   {
    "label": "M exit 168",
-   "txid": "866d647829d12b8d532680cb0ac62ab8528df0b46a7120a47863590a96c9e782",
+   "txid": "9629cba3d6abfeb42ecbe0d2ff0357268c0a37a6dd2fcc159b68433099b59de3",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199844,
@@ -1204,7 +1031,7 @@
   },
   {
    "label": "M exit 172",
-   "txid": "1f392f1f8c17615a0633e7f980c03679752760b7b003880d30fda303cf2b5fe7",
+   "txid": "a24bba708965418e8848a6ceeea5164b50d0358bf50d9004c4699529c54f8e31",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199396,
@@ -1213,7 +1040,7 @@
   },
   {
    "label": "M exit 176",
-   "txid": "60292af04320dc45316b01c98b89afc508887a52a860da75db8bf684a9d7b360",
+   "txid": "647003fbed0484a7813c96dd0a124c52fed36739d3a788363b5af2ecdd688c7a",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199844,
@@ -1222,7 +1049,7 @@
   },
   {
    "label": "M exit 180",
-   "txid": "88ed448a46579dc830baafc03863b4f48d1963c4ce6e189c88098f927b383552",
+   "txid": "3768a93b1b1edae60e928fcce1f03896f3786d5f452e1e6f94d1f650bce828de",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199604,
@@ -1231,7 +1058,7 @@
   },
   {
    "label": "M exit 184",
-   "txid": "f016ea0fa510db4a123770ae1b37e5f07dd4cbbcfa9eaba94689d984442cf1c0",
+   "txid": "dd027195eeea3a97de76d82ce2e3f6ba86a58629e189bdf64324d6f1952c1d97",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199812,
@@ -1240,7 +1067,7 @@
   },
   {
    "label": "M exit 188",
-   "txid": "e4ed88a598a7499a1248a99e1fb91ca163a82002a9b6aa98b02655e4f6e3c952",
+   "txid": "ccefb400c9a2e0a170c5d3330d227b5e1c597350d42d339d362e1fad522e5fad",
    "weight": 1861,
    "vsize": 466,
    "varops": 4112498,
@@ -1249,7 +1076,7 @@
   },
   {
    "label": "M exit 192",
-   "txid": "edddd76f686f23740604240ddb31f91c6ac2548fdc9725ba7692d963a6fe0880",
+   "txid": "8da2d3b342d65b6d095b7c4333cc09e46bdb7f4325eceeecfb2a4740f99dbfe7",
    "weight": 2032,
    "vsize": 508,
    "varops": 5199084,
@@ -1258,7 +1085,7 @@
   },
   {
    "label": "M exit 196",
-   "txid": "bf7b6885be7e42ace6b651f7feed781267e0083d369bd28bca0981f490dc7b74",
+   "txid": "11eaa1dbb25be0cf1171195e6c6672dab31c94531b4e1b3b0116fb695f26c420",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199404,
@@ -1267,7 +1094,7 @@
   },
   {
    "label": "M exit 200",
-   "txid": "e0571f77b4c4a564afb5ab055996e0c2ef42e02cdff5efb0005bc23401f1f283",
+   "txid": "2f6c905dfc26feb3f47ce5b4c49c2c85e44749e2a03bb9a7f34a83ee2a064384",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199700,
@@ -1276,7 +1103,7 @@
   },
   {
    "label": "M exit 204",
-   "txid": "263f95a306b5561465bac30e3637b3733622db9b6d4e5d9a0afe9be5b4dcb713",
+   "txid": "d66e0f8b5a58cb4bfe368fe1baaaec9d4eeab9b7e9c7cd28a403968746f04857",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199252,
@@ -1285,7 +1112,7 @@
   },
   {
    "label": "M exit 208",
-   "txid": "290ffb8b5572d1d5428ba1edb991dbab3589f9e1237abcf9424f5b38cfc88a77",
+   "txid": "c2161b2843e9fee75930a21afda6bba010365aea38e90cc8ab7824738683cc20",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199788,
@@ -1294,7 +1121,7 @@
   },
   {
    "label": "M exit 212",
-   "txid": "13f9ea0811d16583a700e6c78edc7e311128b36ea26590b0db9fc19c47461daa",
+   "txid": "986d3cf5ff19e394fb6ee8d29485cb368539f7be9ff79d73c8babba75d4d3b14",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199548,
@@ -1303,7 +1130,7 @@
   },
   {
    "label": "M exit 216",
-   "txid": "c6d76d3b99cdc6fab7f9dc7e48ae9bcbb932db45cffe24f1414e956f65393964",
+   "txid": "13f86bea4d044117bbb1da4d50960967cc7586078ca20da5c1cbb5ebbcfdcd2f",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199756,
@@ -1312,7 +1139,7 @@
   },
   {
    "label": "M exit 220",
-   "txid": "513b0dd8a817aef482ec49fe638c9907ccef888c6235bf7fb19c69ecf619295c",
+   "txid": "41a19da2809458a43c867d1e1c905b0d747c54048ecac9e16d2dc9fa6ff4fb81",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199100,
@@ -1321,7 +1148,7 @@
   },
   {
    "label": "M exit 224",
-   "txid": "7f597867974effe7cd8fdcb20f944c06bba8e68d13e922e333c8d944741f9b7c",
+   "txid": "022f66cc204f80c0104a7811267a2872b25d0451c73679c977dc4c119d8f97c2",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199876,
@@ -1330,7 +1157,7 @@
   },
   {
    "label": "M exit 228",
-   "txid": "ba6b7a7860691b0655a0edac6afae7a52edfe698fa885e38185483aa6bfaea57",
+   "txid": "c28ad47290769bbc5b7c5fb2b57929587f75236519b1cf67989563266ebce308",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199636,
@@ -1339,7 +1166,7 @@
   },
   {
    "label": "M exit 232",
-   "txid": "8128f2d6dddba9d26a51cbdfc99d86bdd77bd5a2ce70fb6c7005e37d37e1904c",
+   "txid": "33a8afb3db440f9f6a8becb66c036be9319945d6aeb9d7db61b20d50691ba9e9",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199844,
@@ -1348,7 +1175,7 @@
   },
   {
    "label": "M exit 236",
-   "txid": "2162019de7412eb040fc150e24d2b4008ad85ebaa9860aedff9180d6e5bca63f",
+   "txid": "92de99b7fc7ac0a8ceb0bf3dca9f5440c0403cce8ac08971b0f289e96c6a3c8d",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199396,
@@ -1357,7 +1184,7 @@
   },
   {
    "label": "M exit 240",
-   "txid": "cec3963c1730b9e60fe37ed6fb0778ad6ec6058f2ff89579c6954deadfa4dd98",
+   "txid": "573febbf39ca9554ffe2e18b4f523abb68304b72c9206137a4ec55fb5c6ae4a5",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199844,
@@ -1366,7 +1193,7 @@
   },
   {
    "label": "M exit 244",
-   "txid": "01b50a96fc2fa5c5de4d21e71dca32efcfcf213a3e92658eff1a66dc92698029",
+   "txid": "6083fe93a58a41ee13e955b1ac37fffa62b588091d6a37c90f97aed01ab1c374",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199604,
@@ -1375,7 +1202,7 @@
   },
   {
    "label": "M exit 248",
-   "txid": "34e2d718126de46a31e342e23075c660fca13b48d1b4348b68936ab9bd203334",
+   "txid": "0bcf7911a05b6d72e9dd6b9e693183b443081fc838434c12f7b0a6bc365fd72e",
    "weight": 2033,
    "vsize": 509,
    "varops": 5199812,
@@ -1384,7 +1211,7 @@
   },
   {
    "label": "M exit 252",
-   "txid": "c8cc2f8c8c37abda804174269fd0c556fa6fc798562ac70d24b779016aea06a4",
+   "txid": "d77a618c5392990746fa49ec0841faf251a7038b85c9caf5d90807b777da7ce3",
    "weight": 1861,
    "vsize": 466,
    "varops": 4112498,

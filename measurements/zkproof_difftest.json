@@ -1,98 +1,83 @@
 {
- "image_id": "54b76fb41a8621b25a2f7ebe8436fab66efe9f258e4f978a2415d4b51447a84a",
+ "image_id": "2f5b61b0269834a44b0af0962afc65a47f941c96cdc6fb0dab53ccceb9076886",
  "all_ok": true,
  "cases": [
   {
    "case": "test_offline run_program #1",
    "input": "case00.bin",
-   "input_bytes": 675,
+   "input_bytes": 671,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "2828c1129b19efb85c061a1377652163b9ae7c5e765581689bff974732a18bcf",
-   "honoured": [
-    []
-   ],
-   "cycles_user": 675338,
+   "honoured": [],
+   "cycles_user": 672293,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.062254,
+   "execute_seconds": 0.045134292,
    "ok": true
   },
   {
    "case": "test_offline run_program #2",
    "input": "case01.bin",
-   "input_bytes": 516,
+   "input_bytes": 512,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "6e59c6088a0fc1e1c18dd18243354922cd029357a6cceb533dde78f270717ad4",
    "honoured": [
-    [
-     true
-    ]
+    true
    ],
-   "cycles_user": 407236,
+   "cycles_user": 406577,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.051252334,
+   "execute_seconds": 0.036079625,
    "ok": true
   },
   {
    "case": "test_offline run_program #3",
    "input": "case02.bin",
-   "input_bytes": 297,
+   "input_bytes": 293,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "da82fc22b7bebc545d348234219a679c90475396ee2335a398af04880eff644e",
-   "honoured": [
-    []
-   ],
-   "cycles_user": 62591,
+   "honoured": [],
+   "cycles_user": 62082,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.038951125,
+   "execute_seconds": 0.028811083,
    "ok": true
   },
   {
    "case": "test_offline run_program #4",
    "input": "case03.bin",
-   "input_bytes": 297,
+   "input_bytes": 293,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "14296d3dc1a61a403f7c01d77ca293490178f6feb356382c239e9a1dd19a22c1",
-   "honoured": [
-    []
-   ],
-   "cycles_user": 62716,
+   "honoured": [],
+   "cycles_user": 62207,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.039406417,
+   "execute_seconds": 0.028064208,
    "ok": true
   },
   {
    "case": "test_offline run_program #5",
    "input": "case04.bin",
-   "input_bytes": 297,
+   "input_bytes": 293,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "d8c25a9443f6bd3c4119f7614952c93ab4105cf50fc2c46786bb034e5834a270",
-   "honoured": [
-    []
-   ],
-   "cycles_user": 62716,
+   "honoured": [],
+   "cycles_user": 62207,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.039333792,
+   "execute_seconds": 0.028859292,
    "ok": true
   },
   {
    "case": "test_offline run_program #6",
    "input": "case05.bin",
-   "input_bytes": 405,
+   "input_bytes": 401,
    "native": false,
    "guest": false,
    "native_error": "dust balance",
@@ -102,7 +87,7 @@
   {
    "case": "test_offline run_program #7",
    "input": "case06.bin",
-   "input_bytes": 405,
+   "input_bytes": 401,
    "native": false,
    "guest": false,
    "native_error": "dust balance",
@@ -112,173 +97,131 @@
   {
    "case": "test_offline run_program #8",
    "input": "case07.bin",
-   "input_bytes": 411,
+   "input_bytes": 407,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "3dfae30cc322749c559b1174e2e991cb00b6ec4104161687bb9dbcb1cdedc030",
-   "honoured": [
-    []
-   ],
-   "cycles_user": 385845,
+   "honoured": [],
+   "cycles_user": 384895,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.050801459,
+   "execute_seconds": 0.0359995,
    "ok": true
   },
   {
    "case": "test_offline run_program #9",
    "input": "case08.bin",
-   "input_bytes": 516,
+   "input_bytes": 512,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "e7c44906b50e399c63daa610495eda3309a92bf4c84026f58a69f35150ac2639",
    "honoured": [
-    [
-     true
-    ]
+    true
    ],
-   "cycles_user": 406277,
+   "cycles_user": 403870,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.050842375,
+   "execute_seconds": 0.035205834,
    "ok": true
   },
   {
    "case": "test_offline run_program #10",
    "input": "case09.bin",
-   "input_bytes": 628,
+   "input_bytes": 624,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "22bf615e12a4a600bce2b7681d990692a23f13cd7d504cbfaab07480a61f4437",
    "honoured": [
-    [
-     true
-    ]
+    true
    ],
-   "cycles_user": 702006,
+   "cycles_user": 707980,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.067479417,
+   "execute_seconds": 0.094758708,
    "ok": true
   },
   {
    "case": "test_offline run_program #11",
    "input": "case10.bin",
-   "input_bytes": 309,
+   "input_bytes": 305,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "ddf555faba62df406219b5c50e4a720295cab4ddc5143ce00865bf5d73c7a3bb",
-   "honoured": [
-    []
-   ],
-   "cycles_user": 363852,
+   "honoured": [],
+   "cycles_user": 363442,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.050893667,
+   "execute_seconds": 0.046396083,
    "ok": true
   },
   {
    "case": "test_offline run_program #12",
    "input": "case11.bin",
-   "input_bytes": 420,
+   "input_bytes": 416,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "105c0251484a269150f89d9e83a12fac78d8dce6287647cb27509357cf9e97ae",
    "honoured": [
-    [
-     true
-    ]
+    true
    ],
-   "cycles_user": 369490,
+   "cycles_user": 368963,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.050653208,
+   "execute_seconds": 0.054867208,
    "ok": true
   },
   {
    "case": "synthetic mixed: 12 deposits, 5 transfers, 17 withdrawals, 5 requests",
    "input": "case12.bin",
-   "input_bytes": 5534,
+   "input_bytes": 5530,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "2a3de8dcd45079eeac47d78c4b6ec0eab1a2e25484d100265acebc564f544fcf",
    "honoured": [
-    [
-     true,
-     false,
-     false,
-     false,
-     false
-    ]
+    true,
+    false,
+    false,
+    false,
+    false
    ],
-   "cycles_user": 7548555,
+   "cycles_user": 7550296,
    "cycles_total": 8388608,
    "segments": 8,
-   "execute_seconds": 0.306677625,
+   "execute_seconds": 0.469213958,
    "ok": true
   },
   {
    "case": "synthetic wide: 70 withdrawals",
    "input": "case13.bin",
-   "input_bytes": 9033,
+   "input_bytes": 9029,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "f7c468b72ee09cee87be06b73a251720be3323509acc8889599773e54fa53e23",
-   "honoured": [
-    []
-   ],
-   "cycles_user": 20559212,
+   "honoured": [],
+   "cycles_user": 20564917,
    "cycles_total": 22020096,
    "segments": 21,
-   "execute_seconds": 0.783305625,
-   "ok": true
-  },
-  {
-   "case": "synthetic m = 2: two bridges in one journal",
-   "input": "case14.bin",
-   "input_bytes": 1026,
-   "native": true,
-   "guest": true,
-   "journal_equal": true,
-   "PI": "87601da96e9f64e29eff71dfafded3b98dce2dd29283914f11a07c1b45581d5a",
-   "honoured": [
-    [],
-    []
-   ],
-   "cycles_user": 1309586,
-   "cycles_total": 1572864,
-   "segments": 2,
-   "execute_seconds": 0.081824459,
+   "execute_seconds": 1.189056083,
    "ok": true
   },
   {
    "case": "control for the INVALID cases (valid)",
-   "input": "case15.bin",
-   "input_bytes": 457,
+   "input": "case14.bin",
+   "input_bytes": 453,
    "native": true,
    "guest": true,
    "journal_equal": true,
-   "PI": "f75c5e5bb46c1d4a45233b187d2d06bc8d2b9e44bc0482eb530c641d80d26038",
-   "honoured": [
-    []
-   ],
-   "cycles_user": 381031,
+   "honoured": [],
+   "cycles_user": 380654,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.04962975,
+   "execute_seconds": 0.03802175,
    "ok": true
   },
   {
    "case": "INVALID bad transfer signature",
-   "input": "case16.bin",
-   "input_bytes": 457,
+   "input": "case15.bin",
+   "input_bytes": 453,
    "native": false,
    "guest": false,
    "native_error": "bad transfer",
@@ -287,8 +230,8 @@
   },
   {
    "case": "INVALID wrong transfer nonce",
-   "input": "case17.bin",
-   "input_bytes": 457,
+   "input": "case16.bin",
+   "input_bytes": 453,
    "native": false,
    "guest": false,
    "native_error": "bad transfer",
@@ -297,8 +240,8 @@
   },
   {
    "case": "INVALID transfer overdraft",
-   "input": "case18.bin",
-   "input_bytes": 457,
+   "input": "case17.bin",
+   "input_bytes": 453,
    "native": false,
    "guest": false,
    "native_error": "bad transfer",
@@ -307,8 +250,8 @@
   },
   {
    "case": "INVALID transfer from an unknown index",
-   "input": "case19.bin",
-   "input_bytes": 569,
+   "input": "case18.bin",
+   "input_bytes": 565,
    "native": false,
    "guest": false,
    "native_error": "unknown account",
@@ -317,8 +260,8 @@
   },
   {
    "case": "INVALID withdrawal to P2PKH (non-standard)",
-   "input": "case20.bin",
-   "input_bytes": 454,
+   "input": "case19.bin",
+   "input_bytes": 450,
    "native": false,
    "guest": false,
    "native_error": "non-standard withdrawal",
@@ -327,8 +270,8 @@
   },
   {
    "case": "INVALID withdrawal below dust",
-   "input": "case21.bin",
-   "input_bytes": 463,
+   "input": "case20.bin",
+   "input_bytes": 459,
    "native": false,
    "guest": false,
    "native_error": "non-standard withdrawal",
@@ -337,8 +280,8 @@
   },
   {
    "case": "INVALID deposit for another bridge",
-   "input": "case22.bin",
-   "input_bytes": 493,
+   "input": "case21.bin",
+   "input_bytes": 489,
    "native": false,
    "guest": false,
    "native_error": "deposit for another bridge",
@@ -347,8 +290,8 @@
   },
   {
    "case": "INVALID transfer creating a 1-sat account",
-   "input": "case23.bin",
-   "input_bytes": 457,
+   "input": "case22.bin",
+   "input_bytes": 453,
    "native": false,
    "guest": false,
    "native_error": "dust balance",
@@ -357,8 +300,8 @@
   },
   {
    "case": "INVALID transfer leaving the sender 1 sat",
-   "input": "case24.bin",
-   "input_bytes": 457,
+   "input": "case23.bin",
+   "input_bytes": 453,
    "native": false,
    "guest": false,
    "native_error": "dust balance",
@@ -367,8 +310,8 @@
   },
   {
    "case": "INVALID old value mismatch",
-   "input": "case25.bin",
-   "input_bytes": 345,
+   "input": "case24.bin",
+   "input_bytes": 341,
    "native": false,
    "guest": false,
    "native_error": "old value mismatch",
@@ -377,7 +320,7 @@
   },
   {
    "case": "DISHONEST leaf index beyond 2^D (phantom account)",
-   "input": "case26.bin",
+   "input": "case25.bin",
    "native": false,
    "guest": false,
    "native_error": "leaf index beyond depth",
@@ -386,7 +329,7 @@
   },
   {
    "case": "DISHONEST duplicate account key",
-   "input": "case27.bin",
+   "input": "case26.bin",
    "native": false,
    "guest": false,
    "native_error": "duplicate account key",
@@ -395,7 +338,7 @@
   },
   {
    "case": "DISHONEST deposit record of 101 bytes",
-   "input": "case28.bin",
+   "input": "case27.bin",
    "native": false,
    "guest": false,
    "native_error": "deposit length",
@@ -403,8 +346,8 @@
    "ok": true
   },
   {
-   "case": "DISHONEST trailing byte after the batches",
-   "input": "case29.bin",
+   "case": "DISHONEST trailing byte after the batch",
+   "input": "case28.bin",
    "native": false,
    "guest": false,
    "native_error": "trailing input",
@@ -413,7 +356,7 @@
   },
   {
    "case": "DISHONEST unsorted leaves",
-   "input": "case30.bin",
+   "input": "case29.bin",
    "native": false,
    "guest": false,
    "native_error": "leaf indices not ascending",

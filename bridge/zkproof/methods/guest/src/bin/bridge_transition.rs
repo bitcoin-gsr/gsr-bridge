@@ -1,6 +1,5 @@
-//! gsr-bridge/v1 transition guest. Input frame: the batches (`bridge_core::parse`). Journal:
-//! pi_1 ‖ … ‖ pi_m, one per bridge, so SHA-256(journal) is the PI that the verifier transaction V
-//! computes from its certificates. An invalid batch panics: no receipt exists for it.
+//! gsr-bridge/v1 transition guest. Input frame: one batch (`bridge_core::parse`). Journal: pi, whose SHA-256 the
+//! settle leaf computes as the journal digest. An invalid batch panics: no receipt exists for it.
 use risc0_zkvm::guest::env;
 
 fn main() {

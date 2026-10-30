@@ -7,13 +7,13 @@ Cases:
   * every run_program call that test_offline.py makes (recorded; its consensus runs are skipped);
   * synthetic batches that reach every branch: deposits, transfers (new account, self, chained nonces),
     withdrawals (sweep, all three payout types, 17 and 70 payouts), requests (honoured, wrong nonce, other
-    bridge, unknown key), bond credit, and m = 2 bridges in one journal;
+    bridge, unknown key) and bond credit;
   * invalid batches, which both must reject;
   * inputs that only a dishonest prover can give the guest (ledger builds its own trees), which the guest
     must reject.
 
 For each case it compares
-  * the native pi_1 ‖ … ‖ pi_m with the guest's journal (`bridge-host exec`), byte for byte, and PI = H(journal);
+  * the native pi with the guest's journal (`bridge-host exec`), byte for byte;
   * acceptance: the native run rejects  <=>  the guest panics.
 Writes measurements/zkproof_difftest.json.
 
@@ -53,7 +53,7 @@ def recorded():
     rec = []
 
     def wrapped(bid, tree, old_value, seq, batch):
-        rec.append([(bid, tree.copy(), old_value, seq, copy.deepcopy(batch))])
+        rec.append((bid, tree.copy(), old_value, seq, copy.deepcopy(batch)))
         return RUN_PROGRAM(bid, tree, old_value, seq, batch)
 
     def stop(_):
@@ -184,13 +184,12 @@ def invalid(fn):
     s = Scenario("invalid", leaves=[(a[1], 100_000, 0), (b[1], 100_000, 0)])
     s.deposit(c[1], 50_000, "inv dep")
     fn(s, a, b, c)
-    return [s.bridge()]
+    return s.bridge()
 
 
 def synthetic():
-    out = [("synthetic mixed: 12 deposits, 5 transfers, 17 withdrawals, 5 requests", [s_mixed().bridge()]),
-           ("synthetic wide: 70 withdrawals", [s_wide().bridge()]),
-           ("synthetic m = 2: two bridges in one journal", [s_small("m2a").bridge(), s_small("m2b", 60_000).bridge()]),
+    out = [("synthetic mixed: 12 deposits, 5 transfers, 17 withdrawals, 5 requests", s_mixed().bridge()),
+           ("synthetic wide: 70 withdrawals", s_wide().bridge()),
            ("control for the INVALID cases (valid)", invalid(lambda s, a, b, c: s.transfer(a, b[1], 1_000)))]
     for label, fn in (
             ("bad transfer signature", lambda s, a, b, c: s.transfer(a, b[1], 1_000, bad_sig=True)),
@@ -211,31 +210,31 @@ def synthetic():
 def dishonest():
     """Inputs only a dishonest prover gives the program (Python never builds such trees); both runs must refuse each."""
     s = s_small("dis")
-    good = encode([s.bridge()])
+    good = encode(*s.bridge())
     bid, tree, ov, seq, b = s.bridge()
     rows = []
     # a leaf beyond 2^D counts in total() but not in the root: phantom balance
     t2 = tree.copy()
     t2.set(1 << tree.D, k("phantom")[1], 0, 0)
-    rows.append(("leaf index beyond 2^D (phantom account)", encode([(bid, t2, ov, seq, b)])))
+    rows.append(("leaf index beyond 2^D (phantom account)", encode(bid, t2, ov, seq, b)))
     # the same key twice: by_pk would depend on the order the prover lists leaves
     t3 = tree.copy()
     t3.set(5, tree.leaves[0][0], 0, 0)
-    rows.append(("duplicate account key", encode([(bid, t3, ov, seq, b)])))
+    rows.append(("duplicate account key", encode(bid, t3, ov, seq, b)))
     b4 = copy.deepcopy(b)
     op, a, d = b4.deposits[0]
     b4.deposits[0] = (op, a, d + b"\x00")
-    rows.append(("deposit record of 101 bytes", encode([(bid, tree, ov, seq, b4)])))
-    rows.append(("trailing byte after the batches", good + b"\x00"))
+    rows.append(("deposit record of 101 bytes", encode(bid, tree, ov, seq, b4)))
+    rows.append(("trailing byte after the batch", good + b"\x00"))
     rows.append(("unsorted leaves", unsorted_input()))
     return rows
 
 
 def unsorted_input():
     s = Scenario("uns", leaves=[(k("u0")[1], 50_000, 0), (k("u1")[1], 60_000, 0)])
-    raw = encode([s.bridge()])
+    raw = encode(*s.bridge())
     # swap the two 48-byte leaf records
-    off = 4 + 32 + 1 + 8 + 4 + 4
+    off = 32 + 1 + 8 + 4 + 4
     return raw[:off] + raw[off + 48:off + 96] + raw[off:off + 48] + raw[off + 96:]
 
 
@@ -251,18 +250,16 @@ def main():
     CASES.mkdir(parents=True, exist_ok=True)
     image = subprocess.run([str(HOST), "id"], capture_output=True, text=True, check=True).stdout.strip()
     rows, ok_all = [], True
-    for label, bridges in recorded() + synthetic():
-        raw = encode(bridges)
+    for label, case in recorded() + synthetic():
+        raw = encode(*case)
         path = CASES / f"case{len(rows):02d}.bin"
         path.write_bytes(raw)
         nat, gst = ledger.native(raw), run([str(HOST), "exec", str(path)])
         row = {"case": label, "input": path.name, "input_bytes": len(raw), "native": nat["ok"], "guest": gst["ok"]}
         ok = nat["ok"] == gst["ok"]
         if nat["ok"] and ok:
-            journal = "".join(b["pi"] for b in nat["bridges"])
-            row["journal_equal"] = gst["journal"] == journal
-            row["PI"] = sha(bytes.fromhex(journal)).hex()
-            row["honoured"] = [b["honoured"] for b in nat["bridges"]]
+            row["journal_equal"] = gst["journal"] == nat["pi"]
+            row["honoured"] = nat["honoured"]
             ok &= row["journal_equal"]
             row.update({k2: gst[k2] for k2 in ("cycles_user", "cycles_total", "segments", "execute_seconds")})
         else:

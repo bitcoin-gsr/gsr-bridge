@@ -16,9 +16,7 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 
 ```
             deposit UTXOs ─┐        request UTXOs ─┐
-                           │                       │
- VSPK UTXO ──► V (verifier tx) ──► cert ──┐        │
-                                          ▼        ▼
+                           ▼                       ▼
  head_n ───────────────────────────► S (settlement tx) ──► head_{n+1}
                                                        ├─► one output per withdrawal
                                                        └─► sponsor change
@@ -26,11 +24,10 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 ```
 
 - **head**: one UTXO holding all bridged BTC; internal key carries the state.
-- **V**: a standalone transaction that runs the STARK verifier once and creates
-  one *certificate* output per verified public input `pi` (one per bridge; one V
-  can serve several bridges, #21). V never spends the head (D-3).
-- **S**: small settlement transaction: head + cert + deposits + requests + fee
-  sponsor → new head + one output per withdrawal + change.
+- **S**: settlement transaction: head + deposits + requests + fee sponsor → new
+  head + one output per withdrawal + change. Its settle leaf runs the STARK
+  verifier on the proof of the transition (§5), so S weighs 309,820 WU for an empty batch
+  (measured) plus 48–1,049 WU per item (D-3).
 - **F**: frozen pool after a freeze; users leave by Script-only Merkle exits.
 
 ## 2. Conventions
@@ -45,12 +42,12 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - `form(N, d, ROOT) = 0x5120 ‖ TAPTWEAK(DATATWEAK(N, d), ROOT)`: a P2TR
   scriptPubKey whose internal key carries the 32-byte data `d` under base key `N`.
 - Base keys: `N_X = DATATWEAK(NUMS, "gsr-bridge/v1/" ‖ X)` for
-  X ∈ {head, frozen, deposit, request, cert, verifier}; NUMS is BIP 341's
+  X ∈ {head, frozen, deposit, request}; NUMS is BIP 341's
   `H` point. Nobody knows their discrete logs (but see R-PQ).
 - **Sponsor pattern**: every covenant spend that needs a fee takes exactly one
   fee input at the *last* index and returns change at the *last* output. Its
-  value never enters the covenant accounting. Deposits, requests and certificates
-  refuse to be the last input, so none of them can be used as a sponsor (T4, H-3).
+  value never enters the covenant accounting. Deposits and requests refuse to be
+  the last input, so neither can be used as a sponsor (T4).
 - **Canonical numbers**: every numeric witness item read by a leaf (`wd_total`,
   `bal`, `nonce`, `idx`, `sL`, `sR`) must be minimally encoded and at most 8 (or 4)
   bytes (`x == x 0 ADD`), so third parties cannot pad witnesses (review L-1).
@@ -63,19 +60,18 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 
 ## 3. Constants per code version (embedded in leaves)
 
-`HEAD_ROOT`, `F_ROOT`, `N_*`, `P2A = 0x51024e73`; in V's leaf, the image ID and RISC Zero's control
-constants (§5.1). `DEP_ROOT`, `REQ_ROOT`, `CERT_ROOT` and `VERIFY_ROOT` embed
-`HEAD_ROOT`, so the head reads them from its **config** instead of embedding
-them (breaks the cycle; D-4).
+`HEAD_ROOT`, `F_ROOT`, `N_*`, `P2A = 0x51024e73`; in the settle leaves, the image ID and RISC Zero's
+control constants (§5). `DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the head reads them from its
+**config** instead of embedding them (breaks the cycle; D-4).
 
 ## 4. Head
 
 ### 4.1 Config and identity
 
 ```
-config (209 B) = genesis_txid(32) ‖ genesis_vout u32 ‖ operator_pk(32)
+config (145 B) = genesis_txid(32) ‖ genesis_vout u32 ‖ operator_pk(32)
                ‖ T_op u32 ‖ T_freeze u32 ‖ K u32 ‖ D u8
-               ‖ DEP_ROOT(32) ‖ REQ_ROOT(32) ‖ CERT_ROOT(32) ‖ VERIFY_ROOT(32)
+               ‖ DEP_ROOT(32) ‖ REQ_ROOT(32)
 bridge_id = H(config)
 ```
 
@@ -131,9 +127,8 @@ HEAD_ROOT leaves (the internal key has no known discrete log). The leaves compar
 `gstate`'s output against `CURRENT_TAPTREE_ROOT`, not a constant (a leaf cannot
 embed its own root), so the induction covers outputs of the *current* root; an
 attacker's output with a different root proves nothing about HEAD_ROOT. This is
-sufficient because every consumer of foreign value — deposit `collect`, request
-`with_head`, certificate `with_head` — pins input 0 to the constant `HEAD_ROOT`
-form (review I-3). Leaves whose output 0 is head-form run
+sufficient because every consumer of foreign value — deposit `collect` and request
+`with_head` — pins input 0 to the constant `HEAD_ROOT` form (review I-3). Leaves whose output 0 is head-form run
 this check; freezes output F-form. So a head-form `out0` of a valid transaction
 whose input 0 is a head-form output of the same `bridge_id` descends from the
 genesis outpoint. A copy (any head-form output created another way) fails step 3
@@ -148,7 +143,7 @@ deposit spk = form(N_deposit, H(dep), DEP_ROOT)
 leaves:
   collect: [dep, head_state] -> own internal key = DATATWEAK(N_deposit, H(dep));
            input 0 prevout spk = form(N_head, H(head_state), HEAD_ROOT);
-           head_state[0:32] = dep[0:32]; 2 ≤ my index ≤ n_in − 2; amount ≥ MIN_DEP;
+           head_state[0:32] = dep[0:32]; 1 ≤ my index ≤ n_in − 2; amount ≥ MIN_DEP;
            R_FLOOR ≤ R ≤ 0xffff (block-based, no CSV flag bits; review M-4)
   refund:  [sig, dep] -> key check; <R> CSV; refund_pk CHECKSIG
 ```
@@ -159,7 +154,7 @@ the record `outpoint ‖ amount u64 ‖ dep`. A malformed deposit (wrong id, wro
 encoding, below MIN_DEP, R outside [R_FLOOR, 0xffff]) can never be collected and
 is refunded after `R`.
 
-**Settler policy** (off-chain, protects the settler's V, not user funds): include a
+**Settler policy** (off-chain, protects the settler's fee, not user funds): include a
 deposit only if it has at least `margin` blocks of its refund delay left, so the
 depositor cannot refund it while the settlement is in flight (L8).
 
@@ -212,7 +207,7 @@ pi = H(bridge_id ‖ H(T_rest))
 Transaction S:
 
 ```
-inputs : [0] head  [1] cert  [2 .. 2+d−1] deposits  [2+d .. 2+d+r−1] requests  [last] sponsor
+inputs : [0] head  [1 .. d] deposits  [d+1 .. d+r] requests  [last] sponsor
 outputs: [0] head'  [1 .. k] payouts (k ≥ 0, §6)  [last] sponsor change
 settle_any: input 0 nSequence = T_op (CSV), version 2
 ```
@@ -225,21 +220,21 @@ Leaf `settle_op` (operator) and `settle_any` (anyone, after `T_op`):
 3. Authorisation: `settle_op`: CSFS(op_sig, pi, operator_pk).
    `settle_any`: `<T_op> CHECKSEQUENCEVERIFY` on the head input (T_op blocks
    since the last settlement).
-4. Certificate (§5.3) at input 1 for this `pi`.
-5. Deposits and requests: each input's prevout spk equals the form of the given
+4. Deposits and requests: each input's prevout spk equals the form of the given
    preimage; amounts read with OP_TX; records hashed into `dep_hash`/`req_hash`.
-   `n_in = 3 + d + r`, `d ≤ DMAX = 32`, `r ≤ RMAX = 32`. One loop iteration is
+   `n_in = 2 + d + r`, `d ≤ DMAX = 32`, `r ≤ RMAX = 32`. One loop iteration is
    a macro, so unused slots cost ~8 bytes each.
-6. Values: `in0 = old_value`; `out0 = new_value = old_value + Σ dep + Σ req − wd_total`.
-7. Outputs: `out0.spk = form(N_head, H(bridge_id ‖ new_root ‖ seq+1), HEAD_ROOT)`
+5. Values: `in0 = old_value`; `out0 = new_value = old_value + Σ dep + Σ req − wd_total`.
+6. Outputs: `out0.spk = form(N_head, H(bridge_id ‖ new_root ‖ seq+1), HEAD_ROOT)`
    (`|new_root| = 32`);
    if `wd_total > 0`: `H(OP_TX(outputs 1 .. n_out − 2, COLLATE, amount+spk)) = wd_hash` and
    `OUT_TOTAL − out0 − amount(out n_out − 1) = wd_total` (defence in depth, as round-2 I-1);
    else `n_out = 2` and `wd_hash = 0^32` (OP_TX refuses an empty range).
-8. DA: `da_hash = H(da_blob)` where `da_blob` is one witness item.
-9. `pi` recomputed from all of the above.
+7. DA: `da_hash = H(da_blob)` where `da_blob` is one witness item.
+8. `pi` recomputed from all of the above.
+9. `STARK_VERIFY`: the proof's journal is `pi` (§5).
 
-The proof binds no outpoint of the head or the cert, so a settlement can be
+The proof binds no outpoint of the head, so a settlement can be
 rebuilt on top of any head with the same `old_root` and `seq` (reorgs, M2)
 without re-proving; conflicting batches from the same state cannot both land
 because `seq` and `old_root` change (L6).
@@ -249,8 +244,7 @@ because `seq` and `old_root` change (L6).
 - `freeze_timeout`: `[state, config]`; `<T_freeze> CSV` on the head input;
   inputs `[head, sponsor]`; outputs `[F(bridge_id, root, D), change]`;
   `F.amount = head.amount`. No lineage needed: a copy only freezes its own value,
-  and no deposit, request or certificate can be its second input (they refuse
-  the last index).
+  and no deposit or request can be its second input (they refuse the last index).
 - `freeze_request`: `[state, config, req, lineage]`; inputs `[head, request, sponsor]`;
   request form for this `bridge_id`, request amount ≥ `REQ_MIN`, tx version ≥ 2,
   age ≥ `K` via nSequence, `dest_len ≤ 34`; outputs `[F(bridge_id, root, D), (request amount,
@@ -263,45 +257,27 @@ Freeze bound: with an honest-majority of miners willing to mine standard
 transactions, a live bridge freezes at most `max(T_freeze, K + δ)` blocks after
 the operator stops, where δ is the inclusion delay of the freezing transaction.
 
-## 5. Verifier transaction and certificates
-
-### 5.1 Verifier output (VSPK)
-
-```
-VSPK = form(N_verifier, prover_pk, VERIFY_ROOT)
-leaf verify_m (m ∈ {1, 2, 4}): [prover_sig, proof…, c_1 … c_m, prover_pk]   (c_j = bridge_id_j ‖ th_j, 64 B)
-  key check; PI = H(H(c_1) ‖ … ‖ H(c_m)); STARK_VERIFY(proof, PI);
-  prover_pk CHECKSIG (SIGHASH_DEFAULT);
-  n_in = 1; n_out = m + 1; out_j = (330 sat, form(N_cert, H(c_j), CERT_ROOT)) for j < m; out_m = change
-```
+## 5. Verifier in the settlement
 
 `STARK_VERIFY` is RISC Zero's v3.0.6 succinct-receipt verifier in gsr-net Script (Ekrem's generator,
-gsr-stark-verifier `risc0-succinct/tools`, with the padded-SHA hash suite). The leaf derives the receipt claim
-from `PI` and the side-system program's image ID, so a receipt verifies only for that program and these
-certificates; the inner control root is RISC Zero's stock `a54dc85a…1f56` (`bridge/zkproof/`, REPORT §1).
-The proof items are the seal (762 items, 227,724 B).
-
-### 5.2 Certificate
+gsr-stark-verifier `risc0-succinct/tools`, with the padded-SHA hash suite), compressed with `gsr anchor` and
+`gsr compress`. Both settle leaves end with it:
 
 ```
-cert spk = form(N_cert, pi, CERT_ROOT),  value 330 sat
-leaf with_head: [bridge_id, th, head_state] -> DATATWEAK(N_cert, H(bridge_id ‖ th)) = own key;
-                input 0 head-form for bridge_id; my index = 1; my index ≤ n_in − 2
+settle leaf = macro declarations (verifier, then settlement) ‖ settlement checks (§4.6 steps 1–8)
+            ‖ jd = H(pi) ‖ verifier main
+witness     = proof items (762 items, 227,724 B) ‖ [op_sig] ‖ settlement items   (bottom to top)
 ```
 
-The last condition (review H-3) keeps a certificate out of every 2-input
-transaction, in particular `freeze_timeout` on a fake head with the real
-`bridge_id`, which needs no lineage and would otherwise destroy the cert (and
-waste the ≈ 308 kWU verifier transaction) for 330 sat.
+The settlement checks consume their own items and leave `jd` alone above the proof items, which the verifier
+reads from the bottom of the stack; the verifier ends with `01`. The guest commits journal = `pi`, so `jd` is
+the journal digest in RISC Zero's ReceiptClaim. The verifier derives the claim from `jd` and the side-system
+program's image ID, so a receipt verifies only for that program and this transition. The inner control root
+is RISC Zero's stock `a54dc85a…1f56` (`bridge/zkproof/`, REPORT §1). The image ID is a constant of the code
+version (§3): a new program means new head leaves.
 
-### 5.3 Certificate authentication in S (T3)
-
-Witness gives `V` (non-witness serialization of the cert's parent) and the
-pieces of `G_v` (the transaction that created the VSPK output), plus
-`prover_pk`. Check: `H256d(V)` = input 1 prevout txid; `V[4] = 01`;
-`V[5:41] = G_v.txid ‖ 00000000`; `n_out = V[46] < 0xfd`; input 1 prevout index
-`< n_out − 1` (the last output of V is change); `G_v` parsed as in §4.3 step 4
-with `g_out0.spk = VSPK(prover_pk)`. Input 1 prevout spk = `form(N_cert, pi, CERT_ROOT)`.
+Stand-in (offline suite and the gsr-net run): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom witness
+item instead of the proof.
 
 ## 6. Withdrawal payouts (B5, T5)
 
@@ -362,10 +338,12 @@ full tree at any height. Requirement: an archival node that serves witness data.
 
 - `MAX_WD` per settlement (Script check `wd_total ≤ MAX_WD`) bounds loss per
   settlement under a verifier bug (T19); one settlement per block at most.
-- Two proof systems: V_A and V_B certs for the same `pi` (S takes inputs 1 and 2
-  as certs) — doubles verifier cost, needs two independent bugs (T19, T20).
-- Sharding: several bridges with distinct `bridge_id` and TVL caps; one V can
-  serve all of them (§5.1, m > 1).
+- Two proof systems: a second verifier for the same `pi` needs two independent
+  bugs (T19, T20), but two RISC Zero-size verifiers exceed the 400 kWU standard
+  limit in one settlement; it needs a much smaller second verifier or the
+  two-transaction design (`docs/notes/two-transaction-settlement.md`).
+- Sharding: several bridges with distinct `bridge_id` and TVL caps, each settling
+  with its own proof.
 
 ## 10. Parameters (defaults; prototype values in parentheses)
 
@@ -381,7 +359,6 @@ full tree at any height. Requirement: an archival node that serves witness data.
 | REQ_MIN | minimum bond of a request that can force a freeze; must be ≥ 330 (asserted) | see REPORT §7 (request economics) | 5,000 sat |
 | DUST | balance floor in the program: every balance is 0 or ≥ DUST | 330 sat | 330 sat |
 | DMAX, RMAX | deposits / requests per settlement | 32 / 32 | 32 / 32 |
-| m | certificates per verifier tx (`verify1/2/4`) | 1, 2, 4 | 1, 2, 4 |
 
 ## 11. Changes after the reviews
 
@@ -389,9 +366,9 @@ full tree at any height. Requirement: an archival node that serves witness data.
 |---|---|
 | H-1 version-1 `freeze_request` | tx version ≥ 2 required (§4.5) |
 | H-2 attacker-chosen `last_settle_height` | state has no time field; `settle_any` and `freeze_timeout` use CSV on the head input (§4.2, §4.6, §4.7) |
-| H-3 cert destroyed via fake head | cert refuses the last input index (§5.2) |
+| H-3 cert destroyed via fake head | cert refused the last input index; moot since the certificate was removed (D-3) |
 | M-1 bonds locked after a freeze | request `refund` leaf after 2K (§4.5) |
-| M-2 cheap forced freeze | `REQ_MIN` on the freezing request; RMAX 8 → 32 and `verify4` (capacity 128 requests per verifier tx) |
+| M-2 cheap forced freeze | `REQ_MIN` on the freezing request; RMAX 8 → 32 (and `verify4`, removed with V by D-3) |
 | M-3 non-standard payouts | program rejects them (§4.5) |
 | M-4 depositor-chosen R | `R_FLOOR ≤ R ≤ 0xffff` in `collect`; settler policy (§4.4) |
 | L-1 witness padding | canonical numbers (§2) |

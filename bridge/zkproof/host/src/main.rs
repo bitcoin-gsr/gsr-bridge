@@ -1,6 +1,6 @@
 //! `bridge-host id | exec <input.bin> | prove <input.bin> <out-dir>`
 //!
-//! * `id`: the guest's image ID (the claim's `pre` digest, as V embeds it).
+//! * `id`: the guest's image ID (the claim's `pre` digest, as the settle leaves embed it).
 //! * `exec`: runs the guest in the executor only (no proof) and prints one JSON line: the journal,
 //!   user/total cycles and segments, or the guest's rejection.
 //! * `prove`: proves the session segment by segment, lifts and joins them, and re-proves the succinct

@@ -22,9 +22,9 @@ The answer and its evidence are in [docs/REPORT.md](docs/REPORT.md).
 | [docs/WG_SUMMARY.md](docs/WG_SUMMARY.md) | Two-page summary for the working group |
 | [docs/BRIEF.md](docs/BRIEF.md) | The original research brief |
 | `docs/reviews/` | Adversarial reviews (rounds 1, 2, 2b, fix verification); their regression cases are in `bridge/runs/test_offline.py` |
-| `docs/notes/` | Research notes on Ekrem's verifiers, comparable systems and a design alternative |
+| `docs/notes/` | Research notes on Ekrem's verifiers, comparable systems and two design alternatives |
 | [bridge/](bridge/README.md) | The implementation: covenant scripts, the ledger (side system), transactions, end-to-end runs |
-| [bridge/zkproof/](bridge/zkproof/README.md) | The ledger transition proven with RISC Zero (Rust), and V with the real verifier bound to the proof |
+| [bridge/zkproof/](bridge/zkproof/README.md) | The ledger transition proven with RISC Zero (Rust), and the settlement with the real verifier bound to the proof |
 | [bridge/stark_verifier/](bridge/stark_verifier/README.md) | Ekrem's STARK verifiers (RISC Zero, Stwo) ported to gsr-net Script, for measurement |
 | [wallet/](wallet/README.md) | A local web playground: Alice, Bob and the operator on a private regtest node, with the test stand-in or real RISC Zero proofs |
 | `measurements/` | JSON results cited in the docs |
@@ -37,10 +37,10 @@ The answer and its evidence are in [docs/REPORT.md](docs/REPORT.md).
 | `bridge/stark_verifier/` | Converts the committed verifier spends of [ekrembal/gsr-stark-verifier](https://github.com/ekrembal/gsr-stark-verifier) @ e555d6c (Stwo and RISC Zero) from jmoik gsr-full @ d279905 to gsr-net. The proof data is copied byte for byte; the converter is written here. |
 | `bridge/zkproof/core`, `methods/guest` | Written here: the side-system program in Rust. The guest proves it; `bridge/ledger.py::run_program` runs it natively. |
 | Verifier compression | gsr-tooling (`projects/gsr-tooling` @ 6bafd3b): `gsr anchor` + `gsr compress`, called by `bridge/gsrlib.py::gsr_compress`. |
-| `bridge/zkproof` V leaf | The verifier generator and covenant-mode claim builder come from gsr-stark-verifier's `risc0-succinct/tools` (`generate.py`), imported read-only from the local checkout (8ce0bde at the time of the runs). The PI binding (`BridgeStatement`) is written here. |
+| `bridge/zkproof` verifier | The verifier generator and covenant-mode claim builder come from gsr-stark-verifier's `risc0-succinct/tools` (`generate.py`), imported read-only from the local checkout (8ce0bde at the time of the runs). The `pi` binding (`BridgeStatement`, `covenants.build_settle`) is written here. |
 | `bridge/zkproof` prover | RISC Zero v3.0.6 with gsr-stark-verifier's `risc0-succinct/risc0-v3.0.6.patch`, checked out at `projects/risc0-stock`. It uses RISC Zero's sha2, k256 and crypto-bigint forks. `Cargo.lock` started from gsr-stark-verifier's `privacy-rollup/prover`. |
 | `bridge/zkproof` twin fixture | privacy-rollup's committed `full-joinsplit` receipt (in gsr-stark-verifier), used only to measure varops before our own receipt existed. |
-| `docs/notes/` | Notes on external projects, each citing its sources, and on a design alternative (`withdrawal-tree.md`). |
+| `docs/notes/` | Notes on external projects, each citing its sources, and on two design alternatives (`withdrawal-tree.md`, `two-transaction-settlement.md`). |
 
 ## Running
 
@@ -50,7 +50,7 @@ Requirements, all used read-only:
 - `projects/risc0-stock`, for `bridge/zkproof`.
 
 ```sh
-python3 bridge/runs/test_offline.py        # 67 consensus cases + 6 program checks, no node
+python3 bridge/runs/test_offline.py        # 62 consensus cases + 6 program checks, no node
 python3 bridge/runs/live_runs.py regtest    # end-to-end on a private regtest node (test stand-in verifier)
 ```
 

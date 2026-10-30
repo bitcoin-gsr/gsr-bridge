@@ -22,6 +22,19 @@ def compact(n):
     return b"\xfe" + n.to_bytes(4, "little")
 
 
+def split_decls(script):
+    """(macro bodies, main script) of a script that starts with OP_MACRO declarations."""
+    script, i, bodies = bytes(script), 0, []
+    while i < len(script) and script[i] == OP_MACRO:
+        n, j = script[i + 1], i + 2
+        if n >= 0xfd:
+            w = {0xfd: 2, 0xfe: 4}[n]
+            n, j = int.from_bytes(script[j:j + w], "little"), j + w
+        bodies.append(script[j:j + n])
+        i = j + n
+    return bodies, script[i:]
+
+
 def push_bytes(b):
     """Minimal push of raw bytes (0xc2 MINIMALDATA: OP_0 for empty, OP_1..16 for 01..10, else direct push)."""
     b = bytes(b)

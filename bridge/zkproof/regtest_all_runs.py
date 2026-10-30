@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""live_runs.py's regtest scenarios with a real RISC Zero proof in every verifier transaction (no oracle key).
+"""live_runs.py's regtest scenarios with a real RISC Zero proof in every settlement (no oracle key).
 
 live_runs.scenario_regtest runs unchanged, with these substitutions:
-  * covenants.py's V tree is the real verify1/2/4 leaves (regtest_one_batch.install_leaves), so every bridge's config
-    commits to them at genesis and no stand-in leaf exists;
-  * ledger.run_program records each batch's inputs under its certificate c = bridge_id ‖ th;
-  * Bridge.verifier_tx proves the batches behind its certificates (bridge-host prove, cached by input hash) and
-    builds V from the receipt; Bridge.vspk_funding_tx funds G_v with enough for V's fee;
+  * the settle leaves carry the real verifier (covenants.use_verifier), so every bridge has it from genesis and
+    no stand-in leaf exists;
+  * ledger.run_program records each batch's inputs under bridge_id ‖ th;
+  * Bridge.proof_items proves the batch behind a transition (bridge-host prove, cached by input hash) and returns
+    the receipt's witness items;
   * mass_exit first settles one proven batch (1 deposit, 1 transfer), so the exits leave a proven state
-    (live_runs's mass exit freezes the genesis state and has no V);
+    (live_runs's mass exit freezes the genesis state and has no settlement);
   * its own node directory and ports (28943/28944); its JSON goes to measurements/zkproof_live_*.json.
 
   python3 bridge/zkproof/regtest_all_runs.py
@@ -37,9 +37,9 @@ BUILD = HERE / "build"
 LIVE = BUILD / "live"
 PROOFS = BUILD / "proofs"
 MEAS = HERE.parent.parent / "measurements"
-RECORD, PROVED, CUR = {}, [], {}
-RUN_PROGRAM, VSPK_FUNDING, PROVE_AND_VERIFY = ledger.run_program, transactions.Bridge.vspk_funding_tx, live_runs.prove_and_verify
-SEND = live_runs.Network.send
+RECORD, PROVED = {}, []
+RUN_PROGRAM, SEND = ledger.run_program, live_runs.Network.send
+VSCRIPT = None
 
 
 def run_program(bid, tree, old_value, seq, batch):
@@ -48,7 +48,7 @@ def run_program(bid, tree, old_value, seq, batch):
     return t, tr
 
 
-def prove(raw, label):
+def prove(raw):
     d = PROOFS / hashlib.sha256(regtest_one_batch.image_id() + raw).hexdigest()[:16]   # a rebuilt guest is a new key
     if not (d / "receipt.json").exists():
         d.mkdir(parents=True, exist_ok=True)
@@ -58,44 +58,35 @@ def prove(raw, label):
                            capture_output=True, text=True)
         (d / "prove.log").write_text(p.stdout + p.stderr)
         if p.returncode:
-            raise RuntimeError(f"prove failed for {label}: {p.stderr[-2000:]}")
+            raise RuntimeError(f"prove failed for {d.name}: {p.stderr[-2000:]}")
         wall = time.time() - t
         peak = next((int(x.split()[0]) for x in p.stderr.splitlines() if "peak memory footprint" in x), None)
         (d / "wall.json").write_text(json.dumps({"wall_seconds": wall, "peak_memory_bytes": peak}))
     receipt = json.loads((d / "receipt.json").read_text())
     seal = (d / "seal.bin").read_bytes()
-    row = {"label": label, "proof_dir": d.name, **json.loads((d / "stats.json").read_text()),
-           **json.loads((d / "wall.json").read_text()), "seal_bytes": len(seal),
-           "inner_control_root": receipt["inner_control_root"]}
-    PROVED.append(row)
-    print(f"  proof {label or d.name}: {row['cycles_user']} cycles, {row['segments']} seg, {row['wall_seconds']:.0f} s", flush=True)
+    if all(r["proof_dir"] != d.name for r in PROVED):      # a settlement rebuilt for a negative case reuses its proof
+        row = {"label": None, "proof_dir": d.name, **json.loads((d / "stats.json").read_text()),
+               **json.loads((d / "wall.json").read_text()), "seal_bytes": len(seal),
+               "inner_control_root": receipt["inner_control_root"]}
+        PROVED.append(row)
+        print(f"  proof {d.name}: {row['cycles_user']} cycles, {row['segments']} seg, {row['wall_seconds']:.0f} s", flush=True)
     return receipt, seal
 
 
-def verifier_tx(self, gv_tx, cs, change_spk, feerate=1.0, osig=None):
-    """Real V: prove the batches behind cs (one receipt, journal pi_1 ‖ … ‖ pi_m) and verify it in verify_m."""
-    label = CUR.pop("label", None)
-    receipt, seal = prove(ledger.encode([RECORD[c] for c in cs]), label)
-    assert receipt["journal"] == b"".join(hashlib.sha256(c).digest() for c in cs).hex()
+def proof_items(self, tr):
+    """Real proof: prove the batch behind tr (journal pi) and return the receipt's witness items."""
+    receipt, seal = prove(ledger.encode(*RECORD[self.bid + tr.th()]))
+    assert receipt["journal"] == ledger.pi_of(self.bid, tr.th()).hex()
     gen, vscript, _ = verifier_leaf.verifier(verifier_leaf.BridgeStatement(receipt))
-    assert verifier_leaf.build_leaf(vscript, len(cs)) == {1: covenants.VERIFY1, 2: covenants.VERIFY2, 4: covenants.VERIFY4}[len(cs)], \
-        "receipt constants differ from the committed leaves"
-    V, Vs = regtest_one_batch.real_v(self, gv_tx, cs, verifier_leaf.g.build_witness(gen, receipt, seal), change_spk)
-    PROVED[-1]["v_txid"] = V.txid_hex     # V's log row names the run (A batch 2 is sent outside prove_and_verify)
-    return V, Vs
+    assert vscript == VSCRIPT, "receipt constants differ from the verifier in the settle leaves"
+    return verifier_leaf.g.build_witness(gen, receipt, seal)
 
 
 def send(self, label, *a, **k):
-    return SEND(self, label.replace("stand-in STARK check", "real RISC Zero proof"), *a, **k)
-
-
-def vspk_funding_tx(self, funder, value, feerate=1.0):
-    return VSPK_FUNDING(self, funder, max(value, regtest_one_batch.GV_VALUE), feerate)
-
-
-def prove_and_verify(net, bridge, ws, tr, label):
-    CUR["label"] = label
-    return PROVE_AND_VERIFY(net, bridge, ws, tr, label)
+    """The first accepted settlement after a new proof names it."""
+    if k.get("expect_ok", True) and PROVED and PROVED[-1]["label"] is None and " S" in label:
+        PROVED[-1]["label"] = label
+    return SEND(self, label, *a, **k)
 
 
 def mass_exit(net, rt, n_acc=64, D=8):
@@ -103,7 +94,7 @@ def mass_exit(net, rt, n_acc=64, D=8):
     ws = live_runs.build_people(net)
     for n in ("creator", "watcher"):
         net.fund_wallet(ws[n], 1, 20_000_000)
-    for n in ("alice", "funder", "sponsor"):
+    for n in ("alice", "sponsor"):
         net.fund_wallet(ws[n], 2, 1_000_000)
     rt.mine(1)
     big = ws["watcher"].take()
@@ -125,8 +116,7 @@ def mass_exit(net, rt, n_acc=64, D=8):
     batch = ledger.Batch(deposits=[(du1.outpoint36, du1.value, dep1)], beneficiary=live_runs.l2("operator-beneficiary")[1])
     batch.transfers.append((0, u1[1], 5_000, 0, sign_schnorr(u0[0], ledger.transfer_msg(bridge.bid, 0, u1[1], 5_000, 0), aux=bytes(32))))
     t1, tr1 = ledger.run_program(bridge.bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, batch)
-    gv, V = live_runs.prove_and_verify(net, bridge, ws, tr1, "M batch 1")
-    S1, S1s, adv = bridge.settle_tx(tr1, V, gv, 0, [du1], [], ws["sponsor"], height=net.height(), mode="op", new_tree=t1)
+    S1, S1s, adv = bridge.settle_tx(tr1, [du1], [], ws["sponsor"], height=net.height(), mode="op", new_tree=t1)
     r = net.send("M S1 settlement (proven; 1 deposit, 1 transfer)", S1, S1s, da_bytes=len(tr1.da))
     bridge.advance(S1, *adv)
     bridge.head.born = r["height"]
@@ -168,12 +158,13 @@ def mass_exit(net, rt, n_acc=64, D=8):
 
 
 def main():
+    global VSCRIPT
     img = regtest_one_batch.image_id()
-    _, leaves = regtest_one_batch.real_leaves(img)
-    root = regtest_one_batch.install_leaves(leaves)
+    VSCRIPT = verifier_leaf.real_verifier(img)
+    root = covenants.use_verifier(VSCRIPT)
     ledger.run_program = run_program
-    transactions.Bridge.verifier_tx, transactions.Bridge.vspk_funding_tx = verifier_tx, vspk_funding_tx
-    live_runs.prove_and_verify, live_runs.mass_exit, live_runs.Network.send = prove_and_verify, mass_exit, send
+    transactions.Bridge.proof_items = proof_items
+    live_runs.mass_exit, live_runs.Network.send = mass_exit, send
     live_runs.SCRATCH = LIVE
     live_runs.HERE = LIVE / "bridge"           # scenario_regtest writes HERE.parent / measurements/live_regtest.json
     (LIVE / "measurements").mkdir(parents=True, exist_ok=True)
@@ -184,10 +175,7 @@ def main():
     finally:
         raw = LIVE / "measurements/live_regtest.json"
         out = json.loads(raw.read_text()) if raw.exists() else {"log": live_runs.LOG}
-        vlabel = {r["txid"]: r["label"] for r in out.get("log", []) if "txid" in r}
-        for p in PROVED:
-            p["v_label"] = vlabel.get(p.get("v_txid"))
-        common = {"image_id": img.hex(), "verify_root": root.hex(), "inner_control_root": PROVED[0]["inner_control_root"]
+        common = {"image_id": img.hex(), "head_root": root.hex(), "inner_control_root": PROVED[0]["inner_control_root"]
                   if PROVED else None, "seconds_total": time.time() - t0}
         full = {**common, **out, "proofs": PROVED}
         (MEAS / "zkproof_live_regtest.json").write_text(json.dumps(full, indent=1, default=str) + "\n")
@@ -195,7 +183,7 @@ def main():
                 "freeze_request": ("B", []), "reorg": ("R", ["reorg"]), "mass_exit": ("M", ["mass_exit"])}
         for name, (pfx, keys) in runs.items():
             sel = {"log": [r for r in out.get("log", []) if r["label"].startswith(pfx + " ")],
-                   "proofs": [p for p in PROVED if (p["v_label"] or p["label"] or "").startswith(pfx + " ")]}
+                   "proofs": [p for p in PROVED if (p["label"] or "").startswith(pfx + " ")]}
             sel.update({k: out[k] for k in keys if k in out})
             (MEAS / f"zkproof_live_{name}.json").write_text(json.dumps({**common, **sel}, indent=1, default=str) + "\n")
         print("->", MEAS / "zkproof_live_regtest.json")

@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""gsr-bridge/v1 on regtest with the REAL RISC Zero verifier in V (no oracle key anywhere).
+"""gsr-bridge/v1 on regtest with the REAL RISC Zero verifier in the settlement (no oracle key anywhere).
 
 The proof covers the batch's deposit outpoints, which exist only once the deposits are on chain, so the run
 has two phases around one proving step:
 
   python3 bridge/zkproof/regtest_one_batch.py prepare [DIR]
-      fresh private regtest (gsr-net binary, 0xc2 active, -acceptnonstdtxn=0); the bridge's config commits to
-      the real verify leaves (verify1/2/4 = verifier_leaf.build_leaf for this guest image); genesis, two deposits
-      (mined); batch 1 = collect both deposits, alice -> carol 50k, bob withdraws 30k; runs ledger and the
-      guest in the executor (journals must match); writes DIR/input.bin and DIR/state.pkl; stops the node.
+      fresh private regtest (gsr-net binary, 0xc2 active, -acceptnonstdtxn=0); the settle leaves carry the real
+      verifier for this guest image (verifier_leaf.real_verifier); genesis, two deposits (mined); batch 1 = collect
+      both deposits, alice -> carol 50k, bob withdraws 30k; runs ledger and the guest in the executor (journals must
+      match); writes DIR/input.bin and DIR/state.pkl; stops the node.
 
   /usr/bin/time -l bridge/zkproof/target/release/bridge-host prove DIR/input.bin DIR/receipt 2> DIR/prove-time.txt
 
   python3 bridge/zkproof/regtest_one_batch.py finish [DIR]
-      restarts the node; checks the receipt (image ID, journal = pi, padded suite, and that the leaf generated
-      from it equals the committed verify1 leaf); G_v; V with the receipt (standard policy, mined); three altered
-      V rejected (another th, another m, a receipt made under the old control root 5edc9538);
-      S1 settlement (operator; pays bob);
-      T_freeze blocks without a settlement; freeze_timeout; users rebuild the tree from chain data (DA);
-      signed exits for every account (alice to her L1 wallet). -> measurements/zkproof_regtest.json
+      restarts the node; checks the receipt (image ID, journal = pi, padded suite, and that the verifier generated
+      from it equals the one in the settle leaves); two altered settlements rejected (the receipt for another
+      transition, a receipt made under the old control root 5edc9538); S1 with the receipt (operator; pays bob;
+      standard policy, mined); T_freeze blocks without a settlement; freeze_timeout; users rebuild the tree from
+      chain data (DA); signed exits for every account (alice to her L1 wallet). -> measurements/zkproof_regtest.json
 
 DIR defaults to bridge/zkproof/build/regtest-real. Node ports 28843/28844.
 """
+import dataclasses
 import json
 import pickle
 import re
@@ -37,26 +37,10 @@ import covenants  # noqa: E402
 import live_runs  # noqa: E402
 import ledger  # noqa: E402
 import transactions  # noqa: E402
-from gsrlib import Regtest, leaf_witness, sha, sign_schnorr  # noqa: E402
+from gsrlib import Regtest, sha, sign_schnorr  # noqa: E402
 
 HOST = HERE / "target/release/bridge-host"
 OUT = HERE.parent.parent / "measurements/zkproof_regtest.json"
-GV_VALUE = 150_000      # V pays ≈ 83k sat at 1 sat/vB
-
-
-def real_leaves(img):
-    """verify1/2/4 for this image, from the predicted statement (constants of the current prover checkout)."""
-    stmt = verifier_leaf.BridgeStatement(verifier_leaf.statement_receipt(img, sha(b"example journal")))
-    _, vscript, _ = verifier_leaf.verifier(stmt)
-    return vscript, {m: verifier_leaf.build_leaf(vscript, m) for m in (1, 2, 4)}
-
-
-def install_leaves(leaves):
-    """Point covenants.py's V tree (used by make_config, vspk, v_info) at the real leaves."""
-    covenants.VERIFY1, covenants.VERIFY2, covenants.VERIFY4 = leaves[1], leaves[2], leaves[4]
-    covenants.VERIFY_LEAVES = [("verify1", leaves[1]), [("verify2", leaves[2]), ("verify4", leaves[4])]]
-    covenants.VERIFY_ROOT = covenants.c2tree(covenants.N_VER, covenants.VERIFY_LEAVES).merkle_root
-    return covenants.VERIFY_ROOT
 
 
 def node(d):
@@ -71,8 +55,7 @@ def image_id():
 def prepare(d):
     d.mkdir(parents=True, exist_ok=True)
     img = image_id()
-    _, leaves = real_leaves(img)
-    root = install_leaves(leaves)
+    root = covenants.use_verifier(verifier_leaf.real_verifier(img))
     rt = node(d)
     rt.start()
     net = live_runs.Network(rt, rt.wallet, rt.mine)
@@ -86,8 +69,7 @@ def prepare(d):
         tree0 = ledger.AccountTree(8)
         tree0.set(0, live_runs.l2("creator")[1], 10_000, 0)
         g, gs = bridge.genesis(ws["creator"], tree0, height=net.height())
-        assert bridge.config[177:209] == root
-        bridge.head.born = net.send("genesis (config commits to the real verify leaves)", g, gs)["height"]
+        bridge.head.born = net.send("genesis (settle leaves with the real verifier)", g, gs)["height"]
         ws["creator"].coins.append(transactions.utxo_of(g, 2))
         d1, d1s, dep1 = bridge.deposit_tx(ws["alice"], A[1], 200_000, R=5)
         net.send("deposit alice 200k", d1, d1s, mine=False)
@@ -108,12 +90,12 @@ def prepare(d):
         args = (bridge.bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, batch)
         t1, tr1 = ledger.run_program(*args)
         pi = ledger.pi_of(bridge.bid, tr1.th())
-        (d / "input.bin").write_bytes(ledger.encode([args]))
+        (d / "input.bin").write_bytes(ledger.encode(*args))
         ex = json.loads(subprocess.run([str(HOST), "exec", str(d / "input.bin")], capture_output=True, text=True,
                                        check=True).stdout.strip().splitlines()[-1])
         assert ex["ok"] and ex["journal"] == pi.hex(), ex
         state = {"bridge": bridge, "ws": ws, "batch": batch, "t1": t1, "tr1": tr1, "du": (du1, du2), "image_id": img,
-                 "verify_root": root, "keys": (A, Bk, C, OPB), "log": live_runs.LOG, "exec": ex}
+                 "head_root": root, "keys": (A, Bk, C, OPB), "log": live_runs.LOG, "exec": ex}
         (d / "state.pkl").write_bytes(pickle.dumps(state))
         print(json.dumps({"image_id": img.hex(), "pi": pi.hex(), "cycles_user": ex["cycles_user"],
                           "segments": ex["segments"], "input": str(d / "input.bin")}))
@@ -123,23 +105,6 @@ def prepare(d):
 
 
 # ---------------------------------------------------------------------------------------------
-def real_v(bridge, gv, cs, items, change_spk):
-    """V spending G_v's VSPK through the real verify_m leaf: proof items, psig, c_1..c_m, ppk."""
-    m, leaf = len(cs), f"verify{len(cs)}"
-    vs = transactions.utxo_of(gv, 0)
-    info = covenants.v_info(bridge.pv_pk)
-    tx = transactions.mk([(vs, 0xFFFFFFFF)], [*[(covenants.CERT_VALUE, covenants.cert_spk(sha(c))) for c in cs], (0, change_spk)])
-    spent = [vs.txout()]
-
-    def wit(t):
-        psig = sign_schnorr(bridge.pv_sk, transactions.script_sighash(t, spent, 0, info, leaf), aux=bytes(32))
-        t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, leaf, *items, psig, *cs, bridge.pv_pk)
-    wit(tx)
-    tx.vout[-1].nValue = vs.value - covenants.CERT_VALUE * m - (int(tx.get_vsize()) + 1)
-    wit(tx)
-    return tx, spent
-
-
 def prove_time(path):
     """Wall clock, CPU and peak memory of the proving step, from `/usr/bin/time -l` (macOS) output."""
     if not path.exists():
@@ -158,18 +123,16 @@ def finish(d):
     live_runs.LOG[:] = st["log"]
     img = st["image_id"]
     assert image_id() == img, "the guest was rebuilt since prepare: its image ID changed"
-    vscript, leaves = real_leaves(img)
-    assert install_leaves(leaves) == st["verify_root"]
+    vscript = verifier_leaf.real_verifier(img)
+    assert covenants.use_verifier(vscript) == st["head_root"]
     rdir = d / "receipt"
     receipt = json.loads((rdir / "receipt.json").read_text())
     seal = (rdir / "seal.bin").read_bytes()
     pi = ledger.pi_of(bridge.bid, tr1.th())
-    c1 = bridge.bid + tr1.th()
     assert receipt["claim"]["pre"] == img.hex() and receipt["journal"] == pi.hex(), "receipt is not for this batch"
-    # the leaf generated from the real receipt must be the one the bridge committed to at genesis
-    stmt = verifier_leaf.BridgeStatement(receipt)
-    gen, vscript_r, _ = verifier_leaf.verifier(stmt)
-    assert verifier_leaf.build_leaf(vscript_r, 1) == leaves[1], "receipt constants differ from the predicted statement"
+    # the verifier generated from the real receipt must be the one in the settle leaves since genesis
+    gen, vscript_r, _ = verifier_leaf.verifier(verifier_leaf.BridgeStatement(receipt))
+    assert vscript_r == vscript, "receipt constants differ from the predicted statement"
     items = verifier_leaf.g.build_witness(gen, receipt, seal)
     out = {"image_id": img.hex(), "pi": pi.hex(), "receipt_claim": receipt["claim_digest"],
            "control_root": receipt["control_root"], "inner_control_root": receipt["inner_control_root"],
@@ -179,27 +142,22 @@ def finish(d):
     rt.start(fresh=False)
     net = live_runs.Network(rt, rt.wallet, rt.mine)
     try:
-        gv, gvs = bridge.vspk_funding_tx(ws["funder"], GV_VALUE)
-        net.send("G_v (VSPK funding, real verify leaves)", gv, gvs, mine=False)
-        # binding: the same receipt with another certificate, or as an m = 2 V, is rejected
-        bad = bridge.bid + sha(b"another transition")
-        Vx, Vxs = real_v(bridge, gv, [bad], items, ws["funder"].spk)
-        net.send("NEG V with the receipt but another certificate (th)", Vx, Vxs, expect_ok=False)
-        Vy, Vys = real_v(bridge, gv, [c1, c1], items, ws["funder"].spk)
-        net.send("NEG V with the receipt as verify2 (PI over two certificates)", Vy, Vys, expect_ok=False)
-        if verifier_leaf.OLD.exists():
-            # a valid receipt made under the old inner control root 5edc9538 (resolve_zk) with its own certificate
-            r_old, seal_old, _, c_old = verifier_leaf.old_receipt()
-            items_old = verifier_leaf.g.build_witness(verifier_leaf.verifier(verifier_leaf.BridgeStatement(r_old))[0], r_old, seal_old)
-            Vz, Vzs = real_v(bridge, gv, [c_old], items_old, ws["funder"].spk)
-            net.send("NEG V with a receipt made under the old control root 5edc9538", Vz, Vzs, expect_ok=False)
-        V1, V1s = real_v(bridge, gv, [c1], items, ws["funder"].spk)
-        out["V"] = net.send("V verifier tx: RISC Zero receipt of the bridge transition (no oracle)", V1, V1s)
-        ws["funder"].coins.append(transactions.utxo_of(V1, 1))
         du1, du2 = st["du"]
-        S1, S1s, adv1 = bridge.settle_tx(tr1, V1, gv, 0, [du1, du2], [], ws["sponsor"], height=net.height(), mode="op",
-                                         new_tree=t1)
-        r = net.send("S1 settlement (operator; 2 deposits, 1 transfer, 1 withdrawal paying bob 30k)", S1, S1s, da_bytes=len(tr1.da))
+        # binding: the receipt for another transition (only the beneficiary differs), and a valid receipt made under
+        # the old inner control root 5edc9538 (resolve_zk), are rejected
+        other = dataclasses.replace(tr1, beneficiary=sha(b"another beneficiary"))
+        Sx, Sxs, _ = bridge.settle_tx(other, [du1, du2], [], ws["sponsor"], height=net.height(), new_tree=t1, proof=items)
+        net.send("NEG S1 with the receipt of another transition", Sx, Sxs, expect_ok=False, give_back=ws["sponsor"])
+        if verifier_leaf.OLD.exists():
+            r_old, seal_old, _, _ = verifier_leaf.old_receipt()
+            items_old = verifier_leaf.g.build_witness(verifier_leaf.verifier(verifier_leaf.BridgeStatement(r_old))[0], r_old, seal_old)
+            Sz, Szs, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=net.height(), new_tree=t1, proof=items_old)
+            net.send("NEG S1 with a receipt made under the old control root 5edc9538", Sz, Szs, expect_ok=False,
+                     give_back=ws["sponsor"])
+        S1, S1s, adv1 = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=net.height(), mode="op", new_tree=t1,
+                                         proof=items)
+        r = out["S1"] = net.send("S1 settlement with the RISC Zero receipt (operator; 2 deposits, 1 transfer, "
+                                 "1 withdrawal paying bob 30k; no oracle)", S1, S1s, da_bytes=len(tr1.da))
         bridge.advance(S1, *adv1)
         bridge.head.born = r["height"]
         ws["sponsor"].coins.append(transactions.utxo_of(S1, len(S1.vout) - 1))

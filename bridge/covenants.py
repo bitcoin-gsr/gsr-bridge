@@ -7,7 +7,7 @@ script starts).
 """
 from gsrlib import *  # noqa: F401,F403
 from gsrlib import sel, NONE, CURRENT, ALL, SINGLE, RANGE
-from script_builder import ScriptBuilder, macro, push_bytes, push_num, num as bnum
+from script_builder import Macro, ScriptBuilder, macro, push_bytes, push_num, split_decls, num as bnum
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -18,13 +18,11 @@ def base_key(name):
     return datatweak(NUMS, TAG_PREFIX + name.encode())
 
 
-N_HEAD, N_FROZEN, N_DEP, N_REQ, N_CERT, N_VER = (base_key(n) for n in
-                                                   ("head", "frozen", "deposit", "request", "cert", "verifier"))
+N_HEAD, N_FROZEN, N_DEP, N_REQ = (base_key(n) for n in ("head", "frozen", "deposit", "request"))
 ORACLE_SK, ORACLE_PK = key("proof-oracle (stand-in for the STARK verifier)")
-CERT_VALUE = 330
 MIN_DEP = 10_000
 REQ_MIN = 5_000          # minimum bond of a request that can force a freeze (review M-2)
-assert REQ_MIN >= CERT_VALUE   # >= 330: the returned bond output of freeze_request must not be dust (review 2b I-6)
+assert REQ_MIN >= 330    # the returned bond output of freeze_request must not be dust (review 2b I-6)
 R_FLOOR = 3              # minimum deposit refund delay in blocks (review M-4; production: >= 2*T_op)
 DMAX = 32                # deposits per settlement handled by the (macro) loop
 RMAX = 32                # requests per settlement
@@ -32,7 +30,7 @@ TREE_DMAX = 32           # maximum account-tree depth handled by the exit loop
 NIN_MAX_LOG2 = 7         # grandparent parse supports up to 2^7 = 128 inputs
 MASK_UNIT = b"\xff" * 36 + b"\x00" + b"\xff" * 4
 
-CONFIG_LEN = 209
+CONFIG_LEN = 145
 STATE_LEN = 68           # bid || root || seq (review H-2: no absolute timer in the state)
 DEP_LEN = 100
 REQ_LEN = 175
@@ -47,8 +45,6 @@ C_K = (76, 4)
 C_D = (80, 1)
 C_DEPROOT = (81, 32)
 C_REQROOT = (113, 32)
-C_CERTROOT = (145, 32)
-C_VERROOT = (177, 32)
 
 # OP_TX selectors
 S_IKEY = sel(cur=CUR_IKEY)
@@ -63,8 +59,6 @@ S_CUR_PREVIDX = sel(in_scope=CURRENT, inp=I_VOUT)
 S_IN_SPK = sel(in_scope=SINGLE, inp=I_SPK)            # <i>
 S_IN_AMT = sel(in_scope=SINGLE, inp=I_AMOUNT)         # <i>
 S_IN_OUTPOINT = sel(tx=COLLATE, in_scope=SINGLE, inp=I_TXID | I_VOUT)  # <i> -> 36 bytes
-S_IN_TXID = sel(in_scope=SINGLE, inp=I_TXID)          # <i>
-S_IN_VOUT = sel(in_scope=SINGLE, inp=I_VOUT)          # <i>
 S_IN_SEQ = sel(in_scope=SINGLE, inp=I_SEQ)            # <i>
 S_OUT_SPK = sel(out_scope=SINGLE, out=O_SPK)          # <i>
 S_OUT_AMT = sel(out_scope=SINGLE, out=O_AMOUNT)       # <i>
@@ -485,7 +479,7 @@ def f_info(bid, node, depth):
 # ---------------------------------------------------------------------------
 # Head
 def parse_grandparent(b, cx, pieces, prefix, expect_q_builder):
-    """Shared grandparent parse (SPEC §4.3 step 4). pieces = names of g_head5,g_ins,g_nout,g_out0,g_rest.
+    """Grandparent parse (SPEC §4.3 step 4). pieces = names of g_head5,g_ins,g_nout,g_out0,g_rest.
     Leaves the stack unchanged except it consumes nothing (works on copies) and verifies; returns name of txid."""
     h5, ins, nout, out0, rest = pieces
     # txid of G
@@ -554,40 +548,6 @@ def lineage(b, cx, names):
             size_eq(bb, n, 0)
     b.if_("notbase", notbase, base)
     for n in ("pprev", P, g5, gi, gn, go, gr, gstate):
-        b.drop(n)
-    return b
-
-
-def cert_auth(b, cx, names):
-    """SPEC §5.3. names: V, v5, vi, vn, vo, vr, prover_pk, verroot. Consumes them."""
-    V, v5, vi, vn, vo, vr, ppk, verroot = names
-    b.pick(V, as_="_v").op(OP_HASH256, 1, ["_vtxid"])
-    optx(b, S_IN_TXID, "_in1tx", operands=(1,))
-    eqv(b, "_vtxid", "_in1tx")
-    substr(b, V, 4, 1, "_n")
-    b.push(b"\x01", "_one")
-    eqv(b, "_n", "_one")
-    substr(b, V, 41, 1, "_ss")
-    b.push(b"\x00", "_zz")
-    eqv(b, "_ss", "_zz")
-    substr(b, V, 37, 4, "_gvv")
-    b.push(bytes(4), "_z4")
-    eqv(b, "_gvv", "_z4")
-    substr(b, V, 46, 1, "_vnout")
-    optx(b, S_IN_VOUT, "_c", operands=(1,))
-    b.top("_c").op(OP_1ADD, 1, ["_c1"]).top("_vnout").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
-
-    def qwant(bx):
-        bx.pick(ppk, as_="_pk")
-        bx.op(OP_SIZE, 1, ["_pk", "_s"]).push(32, "_32").op(OP_EQUALVERIFY, 2)
-        bx.push(N_VER, "_N").top("_pk")
-        bx.call(M_DT(cx), ["_N", "_pk"], ["_K"])
-        bx.pick(verroot, as_="_R")
-        bx.call(M_TT(cx), ["_K", "_R"], ["vQwant"])
-    t = parse_grandparent(b, cx, (v5, vi, vn, vo, vr), "v", qwant)
-    substr(b, V, 5, 32, "_gvt")
-    eqv(b, t, "_gvt")
-    for n in (V, v5, vi, vn, vo, vr, ppk):
         b.drop(n)
     return b
 
@@ -685,23 +645,28 @@ def build_freeze_request():
     return b.script()
 
 
-SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_total", "wd_hash", "new_root",
-                "V", "v5", "vi", "vn", "vo", "vr", "ppk", *LINEAGE_ITEMS, "config", "state"]
+SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_total", "wd_hash", "new_root", *LINEAGE_ITEMS, "config", "state"]
 
 
-def build_settle(mode):
-    """mode 'op': operator CSFS over pi; 'any': after T_op blocks without settlement."""
+def build_settle(mode, vscript=None):
+    """mode 'op': operator CSFS over pi; 'any': after T_op blocks without settlement.
+    vscript: the compressed RISC Zero verifier (bridge/zkproof/verifier_leaf.py). Its proof items sit below the
+    settlement items, and it ends the leaf with pi's SHA-256 (the journal digest) as its one extra item on top.
+    None: stand-in, CSFS(osig, pi, ORACLE_PK) with osig as the bottom witness item."""
     cx = Ctx()
+    if vscript is not None:
+        bodies, vmain = split_decls(vscript)
+        for k, body in enumerate(bodies):     # the verifier's macros come first, the settlement's follow
+            mm = Macro(f"v{k}", body, 0, 0)
+            mm.index = k
+            cx.macros.append(mm)
     u64m, u32m = M_U64(cx), M_U32(cx)
-    start = (["opsig"] if mode == "op" else []) + SETTLE_ITEMS
+    start = (["osig"] if vscript is None else []) + (["opsig"] if mode == "op" else []) + SETTLE_ITEMS
     b = ScriptBuilder(start, cx.macros)
     head_prologue(b, cx)
     substr(b, "config", C_GEN[0], 36, "gen")
     lineage(b, cx, [*LINEAGE_ITEMS, "gen", "bid"])
     b.drop("gen")
-    substr(b, "config", C_VERROOT[0], 32, "verroot")
-    cert_auth(b, cx, ["V", "v5", "vi", "vn", "vo", "vr", "ppk", "verroot"])
-    b.drop("verroot")
     check_index(b, 0, exact=0)
     # counts
     b.pick("dep_blob", as_="_x").op(OP_SIZE, 1, ["_x", "dsz"]).drop("_x")
@@ -712,7 +677,7 @@ def build_settle(mode):
     b.top("rsz").push(REQ_LEN, "_L").op(OP_DIV, 2, ["nr"])
     b.pick("nd", as_="_a").push(DMAX, "_m").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
     b.pick("nr", as_="_a").push(RMAX, "_m").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
-    b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).push(3, "_3").op(OP_ADD, 2, ["_want"])
+    b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).push(2, "_2").op(OP_ADD, 2, ["_want"])
     check_count(b, S_NIN, "_want")
     substr(b, "config", C_DEPROOT[0], 32, "deproot")
     substr(b, "config", C_REQROOT[0], 32, "reqroot")
@@ -734,8 +699,8 @@ def build_settle(mode):
                 substr(bx, "item", 0, 32, "_ib")
                 bx.pick("bid", as_="_bb")
                 eqv(bx, "_ib", "_bb")
-                # input index: deposits start at 2, requests follow the deposits
-                bx.pick("j", as_="_j").push(2, "_2").op(OP_ADD, 2, ["_ix"])
+                # input index: deposits start at 1, requests follow the deposits
+                bx.pick("j", as_="_j").op(OP_1ADD, 1, ["_ix"])
                 if tag == "req":
                     bx.pick("nd", as_="_nd").op(OP_ADD, 2, ["_ix"])
                 bx.pick("item", as_="_it").op(OP_SHA256, 1, ["_h"]).push(N, "_N").top("_h").pick("root", as_="_R")
@@ -832,31 +797,31 @@ def build_settle(mode):
     size_eq(b, "benef", 32)
     b.top("benef").op(OP_CAT, 2, ["T"]).op(OP_SHA256, 1, ["th"])
     b.pick("bid", as_="_b").top("th").op(OP_CAT, 2, ["c"]).op(OP_SHA256, 1, ["pi"])
-    # cert scriptPubKey at input 1
-    b.push(N_CERT, "_N").pick("pi", as_="_pi")
-    substr(b, "config", C_CERTROOT[0], 32, "_R")
-    b.call(M_FORM(cx), ["_N", "_pi", "_R"], ["_cspk"])
-    optx(b, S_IN_SPK, "_i1", operands=(1,))
-    eqv(b, "_cspk", "_i1")
     # authorisation
     if mode == "op":
         substr(b, "config", C_OPK[0], 32, "opk")
-        b.top("opsig", "pi", "opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
+        b.pick("pi", as_="_pi")
+        b.top("opsig", "_pi", "opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
     else:
         # T_op blocks since the head was created (relative, review H-2)
         substr(b, "config", C_TOP[0], 4, "top")
         b.op(OP_CHECKSEQUENCEVERIFY, 1, ["top"]).drop("top")
-    b.finish()
+    # STARK_VERIFY: the proof's journal is pi
+    if vscript is None:
+        b.top("osig", "pi").push(ORACLE_PK, "_opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
+        b.finish()
+        return b.script()
+    b.top("pi").op(OP_SHA256, 1, ["jd"])
+    b.opc(OP_TOALTSTACK)
+    b.s.pop()
+    b.finish(keep_true=False)
+    b.opc(OP_FROMALTSTACK)
+    b.raw(vmain)                              # leaves exactly 01
     return b.script()
 
 
-SETTLE_OP = build_settle("op")
-SETTLE_ANY = build_settle("any")
 FREEZE_TIMEOUT = build_freeze_timeout()
 FREEZE_REQUEST = build_freeze_request()
-HEAD_LEAVES = [[("settle_op", SETTLE_OP), ("settle_any", SETTLE_ANY)],
-               [("freeze_timeout", FREEZE_TIMEOUT), ("freeze_request", FREEZE_REQUEST)]]
-HEAD_ROOT = c2tree(N_HEAD, HEAD_LEAVES).merkle_root
 
 
 def head_state(bid, root, seq):
@@ -868,7 +833,7 @@ def head_info(state):
 
 
 # ---------------------------------------------------------------------------
-# Deposits, requests, certificates (embed HEAD_ROOT)
+# Deposits and requests (embed HEAD_ROOT)
 def build_with_head(N, item_len, idx_lo, extra=None):
     cx = Ctx()
     b = ScriptBuilder(["hstate", "item"], cx.macros)
@@ -909,10 +874,7 @@ def build_dep_refund():
     return b.script()
 
 
-DEP_COLLECT = build_with_head(N_DEP, DEP_LEN, 2, dep_min)
 DEP_REFUND = build_dep_refund()
-DEP_LEAVES = [("collect", DEP_COLLECT), ("refund", DEP_REFUND)]
-DEP_ROOT = c2tree(N_DEP, DEP_LEAVES).merkle_root
 
 def build_req_refund():
     """Witness: sig, config, req. After 2K blocks the requester (L2 key in req) takes the bond back, so bonds are
@@ -933,34 +895,28 @@ def build_req_refund():
     return b.script()
 
 
-REQ_WITH_HEAD = build_with_head(N_REQ, REQ_LEN, 1)
 REQ_REFUND = build_req_refund()
-REQ_LEAVES = [("with_head", REQ_WITH_HEAD), ("refund", REQ_REFUND)]
-REQ_ROOT = c2tree(N_REQ, REQ_LEAVES).merkle_root
 
 
-def build_cert_with_head():
-    cx = Ctx()
-    b = ScriptBuilder(["hstate", "bid", "th"], cx.macros)
-    size_eq(b, "bid", 32)
-    size_eq(b, "th", 32)
-    size_eq(b, "hstate", STATE_LEN)
-    b.pick("bid", as_="_b").top("th").op(OP_CAT, 2, ["c"]).op(OP_SHA256, 1, ["pi"])
-    own_key_check_raw(b, cx, N_CERT, "pi")
-    b.drop("pi")
-    substr(b, "hstate", 0, 32, "_hb")
-    eqv(b, "bid", "_hb")
-    head_input0_check(b, cx, "hstate")
-    check_index(b, 1, exact=1)
-    # never the last input (review H-3): a fake head's freeze_timeout (2 inputs) cannot consume the cert
-    check_index(b, 1, hi_from_end=2)
-    b.finish()
-    return b.script()
+def use_verifier(vscript=None):
+    """Build the head leaves around a verifier (None: the stand-in), and the deposit and request leaves, which embed
+    HEAD_ROOT. The verifier is a constant of the code version (SPEC §3), like every leaf."""
+    global SETTLE_OP, SETTLE_ANY, HEAD_LEAVES, HEAD_ROOT, DEP_COLLECT, DEP_LEAVES, DEP_ROOT
+    global REQ_WITH_HEAD, REQ_LEAVES, REQ_ROOT
+    SETTLE_OP, SETTLE_ANY = build_settle("op", vscript), build_settle("any", vscript)
+    HEAD_LEAVES = [[("settle_op", SETTLE_OP), ("settle_any", SETTLE_ANY)],
+                   [("freeze_timeout", FREEZE_TIMEOUT), ("freeze_request", FREEZE_REQUEST)]]
+    HEAD_ROOT = c2tree(N_HEAD, HEAD_LEAVES).merkle_root
+    DEP_COLLECT = build_with_head(N_DEP, DEP_LEN, 1, dep_min)
+    DEP_LEAVES = [("collect", DEP_COLLECT), ("refund", DEP_REFUND)]
+    DEP_ROOT = c2tree(N_DEP, DEP_LEAVES).merkle_root
+    REQ_WITH_HEAD = build_with_head(N_REQ, REQ_LEN, 1)
+    REQ_LEAVES = [("with_head", REQ_WITH_HEAD), ("refund", REQ_REFUND)]
+    REQ_ROOT = c2tree(N_REQ, REQ_LEAVES).merkle_root
+    return HEAD_ROOT
 
 
-CERT_WITH_HEAD = build_cert_with_head()
-CERT_LEAVES = [("with_head", CERT_WITH_HEAD)]
-CERT_ROOT = c2tree(N_CERT, CERT_LEAVES).merkle_root
+use_verifier()
 
 
 def dep_spk(dep):
@@ -979,79 +935,19 @@ def req_info(req):
     return c2tree(datatweak(N_REQ, sha(req)), REQ_LEAVES)
 
 
-def cert_spk(pi):
-    return form_spk(N_CERT, pi, CERT_ROOT)
-
-
-def cert_info(pi):
-    return c2tree(datatweak(N_CERT, pi), CERT_LEAVES)
-
-
-# ---------------------------------------------------------------------------
-# Verifier output (VSPK); stand-in verifier = CSFS by ORACLE_PK over PI
-def build_verify(m, stand_in=True, verifier_script=None):
-    """Witness: prover_sig, [proof items...], oracle_sig (stand-in), c_1..c_m, prover_pk."""
-    cx = Ctx()
-    cs = [f"c{j}" for j in range(m)]
-    b = ScriptBuilder(["psig", "osig", *cs, "ppk"], cx.macros)
-    size_eq(b, "ppk", 32)
-    own_key_check_raw(b, cx, N_VER, "ppk")
-    for c in cs:
-        size_eq(b, c, 64)
-    b.push(b"", "acc")
-    for j, c in enumerate(cs):
-        b.pick(c, as_="_c").op(OP_SHA256, 1, [f"pc{j}"])
-        b.pick(f"pc{j}", as_="_p")
-        b.top("acc", "_p").op(OP_CAT, 2, ["acc"])
-    b.top("acc").op(OP_SHA256, 1, ["PI"])
-    # ---- STARK_VERIFY(PI): stand-in ----
-    b.top("osig", "PI").push(ORACLE_PK, "_opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
-    # ------------------------------------
-    check_count(b, S_NIN, 1)
-    check_count(b, S_NOUT, m + 1)
-    for j in range(m):
-        b.push(N_CERT, "_N").top(f"pc{j}").push(CERT_ROOT, "_R")
-        b.call(M_FORM(cx), ["_N", f"pc{j}", "_R"], ["_spk"])
-        optx(b, S_OUT_SPK, "_o", operands=(j,))
-        eqv(b, "_spk", "_o")
-        optx(b, S_OUT_AMT, "_a", operands=(j,))
-        b.push(CERT_VALUE, "_cv")
-        numeq(b, "_a", "_cv")
-    for c in cs:
-        b.drop(c)
-    b.top("psig", "ppk").op(OP_CHECKSIG, 2, ["ok"])
-    return b.script()
-
-
-VERIFY1 = build_verify(1)
-VERIFY2 = build_verify(2)
-VERIFY4 = build_verify(4)
-VERIFY_LEAVES = [("verify1", VERIFY1), [("verify2", VERIFY2), ("verify4", VERIFY4)]]
-VERIFY_ROOT = c2tree(N_VER, VERIFY_LEAVES).merkle_root
-
-
-def vspk(ppk):
-    return form_spk(N_VER, ppk, VERIFY_ROOT)
-
-
-def v_info(ppk):
-    return c2tree(datatweak(N_VER, ppk), VERIFY_LEAVES)
-
-
 # ---------------------------------------------------------------------------
 # Config
 def make_config(gen_txid_hex, gen_vout, operator_pk, T_op, T_freeze, K, D):
     # relative timers are CSV operands: block-based, below 2^16 (the request refund waits 2K)
     assert 0 < T_op < T_freeze < 1 << 16 and 0 < K and 2 * K < 1 << 16 and D <= TREE_DMAX
     return (bytes.fromhex(gen_txid_hex)[::-1] + u32(gen_vout) + operator_pk + u32(T_op) + u32(T_freeze) + u32(K)
-            + bytes([D]) + DEP_ROOT + REQ_ROOT + CERT_ROOT + VERIFY_ROOT)
+            + bytes([D]) + DEP_ROOT + REQ_ROOT)
 
 
 def leaf_sizes():
     return {"settle_op": len(SETTLE_OP), "settle_any": len(SETTLE_ANY), "freeze_timeout": len(FREEZE_TIMEOUT),
             "freeze_request": len(FREEZE_REQUEST), "dep_collect": len(DEP_COLLECT), "dep_refund": len(DEP_REFUND),
-            "req_with_head": len(REQ_WITH_HEAD), "req_refund": len(REQ_REFUND), "cert_with_head": len(CERT_WITH_HEAD), "verify1": len(VERIFY1),
-            "verify2": len(VERIFY2), "verify4": len(VERIFY4), "f_exit": len(F_EXIT),
+            "req_with_head": len(REQ_WITH_HEAD), "req_refund": len(REQ_REFUND), "f_exit": len(F_EXIT),
             "f_split": len(F_SPLIT)}
 
 

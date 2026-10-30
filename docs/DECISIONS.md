@@ -17,18 +17,24 @@ the verifier to the state leaf); caboose output (coins-gsr-v1: a dust UTXO per
 transition); OP_RETURN state (Weikeng: parse-dependent, the 253-byte bricking
 issue found in `docs/notes/weikeng-bitcoinl2-gsr.md`).
 
-## D-3 Two-transaction settlement: verifier tx V + small settlement S (B2, B3; L6, L7, M7)
-V runs the STARK verifier once and mints a certificate output per verified `pi`; S
-spends head + cert. S authenticates the cert by reflecting V and V's funding
-transaction (parent/grandparent).
-Why: V alone is 307,543 WU (RISC Zero, compressed, m = 1; 391 kWU before compression;
-measured on gsr-net consensus); a single-tx settlement is ≈ 312–343 kWU (V plus S's 4.4–35 kWU), so no other
-head transaction can share its mempool cluster (404 kWU). With V separate, S is
-7–8 kWU (measured), carries the DA blob, deposits and requests, can be chained,
-and one V can serve several bridges (#21, verify2 leaf).
-Cost: ≈ 2.5 kWU per settlement for cert reflection and the cert input/output
-(measured, REPORT §6). Rejected: single-tx (above); hub input in the same tx
-(still ≈ 312 kWU); certs without reflection (T3: anyone can pay to cert form).
+## D-3 One settlement transaction, verifier in its leaf (revised 2026-10-30; B2, B3; L4, L6, L7, M7)
+The settle leaves run the settlement checks and then the STARK verifier on the proof of `pi` (SPEC §5). S is the
+only settlement transaction: head + deposits + requests + sponsor in, new head + payouts + change out.
+Why: it removes a transaction type (V and its funding transaction G_v), an output type (the certificate), the
+prover key, the certificate check in S (reflecting V and G_v) and review fix H-3. Racing `settle_any`
+settlements conflict on the head, so a loser pays nothing (before, its V still confirmed).
+Cost (measured: an empty settlement is 309,820 WU, the verifier 306,605 WU of it; the rest estimated from
+the measured per-item weights, `measurements/amortization.json`):
+- one settlement per block per bridge: two unconfirmed settlements of one bridge exceed the 404 kWU mempool
+  cluster;
+- ≈ 90 kWU of room for the batch under the 400 kWU standard limit: about 1,840 transfers to new accounts or
+  400 withdrawals from distinct accounts; deposits and requests stay capped at DMAX = RMAX = 32;
+- so at most 32 requests per block per bridge, whatever the operator pays: a forced freeze by request spam
+  costs about 32·K processed bonds (REPORT §7, THREAT_MODEL L4);
+- no proof shared between bridges or settlements, and no TRUC for S (over 40 kWU).
+Alternative considered: the two-transaction design used until 2026-10-30, a verifier transaction V that mints
+certificates and a small S that spends one. It chains settlements in the mempool and lets one V serve up to 4
+bridges, for ≈ 2.5 kWU per settlement (`docs/notes/two-transaction-settlement.md`).
 
 ## D-4 Lineage by parent/grandparent reflection; config in state (T2, T8, L9)
 Head leaves that output a head or consume foreign inputs reflect the parent and
@@ -36,8 +42,8 @@ grandparent. The grandparent is parsed forward with an AND-mask proving every in
 has an empty scriptSig, so output 0's offset is unambiguous.
 Rejected: end-anchored parse (unsound: the tail of a large OP_RETURN can mimic
 `n_out ‖ out0 ‖ tail`); no lineage (covenant-copy theft T2, request destruction).
-Cycle breaking: DEP/REQ/CERT/VERIFY roots embed HEAD_ROOT, so the head reads their
-roots from the config committed in its state.
+Cycle breaking: the DEP and REQ roots embed HEAD_ROOT, so the head reads them from
+the config committed in its state.
 
 ## D-5 Deposits collected directly by the settlement (B4; T8, T9, L8)
 Identity-bound deposit UTXO (`bridge_id`, recipient, refund key, R) with
@@ -61,7 +67,7 @@ Raises the cost of request spam and pays the operator for processing.
 ## D-8 Operator priority, permissionless fallback, no mutex (B1, B3; L1, L3, L6)
 `settle_op` (operator CSFS over `pi`) any time; `settle_any` `T_op` blocks after
 the last settlement (CSV on the head input, D-18). No lock-and-bond mutex: in fallback mode first-to-confirm
-wins and losers waste a V. Griefing the fallback ends in a freeze, which is safe.
+wins; the others conflict on the head and pay nothing. Griefing the fallback ends in a freeze, which is safe.
 Rejected: based sequencing (every L2 transaction an L1 UTXO); lock-and-bond
 (adds a griefing surface and a stateful phase for little safety gain).
 
@@ -72,15 +78,15 @@ separate DA transaction (its witness is not covered by its txid, so S cannot
 verify it was published).
 
 ## D-10 Blast-radius controls are parameters (B7; T19, T20)
-Per-settlement withdrawal cap, dual certificates, sharding with distinct ids.
+Per-settlement withdrawal cap, a second proof system, sharding with distinct ids.
 Not enabled in the prototype; costed in REPORT.
 
 ## D-11 Sponsor-input fee pattern (M5, M6, T4)
 Every covenant spend takes a fee input at the last index and returns change at
 the last output; its value never enters covenant accounting. Deposits and requests
 refuse the last index, so a victim's deposit cannot be passed as the sponsor.
-Rejected: 0-sat P2A anchors (ephemeral dust requires a 0-fee parent, which V cannot
-be); 240-sat anchors paid from covenant value (breaks `value = Σ balances`).
+Rejected: 0-sat P2A anchors (ephemeral dust requires a 0-fee parent); 240-sat anchors
+paid from covenant value (breaks `value = Σ balances`).
 
 ## D-12 Signature-free exits to the leaf key (G2, G4) — superseded by D-32
 `exit` paid `bal` to `0x5120 ‖ pk` with no signature, from a sponsor's fee, so a watcher
@@ -91,18 +97,19 @@ output. Removed on 2026-10-30 (D-32).
 Sums make splitting a frozen output into child subtrees checkable in Script, so
 mass exit is parallel across subtrees instead of one 404 kWU cluster per block.
 
-## D-14 Verifier: RISC Zero in V; a stand-in only in tests
-Revised 2026-10-30. `STARK_VERIFY` is RISC Zero's succinct verifier with the claim bound to PI
-(SPEC §5.1, `bridge/zkproof/`): it is the only verifier with a real proof of our program (the Rust
+## D-14 Verifier: RISC Zero in the settlement; a stand-in only in tests
+Revised 2026-10-30. `STARK_VERIFY` is RISC Zero's succinct verifier with the claim bound to `pi`
+(SPEC §5, `bridge/zkproof/`): it is the only verifier with a real proof of our program (the Rust
 transition program as a RISC Zero guest), and every regtest run uses it.
-The offline suite and the gsr-net run use a test stand-in, `CSFS(oracle_sig, PI, ORACLE_PK)`, with keys
+The offline suite and the gsr-net run use a test stand-in, `CSFS(osig, pi, ORACLE_PK)`, with keys
 derived from public strings (review I-1): fast, and small enough for gsr-net's 3,200 WU blocks. It is a test
 fixture, not part of the design.
-Rejected for now: Stwo. Ekrem's Stwo verifier is 15% lighter in V (VERIFIER_SIZE §C7), but it verifies a fixed
+Rejected for now: Stwo. Ekrem's Stwo verifier is 15% lighter (VERIFIER_SIZE §C7), but it verifies a fixed
 upstream proof; proving our program with Stwo needs a Stwo circuit for it, or a Stwo-based zkVM, plus the
 recursion down to a SHA-256 final proof.
 History: until 2026-10-20 the stand-in was in every end-to-end run, because no prover toolchain for our
-program was installed; the real verifiers were measured in V's shape only (`bridge/stark_verifier/`).
+program was installed; the real verifiers were measured in the then separate verifier transaction only
+(`bridge/stark_verifier/`).
 
 ## D-15 Networks
 Round 2: the private regtest node now runs with `-acceptnonstdtxn=0` (regtest
@@ -111,7 +118,7 @@ the live regtest runs passed gsr-net's standardness policy.
 gsr-net mines at most 3,200 WU of transactions per block (`blockmaxweight=5200`
 in its config, which we may not change). Everything that fits runs on gsr-net
 (deposits, refunds, requests, freeze, exits, splits);
-settlements, verifier transactions, reorgs and the mass-exit run use a private
+settlements, reorgs and the mass-exit run use a private
 regtest node started from the same gsr-net binary (`-vbparams=tapleaf_0xc2:-1:0`);
 large transactions are also checked with gsr-net's `testmempoolaccept`.
 
@@ -142,13 +149,13 @@ BIP 68 applies only to version ≥ 2 transactions, so the leaf requires
 `TX_VERSION ≥ 2`; the request input's amount must be at least `REQ_MIN`. Junk
 requests below `REQ_MIN` can still be settled (their bond goes to the beneficiary)
 but cannot freeze. Capacity was raised from 8 to 32 requests per settlement (macro
-loop, D-21) and from 2 to 4 certificates per verifier transaction (`verify4`).
+loop, D-21) and from 2 to 4 certificates per verifier transaction (`verify4`, removed with V by D-3).
 Rejected: a per-request `freeze` leaf with `<K> CSV` (needs the config in the
 request leaf; the version check is one OP_TX call).
 
-## D-20 Certificates refuse the last input; requests can be refunded (round 2; review H-3, M-1; L9, L10)
-The cert leaf adds `index ≤ n_in − 2` (as deposits and requests), so no 2-input
-transaction can spend it. Requests get a `refund` leaf: after `2K` blocks the
+## D-20 Requests can be refunded; certificates refused the last input (round 2; review H-3, M-1; L9, L10)
+The cert leaf added `index ≤ n_in − 2` (as deposits and requests), so no 2-input
+transaction could spend it (moot since D-3 removed the certificate). Requests get a `refund` leaf: after `2K` blocks the
 account key in `req` takes the bond back. `2K`: the operator has `K` blocks to
 settle the request; after that it can freeze the head, so a refund cannot make an
 in-flight settlement stale before the head was freezable anyway.
@@ -168,8 +175,8 @@ The ported verifier's main script is straight-line, and most of it is operand ro
 `gsr anchor` rewrites deep `PICK`/`ROLL` reads to address the stack from the bottom where it can prove the
 stack height, so the same reads repeat across queries; `gsr compress` then moves repeated sequences into
 macros and writes a script that unrolls to exactly its input. RISC Zero's verifier goes from 160,600 to
-77,140 B and V from 390,994 to 307,543 WU (the bridge's V, bound to PI; measured, consensus pass on a real
-seal; VERIFIER_SIZE §C1). The cost is the unrolling charge (+63 M varops) and 2 B more unrolled script per
+77,140 B, and the verifier transaction V of the time from 390,994 to 307,543 WU (bound to PI; measured,
+consensus pass on a real seal; VERIFIER_SIZE §C1). The cost is the unrolling charge (+63 M varops) and 2 B more unrolled script per
 anchored read; varops use rises from 45% to 60% of the budget.
 Superseded: our own greedy compressor (`bridge/stark_verifier/compress.py`, in git at 068d104): 101,393 B and
 331,795 WU for RISC Zero, 269,701 WU for Stwo (then the chosen verifier).

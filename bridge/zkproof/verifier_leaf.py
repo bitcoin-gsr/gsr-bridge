@@ -1,33 +1,32 @@
 #!/usr/bin/env python3
-"""V's verify leaf with the real RISC Zero verifier, bound to PI (replaces CSFS(oracle_sig, PI, ORACLE_PK)).
+"""The settle leaves with the real RISC Zero verifier, bound to pi (replaces CSFS(osig, pi, ORACLE_PK)).
 
-Binding. The guest commits journal = pi_1 ‖ … ‖ pi_m with pi_j = H(c_j). V computes
-PI = H(H(c_1) ‖ … ‖ H(c_m)) from its certificates, and that is SHA-256(journal), the journal digest inside
-RISC Zero's ReceiptClaim. So V derives the claim from PI with the covenant-mode claim builder of
-risc0-succinct/tools/generate.py (two tagged hashes) and needs no journal in the witness:
+Binding. The guest commits journal = pi. The settle leaf computes pi from the transaction (SPEC §4.6) and leaves
+jd = SHA-256(pi), the journal digest inside RISC Zero's ReceiptClaim, as the verifier's one extra item. The
+verifier derives the claim from jd with the covenant-mode claim builder of risc0-succinct/tools/generate.py (two
+tagged hashes) and needs no journal in the witness:
 
   claim = H(H("risc0.ReceiptClaim") ‖ input(0) ‖ IMAGE_ID ‖ post(halted) ‖
-            H(H("risc0.Output") ‖ PI ‖ assumptions(0) ‖ 02 00) ‖ exit 0, 0 ‖ 04 00)
+            H(H("risc0.Output") ‖ jd ‖ assumptions(0) ‖ 02 00) ‖ exit 0, 0 ‖ 04 00)
 
 The verifier requires the seal's output globals to carry that claim, so a receipt verifies only for this
-image and these certificates. IMAGE_ID and the control constants (control ID, padded-suite control root,
+image and this transition. IMAGE_ID and the control constants (control ID, padded-suite control root,
 stock inner control root a54dc85a…1f56) are compile-time constants of the leaf.
 
-Leaf layout (gsr-net, Tapleaf 0xc2):  macro declarations (verifier, then bridge) ‖ PI prefix ‖ verifier main ‖
-DROP + FROMALT×(m+2) ‖ certificate-output checks + prover CHECKSIG (as measure/measure_verifier_tx.py / covenants.build_verify).
-The PI prefix computes PI from c_1..c_m, moves psig, c_j, ppk to the altstack and leaves PI on top of the
-proof items, where the verifier takes it as its one extra item.
+Leaf layout (gsr-net, Tapleaf 0xc2; covenants.build_settle): macro declarations (verifier, then settlement) ‖
+settlement checks up to pi ‖ jd alone above the proof items ‖ verifier main, which leaves 01.
 
-  python3 bridge/zkproof/verifier_leaf.py measure     real leaf (exact weight) + twin leaf executed on a real receipt
+  python3 bridge/zkproof/verifier_leaf.py measure     the settlement of an empty batch through the real leaf
+                                                 (exact weight) and through the twin leaf executed on a real receipt
                                                  (gsr-net vector runner and gsr-meter) -> measurements/zkproof_v.json
-  python3 bridge/zkproof/verifier_leaf.py old-root    the first run's receipt (inner root 5edc9538) against the old leaf,
-                                                 the same leaf with the stock root, and the current leaf
-                                                 -> measurements/zkproof_old_root_check.json
+  python3 bridge/zkproof/verifier_leaf.py old-root    the first run's receipt (inner root 5edc9538) against the old
+                                                 verifier, the same verifier with the stock root, and the current one,
+                                                 each alone in a leaf -> measurements/zkproof_old_root_check.json
 
 The twin is the same generator with the constants of privacy-rollup's committed apply_batch receipt and that
-receipt's journal digest pushed in place of PI (PI is computed, then dropped). It executes the complete V
-(prefix, verifier, certificate checks, CHECKSIG) on a real seal, so it measures varops; the real leaf
-differs only in 32-byte constants and the missing push/drop.
+receipt's journal digest pushed in place of jd (jd is computed, then dropped). It executes the complete
+settlement (lineage, values, payouts, verifier) on a real seal, so it measures varops; the real leaf differs
+only in 32-byte constants and the missing push/drop.
 """
 import hashlib
 import json
@@ -47,20 +46,18 @@ METER = SV / "recursive-stwo/build/harness/gsr-meter"
 sys.path.insert(0, str(R0T))
 import generate as g  # noqa: E402
 import reference as ref  # noqa: E402
-from gsr import read_compact  # noqa: E402
 import covenants  # noqa: E402
-from gsrlib import (CScript, CTxOut, LEAF_VERSION_0XC2, TaprootSignatureHash, c2tree, datatweak, gsr_compress,  # noqa: E402
-                    leaf_witness, measure_tx, new_tx, sha, sign_schnorr)
-from script_builder import ScriptBuilder, Macro, compact  # noqa: E402
+import ledger  # noqa: E402
+import transactions  # noqa: E402
+from gsrlib import CTxOut, c2tree, gsr_compress, leaf_witness, measure_tx, new_tx, p2tr_key_spk, sha  # noqa: E402
 
-OP_0, OP_PICK, OP_SHA256, OP_CAT, OP_SWAP, OP_TOALT, OP_FROMALT, OP_DROP = 0x00, 0x79, 0xA8, 0x7E, 0x7C, 0x6B, 0x6C, 0x75
 BUILD = HERE / "build"
 TWIN = SV / "privacy-rollup/fixtures/full-joinsplit"
 TEMPLATE = TWIN / "receipt.json"   # a padded receipt under the stock control root a54dc85a…1f56
 
 
 class BridgeStatement(g.Statement):
-    """Covenant-mode statement whose journal digest is PI, the one witness item above the proof."""
+    """Covenant-mode statement whose journal digest is jd = H(pi), the one stack item above the proof."""
     extra_items = ("pi",)
 
     def __init__(self, receipt, twin_jd=None):
@@ -119,83 +116,41 @@ def verifier(stmt):
     return gen, out, {"uncompressed_bytes": len(code), **cinfo}
 
 
-def split_decls(script):
-    i, bodies = 0, []
-    while i < len(script) and script[i] == 0xD0:
-        n, j = read_compact(script, i + 1)
-        bodies.append(script[j:j + n])
-        i = j + n
-    return bodies, script[i:]
+def real_verifier(img):
+    """The compressed verifier for this guest image, from the predicted statement (constants of the current prover
+    checkout); equal to the one generated from any receipt of the image (regtest_one_batch checks it)."""
+    return verifier(BridgeStatement(statement_receipt(img, sha(b"example journal"))))[1]
 
 
-def small(n):
-    assert 1 <= n <= 16
-    return bytes([0x50 + n])
+def base_settlement(vscript, items):
+    """S1 of a fresh bridge, an empty batch, through the leaf built around vscript (None: the stand-in) with these
+    proof items (None: the stand-in's). Returns (tx, spent outputs, settle_op leaf)."""
+    covenants.use_verifier(vscript)
+    w = transactions.Wallet("zk measure")
+    for k in range(3):
+        w.coins.append(transactions.Utxo(sha(b"zk measure %d" % k).hex(), 0, 5_000_000, bytes(w.spk)))
+    b = transactions.Bridge(8, 3, 6, 4)
+    t0 = ledger.AccountTree(8)
+    t0.set(0, covenants.key("zk measure creator")[1], 10_000, 0)
+    b.genesis(w, t0, height=100)
+    t1, tr = ledger.run_program(b.bid, b.head.tree, b.head.utxo.value, 0, ledger.Batch(beneficiary=covenants.key("zk op")[1]))
+    S, spent, _ = b.settle_tx(tr, [], [], w, height=101, new_tree=t1, proof=items)
+    return S, spent, covenants.SETTLE_OP
 
 
-def build_leaf(vscript, m):
-    """The verify_m leaf around a compressed verifier script. Witness (bottom..top): proof items, psig,
-    c_1..c_m, ppk."""
-    bodies, vmain = split_decls(vscript)
-    cx = covenants.Ctx()
-    for k, body in enumerate(bodies):
-        mm = Macro(f"v{k}", body, 0, 0)
-        mm.index = k
-        cx.macros.append(mm)
-    # PI = H(H(c_1) ‖ … ‖ H(c_m)); then park psig, c_j, ppk on the altstack, PI stays on top
-    pre = bytes([OP_0])
-    for j in range(1, m + 1):
-        pre += small(m - j + 2) + bytes([OP_PICK, OP_SHA256, OP_CAT])
-    pre += bytes([OP_SHA256]) + bytes([OP_SWAP, OP_TOALT]) * (m + 2)
-    restore = bytes([OP_DROP]) + bytes([OP_FROMALT]) * (m + 2)
-    cs = [f"c{j}" for j in range(m)]
-    b = ScriptBuilder(["psig", *cs, "ppk"], cx.macros)
-    covenants.size_eq(b, "ppk", 32)
-    covenants.own_key_check_raw(b, cx, covenants.N_VER, "ppk")
-    for c in cs:
-        covenants.size_eq(b, c, 64)
-    for j, c in enumerate(cs):
-        b.pick(c, as_="_c").op(covenants.OP_SHA256, 1, [f"pc{j}"])
-    covenants.check_count(b, covenants.S_NIN, 1)
-    covenants.check_count(b, covenants.S_NOUT, m + 1)
-    for j in range(m):
-        b.push(covenants.N_CERT, "_N").top(f"pc{j}").push(covenants.CERT_ROOT, "_R")
-        b.call(covenants.M_FORM(cx), ["_N", f"pc{j}", "_R"], ["_spk"])
-        covenants.optx(b, covenants.S_OUT_SPK, "_o", operands=(j,))
-        covenants.eqv(b, "_spk", "_o")
-        covenants.optx(b, covenants.S_OUT_AMT, "_a", operands=(j,))
-        b.push(covenants.CERT_VALUE, "_cv")
-        covenants.numeq(b, "_a", "_cv")
-    for c in cs:
-        b.drop(c)
-    b.top("psig", "ppk").op(covenants.OP_CHECKSIG, 2, ["ok"])
-    decls = b"".join(bytes([0xD0]) + compact(len(mm.body)) + mm.body for mm in cx.macros)
-    return CScript(decls + pre + vmain + restore + bytes(b.code))
+def bare_tx(vscript, items, jd):
+    """A transaction spending a leaf that is the verifier alone: witness = proof items, jd."""
+    info = c2tree(covenants.key("bare verifier")[1], [("verify", vscript)])
+    tx = new_tx([(sha(b"bare verifier").hex(), 0, 0xFFFFFFFF)], [CTxOut(9_000_000, p2tr_key_spk(covenants.key("bare")[1]))])
+    tx.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "verify", *items, jd)
+    return tx, [CTxOut(10_000_000, info.scriptPubKey)]
 
 
-def build_v(leaf, items, cs, prev_txid, prev_vout, prev_value, fee_rate=1.0):
-    """V spending a VSPK output: one cert per c_j (330 sat), change to the prover. Returns (tx, spent, info)."""
-    pv_sk, pv_pk = covenants.key("prover")
-    info = c2tree(datatweak(covenants.N_VER, pv_pk), [("verify", leaf)])
-    outs = [CTxOut(covenants.CERT_VALUE, covenants.cert_spk(sha(c))) for c in cs] + [CTxOut(0, covenants.p2tr_key_spk(pv_pk))]
-    tx = new_tx([(prev_txid, prev_vout, 0xFFFFFFFF)], outs)
-    spent = [CTxOut(prev_value, info.scriptPubKey)]
-
-    def wit():
-        sh = TaprootSignatureHash(tx, spent, 0, 0, scriptpath=True, leaf_script=leaf, leaf_ver=LEAF_VERSION_0XC2,
-                                  codeseparator_pos=0xFFFFFFFF)
-        tx.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "verify", *items, sign_schnorr(pv_sk, sh, aux=bytes(32)),
-                                                              *cs, pv_pk)
-    wit()
-    tx.vout[-1].nValue = prev_value - covenants.CERT_VALUE * len(cs) - (int(tx.get_vsize() * fee_rate) + 1)
-    wit()
-    return tx, spent, info
-
-
-def meter(leaf, tx, spent):
+def meter(leaf, tx, spent, budget):
+    """gsr-meter on input 0; budget: the transaction's varops budget (from the vector runner)."""
     stack = tx.wit.vtxinwit[0].scriptWitness.stack
     request = {"script": bytes(leaf).hex(), "witness": [w.hex() for w in stack[:-2]], "info": {},
-               "budget": tx.get_weight() * 10_000 - 500_000, "transaction_hex": tx.serialize().hex(),
+               "budget": budget, "transaction_hex": tx.serialize().hex(),
                "spent_outputs": [{"value": o.nValue, "script_pub_key": bytes(o.scriptPubKey).hex()} for o in spent],
                "stage_script_ends": []}
     path = BUILD / "meter-request.json"
@@ -228,20 +183,19 @@ def measure():
     out["verifier_real"], out["verifier_twin"] = {"bytes": len(v_real), **ci_real}, {"bytes": len(v_twin), **ci_twin}
     items = g.build_witness(gen_twin, twin_receipt, twin_seal)
     out["proof_items"], out["proof_item_bytes"] = len(items), sum(map(len, items))
-    fake = sha(b"guest v").hex()
-    for m in (1, 2, 4):
-        cs = [sha(b"bid %d" % j) + sha(b"th %d" % j) for j in range(m)]
+    try:
+        S, spent, leaf = base_settlement(None, None)
+        out["standin_settle"] = {"leaf_bytes": len(leaf), "weight": S.get_weight(), "vsize": S.get_vsize(),
+                                 "gsrnet_vector_runner": measure_tx(S, spent)}
         for name, vs in (("real", v_real), ("twin", v_twin)):
-            leaf = build_leaf(vs, m)
-            tx, spent, _ = build_v(leaf, items, cs, fake, 0, 10_000_000)
-            r = measure_tx(tx, spent)
-            main = split_decls(bytes(leaf))[1]
-            start = len(bytes(leaf)) - len(main) + 6 * m + 6    # main-script offset after the 6m + 6-byte PI prefix
-            row = {"leaf_bytes": len(leaf), "weight": tx.get_weight(), "vsize": tx.get_vsize(),
-                   "verifier_main_start": start,
-                   "gsrnet_vector_runner": r, "gsr_meter": meter(leaf, tx, spent)}
-            out[f"{name}_m{m}"] = row
-            print(name, m, json.dumps(row), flush=True)
+            S, spent, leaf = base_settlement(vs, items)
+            r = measure_tx(S, spent)
+            row = {"leaf_bytes": len(leaf), "weight": S.get_weight(), "vsize": S.get_vsize(),
+                   "gsrnet_vector_runner": r, "gsr_meter": meter(leaf, S, spent, r["budget"])}
+            out[f"{name}_settle"] = row
+            print(name, json.dumps(row), flush=True)
+    finally:
+        covenants.use_verifier()
     (BRIDGE.parent / "measurements/zkproof_v.json").write_text(json.dumps(out, indent=1) + "\n")
     return out
 
@@ -259,22 +213,22 @@ def old_receipt():
 
 
 def old_root_check():
-    """The old receipt against three leaves; only the first may accept it:
-    old image + old root (control: the leaf of the first run), old image + stock root (the root alone differs),
-    new image + stock root (the leaf in use now)."""
+    """The old receipt against three verifiers, each alone in a leaf; only the first may accept it:
+    old image + old root (control: the verifier of the first run), old image + stock root (the root alone
+    differs), new image + stock root (the verifier in use now)."""
     receipt, seal, img_old, c1 = old_receipt()
     gen, _, _ = verifier(BridgeStatement(receipt))
     items = g.build_witness(gen, receipt, seal)
-    pi = sha(c1)
+    pi = sha(c1)    # the first run's journal (one certificate c1 = bridge_id ‖ th)
     cases = {"old image, old root 5edc9538 (control)": statement_receipt(img_old, pi, OLD_ROOT),
              "old image, stock root a54dc85a (root alone differs)": statement_receipt(img_old, pi),
              "new image, stock root (current leaf)": statement_receipt(image_id(), pi)}
     out = {"receipt": str(OLD.relative_to(HERE.parent.parent)), "receipt_inner_control_root": OLD_ROOT, "cases": {}}
     for label, r in cases.items():
         _, vs, _ = verifier(BridgeStatement(r))
-        leaf = build_leaf(vs, 1)
-        tx, spent, _ = build_v(leaf, items, [c1], sha(b"old root").hex(), 0, 10_000_000)
-        row = {"weight": tx.get_weight(), "gsrnet_vector_runner": measure_tx(tx, spent), "gsr_meter": meter(leaf, tx, spent)}
+        tx, spent = bare_tx(vs, items, sha(pi))
+        r = measure_tx(tx, spent)
+        row = {"weight": tx.get_weight(), "gsrnet_vector_runner": r, "gsr_meter": meter(vs, tx, spent, r["budget"])}
         out["cases"][label] = row
         print(label, json.dumps(row), flush=True)
     c = list(out["cases"].values())

@@ -22,22 +22,23 @@ batches and call `ledger.run_program`.
 
 | Runs (`runs/`) | What it does |
 |---|---|
-| `test_offline.py` | 66 consensus cases (lifecycle, attacks, review regressions, positive controls) and 6 program checks → `measurements/offline_lifecycle.json` |
+| `test_offline.py` | 62 consensus cases (lifecycle, attacks, review regressions, positive controls) and 6 program checks → `measurements/offline_lifecycle.json` |
 | `live_runs.py` | `regtest`: full lifecycle, fallback, censorship-forced freeze, attacks, reorg, mass exit. `gsrnet`: the operator-gone path on gsr-net |
 
 | Measurements (`measure/`) | What it does |
 |---|---|
 | `measure_costs.py` | Settlement and exit weights vs parameters → `measurements/cost_model.json` |
-| `amortize.py` | Derived per-transfer costs and minimum exitable balance → `measurements/amortization.json` |
-| `measure_verifier_tx.py` | Verifier transaction V with Ekrem's ported verifiers on their own proofs (`stwo` and `risc0` as ported; `stwo_c` after `gsr anchor` + `gsr compress`): consensus measurement, gsr-net `testmempoolaccept`, regtest mining → `measurements/measure_verifier_tx.json` |
+| `amortize.py` | Derived batch capacity, per-transfer costs and minimum exitable balance → `measurements/amortization.json` |
+| `measure_verifier_tx.py` | Ekrem's ported verifiers alone in a leaf, on their own proofs (`stwo` and `risc0` as ported; `stwo_c` after `gsr anchor` + `gsr compress`): consensus measurement, gsr-net `testmempoolaccept`, regtest mining → `measurements/measure_verifier_tx.json` |
 
 | Folder | What it holds |
 |---|---|
 | `stark_verifier/` | Ekrem's STARK verifiers (ekrembal/gsr-stark-verifier @ e555d6c) converted to gsr-net Script (`port.py`, `convert.py`, `checks.py`); results in `measurements/stark_verifier.json`. `measure/measure_verifier_tx.py` compresses them with gsr-tooling |
-| `zkproof/` | Q1: the program in Rust and as a RISC Zero guest (differential test native vs guest), V's leaf with the real verifier bound to PI (stock control root), and the regtest runs with real receipts: `regtest_one_batch.py` (one batch) and `regtest_all_runs.py` (`live_runs.py`'s regtest scenarios, one proof per V) (`zkproof/README.md`) |
+| `zkproof/` | Q1: the program in Rust and as a RISC Zero guest (differential test native vs guest), the real verifier in the settle leaves, bound to `pi` (stock control root), and the regtest runs with real receipts: `regtest_one_batch.py` (one batch) and `regtest_all_runs.py` (`live_runs.py`'s regtest scenarios, one proof per settlement) (`zkproof/README.md`) |
 
-`ledger.prove()` and the V built by `covenants.py` / `transactions.py` are a stand-in verifier: an oracle signature over PI,
-checked inside V (SPEC §5.1, D-14). Its keys are derived from public strings, so it trusts anyone with this code.
-`runs/test_offline.py` and `runs/live_runs.py` use it. The regtest runs in `zkproof/` replace it with a real RISC Zero receipt
-(`measurements/zkproof_regtest.json`, `measurements/zkproof_live_*.json`). Only the gsr-net run still needs it, because a
-real V (307,575 WU) does not fit gsr-net's 3,200 WU blocks.
+`ledger.prove()` and the settle leaves `covenants.py` builds by default are a stand-in verifier: an oracle signature over
+`pi`, checked inside the settlement (SPEC §5, D-14). Its keys are derived from public strings, so it trusts anyone with this
+code. `runs/test_offline.py` and `runs/live_runs.py` use it. `covenants.use_verifier(vscript)` builds the leaves around the
+real RISC Zero verifier instead, as the regtest runs in `zkproof/` do (`measurements/zkproof_regtest.json`,
+`measurements/zkproof_live_*.json`). Only the gsr-net run still needs the stand-in, because a real settlement (≈ 310 kWU)
+does not fit gsr-net's 3,200 WU blocks.

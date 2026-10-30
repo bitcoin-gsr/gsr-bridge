@@ -3,7 +3,7 @@ public input T and the stand-in prover.
 
 The state-transition program itself is Rust (`bridge/zkproof/core`, the code the guest proves);
 `run_program` runs it natively. `prove()` is the stand-in for the STARK prover used by the offline suite
-and the stand-in runs: ORACLE_SK signs PI after the program accepted the batch.
+and the stand-in runs: ORACLE_SK signs pi after the program accepted the batch.
 """
 import json
 import subprocess
@@ -182,20 +182,17 @@ def lp(b):
     return u32(len(b)) + b
 
 
-def encode(bridges):
-    """Program input (`bridge_core::parse`): [(bid, tree, old_value, seq, batch)] -> bytes."""
-    out = u32(len(bridges))
-    for bid, tree, old_value, seq, batch in bridges:
-        leaves = sorted(tree.leaves.items())
-        out += bid + bytes([tree.D]) + u64(old_value) + u32(seq)
-        out += u32(len(leaves)) + b"".join(u32(i) + pk + u64(bal) + u32(n) for i, (pk, bal, n) in leaves)
-        out += u32(len(batch.deposits)) + b"".join(op + u64(a) + lp(d) for op, a, d in batch.deposits)
-        out += u32(len(batch.transfers)) + b"".join(u32(f) + to + u64(a) + u32(n) + s for f, to, a, n, s in batch.transfers)
-        out += u32(len(batch.withdrawals)) + b"".join(u32(f) + u64(a) + lp(d) + u32(n) + s
-                                                      for f, a, d, n, s in batch.withdrawals)
-        out += u32(len(batch.requests)) + b"".join(op + u64(b) + lp(r) for op, b, r in batch.requests)
-        out += batch.beneficiary
-    return out
+def encode(bid, tree, old_value, seq, batch):
+    """Program input (`bridge_core::parse`) -> bytes."""
+    leaves = sorted(tree.leaves.items())
+    out = bid + bytes([tree.D]) + u64(old_value) + u32(seq)
+    out += u32(len(leaves)) + b"".join(u32(i) + pk + u64(bal) + u32(n) for i, (pk, bal, n) in leaves)
+    out += u32(len(batch.deposits)) + b"".join(op + u64(a) + lp(d) for op, a, d in batch.deposits)
+    out += u32(len(batch.transfers)) + b"".join(u32(f) + to + u64(a) + u32(n) + s for f, to, a, n, s in batch.transfers)
+    out += u32(len(batch.withdrawals)) + b"".join(u32(f) + u64(a) + lp(d) + u32(n) + s
+                                                  for f, a, d, n, s in batch.withdrawals)
+    out += u32(len(batch.requests)) + b"".join(op + u64(b) + lp(r) for op, b, r in batch.requests)
+    return out + batch.beneficiary
 
 
 _built = False
@@ -212,10 +209,9 @@ def native(raw):
 
 def run_program(bid, tree, old_value, seq, batch):
     """Execute a batch with the program; return (new_tree, Transition). Raises BatchRejected for an invalid batch."""
-    r = native(encode([(bid, tree, old_value, seq, batch)]))
-    if not r["ok"]:
-        raise BatchRejected(r["error"])
-    out = r["bridges"][0]
+    out = native(encode(bid, tree, old_value, seq, batch))
+    if not out["ok"]:
+        raise BatchRejected(out["error"])
     T, da = bytes.fromhex(out["t_rest"]), bytes.fromhex(out["da"])
     t = tree.copy()
     apply_leaves(t, da)
@@ -233,10 +229,9 @@ def pi_of(bid, th):
     return sha(bid + th)
 
 
-def prove(cs):
-    """Stand-in STARK prover: sign PI = H(H(c_1) || ... || H(c_m)) with the oracle key."""
-    PI = sha(b"".join(sha(c) for c in cs))
-    return sign_schnorr(ORACLE_SK, PI, aux=bytes(32))
+def prove(pi):
+    """Stand-in STARK prover: sign pi with the oracle key."""
+    return sign_schnorr(ORACLE_SK, pi, aux=bytes(32))
 
 
 def leaves_blob(tree, idxs=None):

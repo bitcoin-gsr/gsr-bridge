@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline cost model inputs (all measured with gsr consensus code via the vector runner):
 
-1. settlement S weight/varops vs number of deposits d and requests r (stand-in V)
+1. settlement S weight/varops vs number of deposits d and requests r (stand-in verifier)
 2. DA bytes and S weight vs number of changed accounts and withdrawals
 3. exit weight vs account-tree depth D (8, 16, 24, 32) and split weight
 Writes measurements/cost_model.json.
@@ -32,7 +32,7 @@ def l2(n):
 
 
 def settle_case(D, d, r, n_transfers=0, n_wd=0):
-    ws = {n: wallet(n) for n in ("creator", "users", "sponsor", "funder")}
+    ws = {n: wallet(n) for n in ("creator", "users", "sponsor")}
     b = transactions.Bridge(D, 3, 6, 4)
     t0 = ledger.AccountTree(D)
     t0.set(0, l2("creator")[1], 10_000, 0)
@@ -47,9 +47,7 @@ def settle_case(D, d, r, n_transfers=0, n_wd=0):
     reqs, rus = [], []
     batch = ledger.Batch(deposits=deps, beneficiary=l2("op")[1])
     t1, tr = ledger.run_program(b.bid, b.head.tree, b.head.utxo.value, 0, batch)
-    gv, _ = b.vspk_funding_tx(ws["funder"], 50_000)
-    V, _ = b.verifier_tx(gv, [b.bid + tr.th()], ws["funder"].spk)
-    S, Ss, adv = b.settle_tx(tr, V, gv, 0, dus, [], ws["sponsor"], height=101, new_tree=t1)
+    S, Ss, adv = b.settle_tx(tr, dus, [], ws["sponsor"], height=101, new_tree=t1)
     if r == 0 and n_transfers == 0 and n_wd == 0:
         return S, Ss, tr
     b.advance(S, *adv)
@@ -83,9 +81,7 @@ def settle_case(D, d, r, n_transfers=0, n_wd=0):
         batch2.withdrawals.append((a, 1_000, dest, n, sign_schnorr(sk, ledger.withdraw_msg(b.bid, a, 1_000, dest, n), aux=bytes(32))))
         nonces[a] = n + 1
     t2, tr2 = ledger.run_program(b.bid, tree, b.head.utxo.value, b.head.seq, batch2)
-    gv, _ = b.vspk_funding_tx(ws["funder"], 50_000)
-    V, _ = b.verifier_tx(gv, [b.bid + tr2.th()], ws["funder"].spk)
-    S, Ss, _ = b.settle_tx(tr2, V, gv, 0, [], rus, ws["sponsor"], height=110, new_tree=t2)
+    S, Ss, _ = b.settle_tx(tr2, [], rus, ws["sponsor"], height=110, new_tree=t2)
     return S, Ss, tr2
 
 
@@ -134,7 +130,8 @@ def main():
                "varops": r.get("varops"), "budget": r.get("budget"), "error": r.get("error")}
         out[k].append(row)
         print(k, row, flush=True)
-    out["note"] = "Stand-in V; S weights exclude V. Measured with gsr test_bitcoin (consensus), offline."
+    out["note"] = ("Stand-in verifier: a 64-byte oracle signature replaces the proof items and the verifier script "
+                   "(the real verifier's constant is in zkproof_v.json). Measured with gsr test_bitcoin (consensus), offline.")
     (HERE.parent / "measurements/cost_model.json").write_text(json.dumps(out, indent=1) + "\n")
 
 

@@ -9,14 +9,16 @@ verifier with a real proof of our program (D-14). Ekrem's Stwo verifier is measu
 
 ## Answer
 
-- **The bridge's V (measured).** RISC Zero's verifier, bound to PI, compressed with gsr-tooling:
-  - **307,543 WU** (m = 1), 307,894 WU (m = 2), 308,598 WU (m = 4);
-  - 1.853 B of 3.075 B varops (60%) on a real seal.
+- **The bridge's verifier (measured).** RISC Zero's verifier, bound to `pi` and compressed with gsr-tooling, runs
+  inside the settlement (D-3):
+  - **306,605 WU** of a 309,820 WU settlement with an empty batch;
+  - 1.857 B of 3.096 B varops (60%) on a real seal.
 
-  It is standard (< 400 kWU) and was mined on regtest under standard policy with real receipts (REPORT §5).
+  The settlement is standard (< 400 kWU), with ≈ 90 kWU left for the batch. As a separate verifier transaction
+  (before D-3) the same verifier was mined on regtest under standard policy with real receipts (REPORT §5).
   **Weight binds, not varops.**
-- **How it got there (measured).** Ekrem's RISC Zero verifier, ported to gsr-net, is 390,994 WU in V's shape.
-  gsr-tooling's `gsr anchor` + `gsr compress` take the bridge's V to **307,543 WU (−21%)** without touching the proof.
+- **How it got there (measured).** Ekrem's RISC Zero verifier, ported to gsr-net, is 390,426 WU alone in a leaf.
+  gsr-tooling's `gsr anchor` + `gsr compress` take it to **306,605 WU (−21%)** without touching the proof.
   - `gsr anchor` makes deep `PICK`/`ROLL` reads address the stack from the bottom, so they repeat.
   - `gsr compress` extracts the repeats into macros; the script it writes unrolls to exactly its input.
 - **With prover-side changes (estimated):** 26-byte Merkle digests ≈ −25.6 kWU; each query dropped (traded for
@@ -29,27 +31,28 @@ verifier with a real proof of our program (D-14). Ekrem's Stwo verifier is measu
   - Behind a macro, a kernel already costs 2 committed bytes per call, so an opcode saves no weight. Upper bound: ≤ 7% for RISC Zero (estimated).
   - Dedicated small-field pricing (≈ 3k varops, estimated) lowers the varops floor. That matters only once the weight approaches the floor.
 - **Pairing opcodes would make the verifier ~165× smaller** (Groth16 with BN254 opcodes: 1,865 WU, cited), at the price of a trusted setup and no post-quantum security. They are excluded by P4 and kept as a reference only.
-- **Stwo (comparison, §C7).** Ekrem's Stwo verifier with the same tools is 259,997 WU in V (−15% against RISC Zero),
+- **Stwo (comparison, §C7).** Ekrem's Stwo verifier with the same tools is 259,421 WU alone in a leaf (−15% against RISC Zero),
   but it verifies a fixed upstream proof, not our program.
 
 ## C1. Where the bytes are (measured)
 
-V's shape, m = 1. The first column runs Ekrem's committed receipt (its own statement) through the verifier as ported;
-the second is the bridge's V, bound to PI and compressed (`measurements/zkproof_v.json`; varops from the twin on a
-real seal, `bridge/zkproof/README.md`).
+The first column runs Ekrem's committed receipt (its own statement) through the verifier as ported, alone in a leaf
+(`measurements/measure_verifier_tx.json`); the second is the bridge's settlement of an empty batch, with the verifier
+bound to `pi` and compressed (`measurements/zkproof_v.json`; varops from the twin on a real seal,
+`bridge/zkproof/README.md`).
 
-| | RISC Zero as ported | **Bridge V** (`gsr anchor` + `gsr compress`, bound to PI) |
+| | RISC Zero as ported, alone | **Bridge settlement** (`gsr anchor` + `gsr compress`, bound to `pi`) |
 |---|---:|---:|
-| Weight (V, m = 1) | 390,994 | **307,543** |
+| Weight | 390,426 | **309,820** (verifier 306,605) |
 | Proof items (witness, unchanged) | 227,724 B (762 items) | same |
 | ↳ of which per-query | 50 × 4,172 = 208,600 B (seal) | same |
-| Verifier script | 160,600 B | 77,140 B |
+| Verifier script | 160,600 B | 77,140 B (settle leaf 78,933 B in all) |
 | ↳ macro declarations | 13,356 B (14) | 14,777 B (678) |
 | ↳ main script | 147,244 B | 62,363 B |
-| Varops used / budget | 1.769 B / 3.909 B (45%) | 1.853 B / 3.075 B (60%) |
+| Varops used / budget | 1.767 B / 3.904 B (45%) | 1.857 B / 3.096 B (60%) |
 | ↳ unrolling charge | 223.7 M | 286.2 M |
-| Unrolled script (4 MB limit) | 3,361,215 B (84%) | 3,378,671 B (84%) |
-| Varops floor (varops / 10,000) | 177k WU | 185k WU |
+| Unrolled script (4 MB limit) | 3,361,215 B (84%) | 3,391,127 B (85%) |
+| Varops floor (varops / 10,000) | 177k WU | 186k WU |
 
 `gsr anchor` rewrote 8,479 reads at depth ≥ 320 (`<d> PICK` → `OP_DEPTH <H−d> OP_SUB OP_PICK`, H fixed by the
 763 witness items). That adds 16,958 B to the unrolled script but lets `gsr compress` share the routing across
@@ -65,7 +68,7 @@ Committed script bytes by role, as ported (static histogram, measured; `measurem
 | OP_CALLMACRO references | 10.8% |
 | SHA256 | 0.25% |
 
-**Reading.** About 74% of V's weight is proof data and 25% is script. The script was
+**Reading.** About 74% of the settlement's weight is proof data and 25% is script. The script was
 mostly operand routing (PICK/ROLL), repeated for every query and every constraint. That is what
 anchoring plus compression removes. Hashing and field arithmetic take few committed bytes.
 
@@ -73,15 +76,15 @@ anchoring plus compression removes. Hashing and field arithmetic take few commit
 
 | Lever | Effect | Label | Cost / caveat |
 |---|---|---|---|
-| **`gsr anchor` + `gsr compress`** (gsr-tooling @ 6bafd3b) | V 390,994 → 307,543 WU (−21%) | measured (consensus pass on a real seal) | unrolling charge 223.7 M → 286.2 M varops; within budget |
-| Our own greedy macro compressor (superseded 2026-10-30, `compress.py` in git at 068d104) | V 390,994 → 331,795 WU (−15%) | measured | — |
+| **`gsr anchor` + `gsr compress`** (gsr-tooling @ 6bafd3b) | verifier 390,426 → 306,605 WU (−21%) | measured (consensus pass on a real seal) | unrolling charge 223.7 M → 286.2 M varops; within budget |
+| Our own greedy macro compressor (superseded 2026-10-30, `compress.py` in git at 068d104) | the then verifier transaction V 390,994 → 331,795 WU (−15%) | measured | — |
 | Truncated digests (32 → 26 B; ≥ 104-bit collision resistance for a 100-bit target) | −25.6 kWU (Merkle paths and caps are 136,768 B of the seal, cited) | estimated | new recursion circuit with a truncated hasher; one OP_LEFT per hash inside a macro (≈ 0 committed bytes) |
 | Fewer queries, traded for grinding | ≈ −4.2 kWU per query dropped (4,172 B of seal per query) | estimated from the measured per-query bytes | RISC Zero's recursion circuit has no grinding today; conjectured FRI soundness |
 | Merkle multiproof dedup | up to −40% of path bytes claimed for Plonky3-style pruning (cited, ekrem:next-verifiers.md:51) | cited | prover format change |
 | Smaller final wrapper circuit | "the only lever that touches all four phases at once" (cited, risc0-verifier-sizing.md:157-162) | cited | new circuit |
-| Multi-transaction verification (split V into k standard transactions carrying a state hash) | removes the 400 kWU ceiling | not needed: V already fits | k × fixed overhead; more race surface |
+| Multi-transaction verification (split the verifier into k standard transactions carrying a state hash) | removes the 400 kWU ceiling | not needed: the settlement fits | k × fixed overhead; more race surface |
 
-The varops floor (≈ 185k WU) is below today's V, so weight still binds after the prover-side levers.
+The varops floor (≈ 186k WU) is below today's verifier, so weight still binds after the prover-side levers.
 Going much lower needs a smaller final circuit; from there, arithmetic and hashing prices start to matter (C3).
 
 ## C3. Extension-field kernels and field opcodes (measured unless labelled)
@@ -126,7 +129,7 @@ including all coefficients = p − 1. Varops are the maximum over those inputs.
 | coins-gsr-v1 (SP1 → Groth16) per transition | 337–343 kWU | 3.33–3.35 B | `docs/notes/coins-gsr-v1-and-l2-ideas.md` §0 |
 
 These were measured on older cost schedules. A STARK → Groth16 wrap with BN254
-opcodes would make V about 165× smaller than the bridge's V, but:
+opcodes would make the verifier about 165× smaller than the bridge's, but:
 - it needs a circuit-specific trusted setup, which violates P4;
 - it is broken by a quantum adversary (pairings);
 - it adds a wrap prover.
@@ -137,8 +140,8 @@ definition rules out.
 ## C5. Amortization (derived from measured weights; `bridge/measure/amortize.py`)
 
 Inputs (measured):
-- verifier transaction V, m = 1 / 4 certificates per V: 307,543 / 308,598 WU.
-- base settlement S: 4,401 WU.
+- settlement S with the RISC Zero verifier, empty batch: 309,820 WU (the verifier 306,605 WU of it; with the
+  stand-in, 3,216 WU).
 - marginal costs inside S:
 
   | Item | WU each |
@@ -148,30 +151,32 @@ Inputs (measured):
   | transfer to a new account (DA) | +49 |
   | withdrawal (its P2TR payout output) | +173 |
 
-Settlement fixed cost = V/m + S_base: 312k WU (m = 1) or **81.6k WU (m = 4)**.
+Settlement fixed cost: 309.8k WU, leaving ≈ 90 kWU under the 400 kWU standard limit (D-3).
 
-| Transfers per settlement | WU per transfer, m = 1 | WU per transfer, m = 4 | vB per transfer, m = 4 |
-|---:|---:|---:|---:|
-| 10 | 31,243 | 8,204 | 2,051 |
-| 100 | 3,168 | 864 | 216 |
-| 1,000 | 361 | 131 | 33 |
-| 10,000 | 80 | 57 | 14 |
+| Transfers per settlement | WU per transfer | vB per transfer |
+|---:|---:|---:|
+| 10 | 31,031 | 7,758 |
+| 100 | 3,147 | 787 |
+| 1,000 | 359 | 90 |
+| 1,842 (full) | 217 | 54 |
 
 - **Deposit.** The user's deposit transaction is 616 WU. The settlement adds 800 WU plus a share of the fixed cost.
 - **Withdrawal.** About 173 WU each (its output in S), plus a share of the fixed cost.
-- **Several bridges.** m certificates in one V can serve m different bridges (verify2/verify4 leaves, different `bridge_id` in each c_j), so small bridges can share one proof.
-- **Floor.** At high batch sizes the DA (48 B per changed account) dominates. A plain on-chain payment is ≈ 440 WU, so the bridge's per-transfer footprint falls below an L1 payment at about 210 transfers per settlement (m = 4; derived).
+- **Several bridges.** Each bridge settles with its own proof. One proof for several bridges or settlements needs
+  the two-transaction design (`docs/notes/two-transaction-settlement.md`).
+- **Floor.** A plain on-chain payment is ≈ 440 WU, so the bridge's per-transfer footprint falls below an L1 payment
+  at about 790 transfers per settlement (derived); a full settlement reaches 217 WU per transfer.
 
 ## C6. Decision table
 
-| Option | V weight (m = 1) | Varops (used / budget) | Standard? | Prover | Trust | PQ | Status |
+| Option | Verifier weight | Varops (used / budget) | Standard? | Prover | Trust | PQ | Status |
 |---|---:|---:|---|---|---|---|---|
-| RISC Zero as ported | 390,994 WU | 1.77 B / 3.91 B | yes | RISC Zero + padded SHA suite | none beyond STARK | yes (hash-only) | measured |
-| **RISC Zero, `gsr anchor` + `gsr compress`, bound to PI** | **307,543 WU** | 1.85 B / 3.08 B | **yes** (mined on regtest, standard policy) | same; proves our program | same | yes | **measured; chosen** (D-14, D-23) |
-| + 26-byte digests | ≈ 282k WU | ≈ 1.85 B | yes | new recursion circuit | same | yes | estimated |
+| RISC Zero as ported (alone in a leaf) | 390,426 WU | 1.77 B / 3.90 B | yes | RISC Zero + padded SHA suite | none beyond STARK | yes (hash-only) | measured |
+| **RISC Zero, `gsr anchor` + `gsr compress`, bound to `pi`, in the settlement** | **306,605 WU** | 1.86 B / 3.10 B | **yes** (consensus pass on a real seal; mined on regtest as V before D-3) | same; proves our program | same | yes | **measured; chosen** (D-14, D-23) |
+| + 26-byte digests | ≈ 281k WU | ≈ 1.85 B | yes | new recursion circuit | same | yes | estimated |
 | + dedicated small-field opcodes | ≤ −7% | lower | — | same | same | yes | estimated |
 | + generic field opcodes | ± 0 WU | higher (5–6×) | — | same | same | yes | estimated (kernels measured) |
-| Stwo, `gsr anchor` + `gsr compress` (§C7) | 259,997 WU | 1.37 B / 2.60 B | yes (< 400k) | no prover for our program | same | yes | measured (fixture proof) |
+| Stwo, `gsr anchor` + `gsr compress` (§C7, alone in a leaf) | 259,421 WU | 1.37 B / 2.59 B | yes (< 400k) | no prover for our program | same | yes | measured (fixture proof) |
 | Groth16 wrap, generic field opcodes | 61,791 WU | 0.60 B | yes | STARK + Groth16 wrap | **trusted setup** | **no** | cited; rejected (P4) |
 | Groth16 wrap, BN254 opcodes | 1,865 WU | 0.02 B | yes | same | **trusted setup** | **no** | cited; rejected (P4) |
 
@@ -184,16 +189,16 @@ recursion down to a SHA-256 final proof.
 
 | | Stwo as ported | Stwo, `gsr anchor` + `gsr compress` |
 |---|---:|---:|
-| V weight, m = 1 / 4 | 365,179 / 366,224 WU | **259,997 / 261,048 WU** |
+| Weight, alone in a leaf | 364,611 WU | **259,421 WU** |
 | Proof items | 224,896 B (56 items) | same |
 | Verifier script | 139,129 B | 33,941 B (548 macros, 11,559 B) |
-| Varops used / budget | 1.31 B / 3.65 B (36%) | 1.37 B / 2.60 B (53%) |
+| Varops used / budget | 1.31 B / 3.65 B (36%) | 1.37 B / 2.59 B (53%) |
 | Unrolled script | 1,054,095 B | 1,055,531 B |
 
-- With the same tools, Stwo's V is 47.5 kWU (15%) lighter than RISC Zero's, mostly because its script is
+- With the same tools, Stwo's verifier is ≈ 47 kWU (15%) lighter than RISC Zero's, mostly because its script is
   smaller (33.9 kB against 77.3 kB) at about the same proof size.
 - Stwo's security is `pow_bits + log_blowup × queries`, so 7 queries with 37 grinding bits (−16,264 B) and
-  26-byte digests (≈ −18 kB) would bring it to ≈ 226k WU (estimated; needs a re-proved final layer).
+  26-byte digests (≈ −18 kB) would bring it to ≈ 225k WU (estimated; needs a re-proved final layer).
 - Our earlier compressor gave 269,701 WU (D-23, superseded).
 - Stwo's arithmetic is ≤ 1.0% of its committed script, so field opcodes save ≤ 2% of its weight (estimated).
 
@@ -203,8 +208,8 @@ All commands are run from `bridge/`:
 
 ```
 python3 stark_verifier/port.py measure        # ported verifiers, consensus
-python3 measure/measure_verifier_tx.py measure # V with Ekrem's verifiers (stwo, risc0 as ported; stwo_c compressed), m = 1, 2, 4 -> measurements/measure_verifier_tx.json
-python3 zkproof/verifier_leaf.py measure       # the bridge's V leaf (real and twin) -> measurements/zkproof_v.json
+python3 measure/measure_verifier_tx.py measure # Ekrem's verifiers alone in a leaf (stwo, risc0 as ported; stwo_c compressed) -> measurements/measure_verifier_tx.json
+python3 zkproof/verifier_leaf.py measure       # the bridge's settlement with the verifier (real and twin) -> measurements/zkproof_v.json
 python3 measure/amortize.py                    # C5 -> measurements/amortization.json
 ```
 

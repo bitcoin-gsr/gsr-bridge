@@ -22,7 +22,8 @@ last commit with it is f88ed93. This note keeps the design and its costs in case
 
 ## Costs
 
-Measured weights (`measurements/cost_model.json` at f88ed93, and after D-33):
+Measured weights (`measurements/cost_model.json` at f88ed93, and after D-33; both with the certificate input
+that S had before D-3, so S is ≈ 1.2 kWU lighter now):
 
 | Withdrawals | S with the tree | Expansions | Total | Direct payouts (D-33) |
 |---:|---:|---:|---:|---:|
@@ -36,10 +37,12 @@ paid directly. Both designs also pay 48 WU of DA for each changed account.
 ## When the tree pays off
 
 - **Only in bursts.** It helps when the operator is honest and online, many users withdraw at once, and fees are
-  high. At settlement time a withdrawal costs about 109 WU with the tree and about 263 WU paid directly, counting its
-  share of V (our estimate: each withdrawal from a different account, one V per 4 settlements, each S at the largest
-  standard size). So about 2.4× more withdrawals leave the bridge per block, and the expansions wait for low fees.
-- **More block space in total.** Over the whole withdrawal the tree costs about 423 WU against about 263 WU.
+  high. In S a withdrawal from its own account takes about 97 WU with the tree (49 WU plus 48 WU of DA) and about
+  221 WU paid directly. A settlement has ≈ 90 kWU of room next to the verifier, and a bridge settles once per block
+  (D-3), so about 930 against about 400 withdrawals leave the bridge per block (estimated). The expansions wait for
+  low fees.
+- **More block space in total.** Over the whole withdrawal the tree costs about 411 WU against about 221 WU, before
+  the settlement's fixed cost.
 - **No help when the operator fails.** If the operator is gone or cheating, users leave through freeze and exit,
   which never used the tree.
 - **Costs beyond weight:**

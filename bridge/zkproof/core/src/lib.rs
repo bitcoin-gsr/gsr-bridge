@@ -280,7 +280,7 @@ pub struct BridgeBatch {
 pub struct Transition {
     pub t_rest: Vec<u8>,
     pub th: [u8; 32],
-    /// pi = H(bridge_id ‖ th) = H(c) with c = bridge_id ‖ th (SPEC §4.6, §5.1)
+    /// pi = H(bridge_id ‖ th), the journal (SPEC §4.6, §5)
     pub pi: [u8; 32],
     pub honoured: Vec<bool>,
     /// The DA blob (SPEC §8): the changed leaves. Its hash is in t_rest.
@@ -446,37 +446,30 @@ impl<'a> Cur<'a> {
     }
 }
 
-pub fn parse(input: &[u8]) -> R<Vec<BridgeBatch>> {
-    let mut c = Cur(input);
-    let batches = c.list(|c| {
-        Ok(BridgeBatch {
-            bid: c.arr()?,
-            depth: c.u8()? as u32,
-            old_value: c.u64()?,
-            seq: c.u32()?,
-            leaves: c.list(|c| Ok((c.u32()?, Leaf { pk: c.arr()?, bal: c.u64()?, nonce: c.u32()? })))?,
-            deposits: c.list(|c| Ok(Deposit { outpoint: c.arr()?, amount: c.u64()?, dep: c.bytes()? }))?,
-            transfers: c.list(|c| {
-                Ok(Transfer { frm: c.u32()?, to_pk: c.arr()?, amount: c.u64()?, nonce: c.u32()?, sig: c.arr()? })
-            })?,
-            withdrawals: c.list(|c| {
-                Ok(Withdrawal { frm: c.u32()?, amount: c.u64()?, dest: c.bytes()?, nonce: c.u32()?, sig: c.arr()? })
-            })?,
-            requests: c.list(|c| Ok(Request { outpoint: c.arr()?, bond: c.u64()?, req: c.bytes()? }))?,
-            beneficiary: c.arr()?,
-        })
-    })?;
+pub fn parse(input: &[u8]) -> R<BridgeBatch> {
+    let c = &mut Cur(input);
+    let batch = BridgeBatch {
+        bid: c.arr()?,
+        depth: c.u8()? as u32,
+        old_value: c.u64()?,
+        seq: c.u32()?,
+        leaves: c.list(|c| Ok((c.u32()?, Leaf { pk: c.arr()?, bal: c.u64()?, nonce: c.u32()? })))?,
+        deposits: c.list(|c| Ok(Deposit { outpoint: c.arr()?, amount: c.u64()?, dep: c.bytes()? }))?,
+        transfers: c.list(|c| {
+            Ok(Transfer { frm: c.u32()?, to_pk: c.arr()?, amount: c.u64()?, nonce: c.u32()?, sig: c.arr()? })
+        })?,
+        withdrawals: c.list(|c| {
+            Ok(Withdrawal { frm: c.u32()?, amount: c.u64()?, dest: c.bytes()?, nonce: c.u32()?, sig: c.arr()? })
+        })?,
+        requests: c.list(|c| Ok(Request { outpoint: c.arr()?, bond: c.u64()?, req: c.bytes()? }))?,
+        beneficiary: c.arr()?,
+    };
     ensure(c.0.is_empty(), "trailing input")?;
-    ensure(!batches.is_empty(), "no batch")?;
-    Ok(batches)
+    Ok(batch)
 }
 
-/// The journal: pi_1 ‖ … ‖ pi_m. Its SHA-256 is V's PI = H(H(c_1) ‖ … ‖ H(c_m)), which is exactly the
-/// journal digest inside RISC Zero's ReceiptClaim, so V derives the claim from PI with no extra hashing.
-pub fn journal(input: &[u8]) -> R<Vec<u8>> {
-    let mut j = Vec::new();
-    for b in parse(input)? {
-        j.extend_from_slice(&run_program(&b)?.pi);
-    }
-    Ok(j)
+/// The journal: pi. The settle leaf computes pi and hashes it, which gives exactly the journal digest inside RISC
+/// Zero's ReceiptClaim, so the verifier derives the claim from it.
+pub fn journal(input: &[u8]) -> R<[u8; 32]> {
+    Ok(run_program(&parse(input)?)?.pi)
 }

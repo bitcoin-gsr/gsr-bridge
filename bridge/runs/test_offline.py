@@ -139,25 +139,19 @@ def main():
     bob_dest = bytes(ws["bob"].spk)
     batch.withdrawals.append((ib, 30_000, bob_dest, 0, sign_schnorr(Bk[0], ledger.withdraw_msg(bridge.bid, ib, 30_000, bob_dest, 0), aux=bytes(32))))
     t1, tr1 = ledger.run_program(bridge.bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, batch)
-    c1 = bridge.bid + tr1.th()
-    gv1, gv1s = bridge.vspk_funding_tx(ws["funder"], 50_000)
-    V1, V1s = bridge.verifier_tx(gv1, [c1], ws["funder"].spk)
-    add("V1 verifier tx (stand-in verifier)", V1, V1s)
-    S1, S1s, adv1 = bridge.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
+    S1, S1s, adv1 = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
     add("S1 settlement (operator, 2 deposits, 1 withdrawal paid as output 1)", S1, S1s)
     # the payouts are pinned by wd_hash (SPEC §6)
     fake_coin(ws["sponsor"], 1_000_000, "neg-s1-payout")
-    S1p, S1ps, _ = bridge.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
+    S1p, S1ps, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
     S1p.vout[1].nValue -= 1_000
     S1p.vout[-1].nValue += 1_000
     ws["sponsor"].sign_input(S1p, S1ps, len(S1p.vin) - 1)
     add("NEG S1 payout cut by 1,000 sat, moved to the sponsor change", S1p, S1ps, "EQUALVERIFY")
     # defence in depth (as round-2 I-1): a program bug whose payouts fall short of wd_total cannot leak to the change
     bug = dataclasses.replace(tr1, wd_total=tr1.wd_total + 1_000, new_value=tr1.new_value - 1_000)
-    gvb, _ = bridge.vspk_funding_tx(ws["funder"], 50_000)
-    Vb, _ = bridge.verifier_tx(gvb, [bridge.bid + bug.th()], ws["funder"].spk)
     fake_coin(ws["sponsor"], 1_000_000, "neg-s1-bug")
-    S1b, S1bs, _ = bridge.settle_tx(bug, Vb, gvb, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
+    S1b, S1bs, _ = bridge.settle_tx(bug, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
     add("NEG S1 under a program bug: payouts 1,000 sat short of wd_total", S1b, S1bs, "NUMEQUALVERIFY")
     head0 = bridge.head
     bridge.advance(S1, *adv1)
@@ -169,14 +163,10 @@ def main():
     batch2 = ledger.Batch(requests=[(ru.outpoint36, ru.value, req)], beneficiary=OPB[1])
     t2, tr2 = ledger.run_program(bridge.bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, batch2)
     assert tr2.request_results == ["honoured"], tr2.request_results
-    c2 = bridge.bid + tr2.th()
-    gv2, _ = bridge.vspk_funding_tx(ws["funder"], 50_000)
-    V2, V2s = bridge.verifier_tx(gv2, [c2], ws["funder"].spk)
-    add("V2 verifier tx", V2, V2s)
-    S2, S2s, adv2 = bridge.settle_tx(tr2, V2, gv2, 0, [], [ru], ws["mallory"], height=110 + 3, mode="any", new_tree=t2)
+    S2, S2s, adv2 = bridge.settle_tx(tr2, [], [ru], ws["mallory"], height=110 + 3, mode="any", new_tree=t2)
     add("S2 settlement (fallback settle_any by a third party, 1 forced request)", S2, S2s)
     # settle_any too early must fail (CSV on the head input: nSequence < T_op)
-    S2e, S2es, _ = bridge.settle_tx(tr2, V2, gv2, 0, [], [ru], ws["mallory"], height=110 + 2, mode="any", new_tree=t2,
+    S2e, S2es, _ = bridge.settle_tx(tr2, [], [ru], ws["mallory"], height=110 + 2, mode="any", new_tree=t2,
                                     head_nseq=bridge.T_op - 1)
     add("NEG settle_any before T_op", S2e, S2es, "UNSATISFIED_LOCKTIME")
     bridge.advance(S2, *adv2)
@@ -219,28 +209,21 @@ def main():
     du3 = transactions.utxo_of(d3, 0)
     fbatch = ledger.Batch(deposits=[(du3.outpoint36, du3.value, dep3)], beneficiary=OPB[1])
     ft, ftr = ledger.run_program(fb.bid, fake_tree, 1_000_000, 0, fbatch)
-    gv3, _ = fb.vspk_funding_tx(ws["funder"], 50_000)
-    V3, V3s = fb.verifier_tx(gv3, [fb.bid + ftr.th()], ws["funder"].spk)
-    S3, S3s, _ = fb.settle_tx(ftr, V3, gv3, 0, [du3], [], ws["mallory"], height=200, mode="any", new_tree=ft)
+    S3, S3s, _ = fb.settle_tx(ftr, [du3], [], ws["mallory"], height=200, mode="any", new_tree=ft)
     add("NEG covenant copy collects a real deposit (lineage)", S3, S3s, "EQUALVERIFY")
 
-    # N2: fake certificate (paid directly to cert form, no verifier run)
-    fake_pi = ledger.pi_of(bridge.bid, tr1.th())
-    # rebuild S1 on head0 but with a cert paid by a plain wallet tx
+    # N2: a proof of another transition (stand-in verifier: the oracle signed a different pi)
     bridge2 = transactions.Bridge(D, 3, 6, 4)
     bridge2.config, bridge2.bid, bridge2.head = bridge.config, bridge.bid, head0
-    fcoin = ws["mallory"].take()
-    fakeV = mk([(fcoin, 0xffffffff)], [(covenants.CERT_VALUE, covenants.cert_spk(fake_pi)), (0, ws["mallory"].spk)])
-    transactions.finalize(fakeV, [fcoin.txout()], ws["mallory"], 0, 1.0, lambda t: None)
-    S4, S4s, _ = bridge2.settle_tx(tr1, fakeV, gv1, 0, [du1, du2], [], ws["mallory"], height=110, mode="any", new_tree=t1)
-    add("NEG fake certificate (not created by a verifier tx)", S4, S4s, "EQUALVERIFY")
+    S4, S4s, _ = bridge2.settle_tx(tr1, [du1, du2], [], ws["mallory"], height=110, mode="any", new_tree=t1,
+                                   proof=bridge2.proof_items(tr2))
+    add("NEG settlement with the proof of another transition", S4, S4s, "SCHNORR_SIG")
 
     # N3: deposit used as the sponsor (last input) of a settlement: deposit leaf refuses the last index
     # N4: operator signature by someone else
     bridge3 = transactions.Bridge(D, 3, 6, 4, operator_label="mallory-as-operator")
     bridge3.config, bridge3.bid, bridge3.head = bridge.config, bridge.bid, head0
-    bridge3.pv_sk, bridge3.pv_pk = bridge.pv_sk, bridge.pv_pk
-    S5, S5s, _ = bridge3.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["mallory"], height=110, mode="op", new_tree=t1)
+    S5, S5s, _ = bridge3.settle_tx(tr1, [du1, du2], [], ws["mallory"], height=110, mode="op", new_tree=t1)
     add("NEG settle_op with a non-operator signature", S5, S5s, "SCHNORR_SIG")
 
     # N5: double exit: replay the first exit's witness against the post-exit frozen output is impossible
@@ -255,7 +238,7 @@ def main():
                                         + covenants.u32(n7) + bytes(ws["sponsor"].spk)), aux=bytes(32))
     add("NEG exit with inflated balance", E7, E7s, "EQUALVERIFY")
     # N8: settlement withdrawing more than the proof says (out1 amount changed)
-    S6, S6s, _ = bridge2.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
+    S6, S6s, _ = bridge2.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
     S6.vout[0].nValue -= 1000
     S6.vout[-1].nValue += 1000
     ws["sponsor"].sign_input(S6, S6s, len(S6s) - 1)
@@ -283,38 +266,18 @@ def main():
     add("NEG request refund before 2K blocks", RFe, RFes, "UNSATISFIED_LOCKTIME")
     RFm, RFms = bridge.req_refund_tx(transactions.utxo_of(rq9, 0), req9, l2key("mallory")[0], bytes(ws["mallory"].spk))
     add("NEG request refund signed by someone else", RFm, RFms, "SCHNORR_SIG")
-    # H-3: a fake head's freeze_timeout must not be able to consume (destroy) a real certificate
-    cert1 = transactions.utxo_of(V1, 0)
-    fake_f = covenants.f_spk(bridge.bid, fake_tree.root()[0], D)
-    H3 = mk([(fb.head.utxo, bridge.T_freeze), (cert1, 0xffffffff)],
-            [(fb.head.utxo.value, fake_f), (0, bytes([0x6a]))])
-    H3s = [fb.head.utxo.txout(), cert1.txout()]
-    H3.wit.vtxinwit[0].scriptWitness.stack = covenants.leaf_witness(fb.head_info(), "freeze_timeout", fb.config, fake_state)
-    H3.wit.vtxinwit[1].scriptWitness.stack = covenants.leaf_witness(covenants.cert_info(ledger.pi_of(bridge.bid, tr1.th())), "with_head",
-                                                             fake_state, bridge.bid, tr1.th())
-    add("NEG H-3 fake head + freeze_timeout consumes a real cert", H3, H3s, "VERIFY")
-    H3c = mk([(fb.head.utxo, bridge.T_freeze), (ws["mallory"].take(), 0xffffffff)],
-             [(fb.head.utxo.value, fake_f), (0, ws["mallory"].spk)])
-    H3cs = [fb.head.utxo.txout(), Utxo("%064x" % H3c.vin[1].prevout.hash, 0, 2_000_000, bytes(ws["mallory"].spk)).txout()]
-    transactions.finalize(H3c, H3cs, ws["mallory"], 1, 1.0, lambda t: setattr(t.wit.vtxinwit[0].scriptWitness, "stack",
-               covenants.leaf_witness(fb.head_info(), "freeze_timeout", fb.config, fake_state)))
-    add("control: the same fake-head freeze with an ordinary sponsor passes (input 0 is valid)", H3c, H3cs)
     # M-4: a deposit with R below R_FLOOR is not collectable
     d13, _, dep13 = bridge.deposit_tx(ws["alice"], A[1], 50_000, R=covenants.R_FLOOR - 1)
     du13 = transactions.utxo_of(d13, 0)
     b13 = ledger.Batch(deposits=[(du13.outpoint36, du13.value, dep13)], beneficiary=OPB[1])
     t13, tr13 = ledger.run_program(bridge2.bid, head0.tree, head0.utxo.value, head0.seq, b13)
-    gv13, _ = bridge2.vspk_funding_tx(ws["funder"], 50_000)
-    V13, _ = bridge2.verifier_tx(gv13, [bridge2.bid + tr13.th()], ws["funder"].spk)
-    S13, S13s, _ = bridge2.settle_tx(tr13, V13, gv13, 0, [du13], [], ws["sponsor"], height=110, mode="op", new_tree=t13)
+    S13, S13s, _ = bridge2.settle_tx(tr13, [du13], [], ws["sponsor"], height=110, mode="op", new_tree=t13)
     add("NEG M-4 settlement collects a deposit with R < R_FLOOR", S13, S13s, "VERIFY")
     d13c, _, dep13c = bridge.deposit_tx(ws["alice"], A[1], 50_000, R=covenants.R_FLOOR)
     du13c = transactions.utxo_of(d13c, 0)
     b13c = ledger.Batch(deposits=[(du13c.outpoint36, du13c.value, dep13c)], beneficiary=OPB[1])
     t13c, tr13c = ledger.run_program(bridge2.bid, head0.tree, head0.utxo.value, head0.seq, b13c)
-    gv13c, _ = bridge2.vspk_funding_tx(ws["funder"], 50_000)
-    V13c, _ = bridge2.verifier_tx(gv13c, [bridge2.bid + tr13c.th()], ws["funder"].spk)
-    S13c, S13cs, _ = bridge2.settle_tx(tr13c, V13c, gv13c, 0, [du13c], [], ws["sponsor"], height=110, mode="op",
+    S13c, S13cs, _ = bridge2.settle_tx(tr13c, [du13c], [], ws["sponsor"], height=110, mode="op",
                                        new_tree=t13c)
     add("control: the same settlement with R = R_FLOOR passes", S13c, S13cs)
     # L-1: zero-padded balance in an exit witness (wtxid malleation) is refused
@@ -406,7 +369,7 @@ def main():
         st = tx.wit.vtxinwit[0].scriptWitness.stack
         k = st.index(transactions.nowit(P))
         st[k + which] = b"\x00" * 64
-    S7, S7s, _ = bridge2.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
+    S7, S7s, _ = bridge2.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110, mode="op", new_tree=t1)
     pad_lineage(S7, head0.P)
     add("NEG 2b-L-1 genesis-case settlement with a padded lineage item", S7, S7s, "EQUALVERIFY")
     F23, F23s, _ = bridge2.freeze_request_tx(transactions.utxo_of(rq9, 0), req9, ws["carol"], age=4)

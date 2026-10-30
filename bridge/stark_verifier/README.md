@@ -5,9 +5,9 @@
 @ d279905. The converter and the checks are written here. Until 2026-10-30 this directory was
 `prototype/verifier_port/`.
 
-**Role now.** The bridge's own V does not use this port: it is generated from gsr-stark-verifier's
+**Role now.** The bridge's own verifier does not use this port: it is generated from gsr-stark-verifier's
 `risc0-succinct/tools` (`bridge/zkproof/verifier_leaf.py`). This directory supplies two measurements:
-- the RISC Zero verifier **as ported** (V 390,994 WU), the baseline in `docs/VERIFIER_SIZE.md` §C1;
+- the RISC Zero verifier **as ported** (390,426 WU alone in a leaf), the baseline in `docs/VERIFIER_SIZE.md` §C1;
 - the **Stwo** verifier, compressed by `bridge/measure/measure_verifier_tx.py` with `gsr anchor` + `gsr compress`,
   for the comparison in §C7.
 
@@ -71,4 +71,4 @@ Files: `tapscript.py` (tokenizer, tx parser), `convert.py`, `port.py` (build, me
 `histogram.py` and `report.py` were removed on 2026-10-30 (in git at e38061b); their results are in the JSON.
 
 The 2026-10-12 gsr-net run left two 0.001 BTC outputs (`8deb8a29…3e30:0`, `24610667…8286:0`) locked in the verifier
-addresses: spending them needs the full verifier transaction, which gsr-net's blocks cannot hold.
+addresses: spending them needs a transaction carrying the full verifier, which gsr-net's blocks cannot hold.

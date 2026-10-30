@@ -15,7 +15,7 @@ Residuals outside the brief's allowed assumptions:
 - secp256k1 DL (not post-quantum);
 - miners not censoring for `K` blocks.
 
-The side-system program was proven with RISC Zero and the receipt verified inside V on regtest, with no oracle key: V weighs 307,575 WU and was mined under standard policy (REPORT §1).
+The side-system program was proven with RISC Zero and the receipt verified on regtest with no oracle key, then in a separate verifier transaction (307,575 WU, mined under standard policy). The verifier now runs inside the settlement: 309,820 WU for an empty batch, passing consensus on a real seal (REPORT §1; the regtest runs are to be redone).
 
 Every leaf, deposit, withdrawal, fallback settlement, censorship-forced freeze and operator-gone exit ran either:
 - on gsr-net, where it fit its 3.2 kWU blocks; or
@@ -35,20 +35,20 @@ All findings are fixed and tested.
 - The script tree is fixed. Successors are built with `OP_TX CURRENT_TAPTREE_ROOT` and two OP_TWEAKADDs.
 - Copies are rejected by parent/grandparent reflection back to the genesis outpoint. The grandparent is parsed forward with an AND mask, which proves empty scriptSigs.
 
-**Aggregation: verify once, settle cheaply.**
-- A separate verifier transaction V runs the STARK verifier once and mints up to 4 certificate outputs.
-- Each certificate covers one public input `pi = H(bridge_id ‖ H(T))`, where T binds old/new root, values, deposits, requests, withdrawals and the DA hash.
-- The settlement S spends head + certificate and authenticates the certificate by reflecting V and V's parent.
+**Aggregation: one settlement transaction per batch.**
+- The settlement S runs the STARK verifier in its own leaf, on the proof of `pi = H(bridge_id ‖ H(T))`, where T binds old/new root, values, deposits, requests, withdrawals and the DA hash.
+- No separate verifier transaction, certificate or prover key (D-3).
 
 | | Measured |
 |---|---|
-| V (RISC Zero, gsr-compressed, real receipt of our program) | 307,543 WU (m = 1), 308,598 WU (m = 4); mined on regtest |
-| S | 4,401 WU + 800 per deposit + 1,049 per request + 49 per new-account transfer + 173 per withdrawal |
+| S, empty batch (RISC Zero, gsr-compressed) | 309,820 WU; consensus pass on a real seal |
+| Per item in S | + 800 per deposit + 1,049 per request + 49 per new-account transfer + 173 per withdrawal |
 
-Effects:
-- One proof serves several sequential settlements, or several bridges.
-- Settlements stay small, so they chain and share no mempool cluster with the ≈ 308 kWU V.
-- At m = 4 and 1,000 transfers per settlement, each transfer costs ≈ 131 WU of L1 footprint (derived).
+Effects (derived):
+- About 90 kWU remain under the 400 kWU limit: up to 32 deposits and 32 requests, about 1,840 transfers to new accounts or 400 withdrawals from distinct accounts.
+- Two unconfirmed settlements of one bridge exceed the 404 kWU mempool cluster: one settlement per block per bridge, and at most 32 forced requests per block.
+- A full settlement costs ≈ 217 WU of L1 footprint per transfer.
+- The earlier two-transaction design chained settlements and shared one proof across up to 4 bridges (`docs/notes/two-transaction-settlement.md`).
 
 **Sequencing.**
 - The operator can settle any time (`settle_op`, CSFS over `pi`).
@@ -63,8 +63,8 @@ Effects:
 - **Deposits and requests are separate, identity-bound UTXOs**, collected by the settlement and never folded into the head. User actions therefore never spend the head and never make in-flight proofs stale.
   - Deposits have a refund floor `R_FLOOR`.
   - Requests can be refunded after `2K`, so no bond is ever locked.
-- Fees: a sponsor input at the last index pays them. Deposits, requests and certificates refuse that index, so none can be hijacked as a fee input.
-- Fallback races waste a V for the losers, an economic cost only (D-8, Q8).
+- Fees: a sponsor input at the last index pays them. Deposits and requests refuse that index, so neither can be hijacked as a fee input.
+- Fallback settlements race on the head; the losers lose their proving work but pay no fees (D-8, Q8).
 
 **Exit when everything else fails.**
 - Frozen pool = Merkle-sum account tree.
@@ -84,16 +84,16 @@ Effects:
 
 | | Weight | Label |
 |---|---:|---|
-| V with Ekrem's RISC Zero verifier, ported | 390,994 WU | measured, standard |
-| **The bridge's V with `gsr anchor` + `gsr compress`** (gsr-tooling; bound to PI) | **307,543 WU (−21%)** | measured, consensus pass on a real seal; mined on regtest |
-| + 26-byte Merkle digests | ≈ 282k WU | estimated (needs a new recursion circuit) |
-| Varops floor (varops / 10,000) | ≈ 185k WU | measured varops |
-| Stwo with the same tools (fixture proof only, no prover for our program) | 259,997 WU | measured, comparison |
+| Ekrem's RISC Zero verifier, ported, alone in a leaf | 390,426 WU | measured, standard |
+| **The bridge's verifier with `gsr anchor` + `gsr compress`** (gsr-tooling; bound to `pi`), in the settlement | **306,605 WU (−21%)** | measured, consensus pass on a real seal |
+| + 26-byte Merkle digests | ≈ 281k WU | estimated (needs a new recursion circuit) |
+| Varops floor (varops / 10,000) | ≈ 186k WU | measured varops |
+| Stwo with the same tools (fixture proof only, no prover for our program) | 259,421 WU | measured, comparison |
 | Groth16, BN254 opcodes / generic field ops / plain GSR | 1,865 / 61,791 / 243,900 WU | cited; trusted setup, not PQ |
 
 - **Why it shrinks.**
   - Weight binds, not varops: 60% of the budget is used after compression.
-  - About 74% of V's weight is proof bytes; the rest is script, and the ported script was 59% PICK/ROLL routing.
+  - About 74% of the settlement's weight is proof bytes; the rest is script, and the ported script was 59% PICK/ROLL routing.
   - The routing repeats per query and per constraint. `gsr anchor` makes deep reads address the stack from the bottom so they repeat exactly; `gsr compress` moves the repeats into ~670 macros, at +300 varops per substituted instruction.
 - **Extension-field opcodes: no material gain.**
   - Packed 0xc2 Script kernels already beat the generic draft opcode by 5–6× in varops:

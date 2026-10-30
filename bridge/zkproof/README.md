@@ -1,22 +1,32 @@
-# zkproof/: the ledger transition proven with RISC Zero, verified in V
+# zkproof/: the ledger transition proven with RISC Zero, verified in the settlement
 
-This folder holds the side system's state-transition program in Rust (`core/`), proves each batch with RISC Zero, and builds the verifier transaction V that checks the receipt on chain. No oracle key is involved. Until 2026-10-30 it was `prototype/guest/` ("guest" is RISC Zero's term for the proven program).
+This folder holds the side system's state-transition program in Rust (`core/`), proves each batch with RISC Zero, and supplies the verifier that the settle leaves run to check the receipt on chain (D-3). No oracle key is involved. Until 2026-10-30 it was `prototype/guest/` ("guest" is RISC Zero's term for the proven program).
 
 **Origin**
 - **Written here:** the program (`core/`; `bridge/ledger.py::run_program` runs it natively, the guest in `methods/guest/` proves it), the prover CLI (`host/`) and the Python around it. Until 2026-10-30 `ledger.py` had its own Python copy of the program, kept byte-identical by `difftest.py`.
-- **From gsr-stark-verifier's `risc0-succinct/tools`** (imported read-only from the local checkout): V's verifier script generator and covenant-mode claim builder.
+- **From gsr-stark-verifier's `risc0-succinct/tools`** (imported read-only from the local checkout): the verifier script generator and covenant-mode claim builder.
 - **From gsr-tooling** (`projects/gsr-tooling` @ 6bafd3b): `gsr anchor` and `gsr compress`, which shrink the generated verifier (`bridge/gsrlib.py::gsr_compress`).
 - **RISC Zero:** v3.0.6 with gsr-stark-verifier's `risc0-v3.0.6.patch`, checked out at `projects/risc0-stock`. The guest uses RISC Zero's sha2, k256 and crypto-bigint forks.
 
 **Status (2026-10-30)**
-- Q1 is closed on regtest.
-- V pins RISC Zero's stock inner control root `a54dc85a…1f56`. No local recursion program, such as privacy-rollup's `resolve_zk`, is under it.
+- Q1 is closed on regtest, with the verifier in a separate transaction V at the time. Since D-3 the verifier runs inside the settlement; it passes consensus there on a real seal (below), and the regtest runs are to be redone.
+- The verifier pins RISC Zero's stock inner control root `a54dc85a…1f56`. No local recursion program, such as privacy-rollup's `resolve_zk`, is under it.
 - Every regtest run proves its batches for real.
 - The guest's image ID does not depend on where the folders sit (see "Reproducible image ID").
 
 ## Results (measured 2026-10-30, Apple M4 Pro, CPU only)
 
-**One batch, full lifecycle** (`regtest_one_batch.py`, → `measurements/zkproof_regtest.json`)
+**The settlement with the real verifier** (`verifier_leaf.py measure` → `measurements/zkproof_v.json`)
+
+| | Result |
+|---|---|
+| Settlement of an empty batch, real leaf | **309,820 WU**; settle leaf 78,933 B, of which the verifier is 77,140 B |
+| The same with the twin leaf, on a real seal | 309,855 WU. Consensus pass: 1,857,019,530 of 3,095,750,000 varops (60.0%); unrolled script 3,391,127 B (85% of 4 MB) |
+| The same with the stand-in | 3,215 WU, so the verifier adds 306,605 WU |
+
+**Earlier runs, with the verifier in a separate transaction V** (before D-3; to be redone with the verifier in the settlement)
+
+*One batch, full lifecycle* (`regtest_one_batch.py`, → `measurements/zkproof_regtest.json`)
 
 | | Result |
 |---|---|
@@ -26,7 +36,7 @@ This folder holds the side system's state-transition program in Rust (`core/`), 
 | Altered V | **All 3 rejected**, by mempool and consensus (`OP_VERIFY`): the receipt with another `th`; the receipt as `verify2`; a receipt made under the old root `5edc9538…5b01`. |
 | Lifecycle | S1 (h 115) → `freeze_timeout` after T_freeze → users rebuild the tree from DA → 4 exits (h 122–125): alice's owner-signed exit, and 3 signature-free exits by a watcher (that leaf was removed on 2026-10-30, D-32; to be rerun). |
 
-**All scenarios with real proofs** (`regtest_all_runs.py` → `measurements/zkproof_live_*.json`)
+*All scenarios with real proofs* (`regtest_all_runs.py` → `measurements/zkproof_live_*.json`)
 
 These are `live_runs.py`'s fallback, censorship-forced freeze, reorg and mass-exit scenarios, with a real proof in every V:
 - 7 proofs, 23–180 s each (542 s of proving in a 577 s run). All 7 V weigh 307,575 WU, used 1.853B of 3.075B varops, and were mined.
@@ -44,44 +54,43 @@ These are `live_runs.py`'s fallback, censorship-forced freeze, reorg and mass-ex
 | R batch 1 | 677,807 (1) | 88.7 s | 9.8 GB |
 | M batch 1 (64-account tree) | 1,595,862 (2) | 180.2 s | 9.8 GB |
 
-Only the gsr-net run keeps the stand-in: a real V does not fit gsr-net's 3,200 WU blocks.
+Only the gsr-net run keeps the stand-in: a real settlement does not fit gsr-net's 3,200 WU blocks.
 
 **Other checks**
 
 | | Result |
 |---|---|
-| Differential test (`difftest.py`, native run vs guest executor) | **31/31 pass**:<br>• 14 valid batches: the guest's journal equals the native pi values;<br>• 12 invalid batches: both reject;<br>• 5 inputs only a dishonest prover could give: the guest rejects all of them. |
-| Guest cycles | 675,338 for the lifecycle batch S1; 7.5 M (8 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests; 20.6 M (21 segments) for 70 withdrawals. About 0.32 M per BIP 340 verification. |
-| Image ID | `54b76fb41a8621b25a2f7ebe8436fab66efe9f258e4f978a2415d4b51447a84a` (since 2026-10-30, D-33). The proofs above were made under `812d9580…0401` and are to be rerun; before that: `1c456dc1…924b` |
-| V leaf (`verifier_leaf.py measure` → `measurements/zkproof_v.json`) | m = 1: 307,543 WU, leaf 77,382 B; m = 2: 307,894 WU; m = 4: 308,598 WU. On a real seal (the twin, below): 1,853,313,384 varops; unrolled script 3,378,671 B (84% of 4 MB). V in the runs weighs 32 WU more because the control block carries one more branch hash. |
-| Old root (`verifier_leaf.py old-root` → `measurements/zkproof_old_root_check.json`) | The first run's receipt (2026-10-20, root `5edc9538`, kept in `fixtures/receipt-5edc9538/`) passes the old leaf (control: 1,853,356,063 varops). It fails both the same leaf with only the root changed and the current leaf, at the output-globals check 3,028 B into the verifier. |
+| Differential test (`difftest.py`, native run vs guest executor) | **30/30 pass**:<br>• 13 valid batches: the guest's journal equals the native pi;<br>• 12 invalid batches: both reject;<br>• 5 inputs only a dishonest prover could give: the guest rejects all of them. |
+| Guest cycles | 672,293 for the lifecycle batch S1; 7.5 M (8 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests; 20.6 M (21 segments) for 70 withdrawals. About 0.32 M per BIP 340 verification. |
+| Image ID | `2f5b61b0269834a44b0af0962afc65a47f941c96cdc6fb0dab53ccceb9076886` (since 2026-10-30, D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
+| Old root (`verifier_leaf.py old-root` → `measurements/zkproof_old_root_check.json`) | The first run's receipt (2026-10-20, root `5edc9538`, kept in `fixtures/receipt-5edc9538/`), each verifier alone in a leaf: it passes the old verifier (control: 1,851,205,189 varops) and fails both the same verifier with only the root changed and the current one, at the output-globals check early in the verifier (`OP_VERIFY`). |
 
-## How the proof is bound to V
+## How the proof is bound to the settlement
 
-The guest commits `journal = pi_1 ‖ … ‖ pi_m`, where `pi_j = H(bridge_id_j ‖ th_j) = H(c_j)` (SPEC §4.6). V already computes `PI = H(H(c_1) ‖ … ‖ H(c_m))` (SPEC §5.1). That value is `SHA-256(journal)`, the journal digest inside RISC Zero's `ReceiptClaim`.
+The guest commits `journal = pi`, where `pi = H(bridge_id ‖ th)` (SPEC §4.6). The settle leaf computes `pi` from the transaction and hashes it: `jd = SHA-256(pi)` is the journal digest inside RISC Zero's `ReceiptClaim`.
 
-So V **derives the claim digest from PI**:
+So the leaf **derives the claim digest from jd**:
 - it uses the covenant-mode claim builder; that costs two tagged hashes;
 - no journal goes in the witness.
 
 ```
-claim = H(H("risc0.ReceiptClaim") ‖ 0^32 ‖ IMAGE_ID ‖ post_halted ‖ H(H("risc0.Output") ‖ PI ‖ 0^32 ‖ 0200) ‖ 0^8 ‖ 0400)
+claim = H(H("risc0.ReceiptClaim") ‖ 0^32 ‖ IMAGE_ID ‖ post_halted ‖ H(H("risc0.Output") ‖ jd ‖ 0^32 ‖ 0200) ‖ 0^8 ‖ 0400)
 ```
 
 The verifier requires the seal's output globals to equal this claim. `IMAGE_ID`, the control ID, the padded-suite control root and the inner control root are leaf constants.
 
-**Leaf layout** (gsr-net Tapleaf 0xc2):
-1. macro declarations (verifier, then bridge);
-2. the PI prefix (6m + 6 B): computes PI, moves `psig, c_j, ppk` to the altstack, and leaves PI as the verifier's one extra item;
-3. the verifier main, anchored and compressed by gsr-tooling (`gsr anchor`, `gsr compress`);
-4. `DROP FROMALT×(m+2)`;
-5. the certificate-output checks and the prover `CHECKSIG`, unchanged from `covenants.build_verify`.
+**Leaf layout** (gsr-net Tapleaf 0xc2; `covenants.build_settle`):
+1. macro declarations (verifier, then settlement);
+2. the settlement checks (SPEC §4.6), which consume their own witness items and leave `jd` alone above the proof items;
+3. the verifier main, anchored and compressed by gsr-tooling (`gsr anchor`, `gsr compress`), which reads the proof items from the bottom of the stack and leaves `01`.
 
-**The twin** measured varops before our own receipt existed. It is the same generator with privacy-rollup's committed `full-joinsplit` receipt constants, plus that receipt's journal digest pushed after PI is computed and dropped. The real leaf differs only in 32-byte constants and the missing push/drop: it is 35 B smaller.
+`covenants.use_verifier(vscript)` builds the head leaves around a verifier (`verifier_leaf.real_verifier(image_id)`), and with them the deposit and request leaves, which embed `HEAD_ROOT`. `Bridge.proof_items(tr)` supplies the witness items: the stand-in signature by default, the receipt's items in the real runs.
+
+**The twin** measured varops before our own receipt existed. It is the same generator with privacy-rollup's committed `full-joinsplit` receipt constants, plus that receipt's journal digest pushed after `jd` is computed and dropped. It executes the whole settlement on a real seal. The real leaf differs only in 32-byte constants and the missing push/drop: it is 35 B smaller.
 
 ## Reproducible image ID
 
-The genesis config commits to V's leaf, and the leaf embeds the image ID, so the ID must not depend on the build machine. Two mechanisms ensure that:
+The head's settle leaves embed the image ID, and every head's scriptPubKey commits to them from genesis on, so the ID must not depend on the build machine. Two mechanisms ensure that:
 - **`methods/remap-rustc.sh`**, set by `methods/build.rs` for the guest build only. It maps cargo's home to `/cargo`, so no `/Users/...` path reaches the ELF.
 - **`methods/guest/vendor/`** holds relative symlinks to the guest's two path dependencies (`bridge-core` and the risc0 checkout). Cargo hashes a path dependency into symbol names relative to the workspace root only when it lies inside it.
 
@@ -95,14 +104,14 @@ Still assumed: the same toolchain (`rust-toolchain.toml`, the RISC Zero toolchai
 |---|---|
 | `core/src/lib.rs` | The program (`run_program`): account sum tree, transfers, withdrawals, requests, deposits, payouts (`wd_hash`), DA blob, T_rest, th, pi; input parser. |
 | `core/examples/ledger.rs` | Native run: prints T_rest, th, pi, the DA blob and the request results. `ledger.py::run_program` calls it (and builds it on first use). |
-| `methods/guest` | The guest: `journal(input)` → `commit_slice`. |
+| `methods/guest` | The guest: `journal(input)` (= pi of one batch) → `commit_slice`. |
 | `methods/build.rs`, `remap-rustc.sh`, `guest/vendor/` | Reproducible image ID (above). |
 | `host/src/main.rs` | `bridge-host id \| exec <input> \| prove <input> <out>`. `prove` runs segments → lift/join → `identity_sha256_padded`, verifies natively, and writes `receipt.json`, `seal.bin`, `journal.bin` and `stats.json`. |
 | `difftest.py` | Differential test: native run against the guest (executor) → `measurements/zkproof_difftest.json` |
-| `verifier_leaf.py` | Builds and measures V's leaf (real and twin), and runs the old-root check |
+| `verifier_leaf.py` | The verifier for an image (`real_verifier`); measures the settlement with it (real and twin) and runs the old-root check |
 | `regtest_one_batch.py` | Two-phase regtest run with one real receipt |
-| `regtest_all_runs.py` | `live_runs.py`'s regtest scenarios with a real proof in every V |
-| `fixtures/receipt-5edc9538/` | The first run's receipt (old inner root), which V must reject |
+| `regtest_all_runs.py` | `live_runs.py`'s regtest scenarios with a real proof in every settlement |
+| `fixtures/receipt-5edc9538/` | The first run's receipt (old inner root), which the verifier must reject |
 | `risc0-skip-metal.patch` | Applied to `projects/risc0-stock`: lets the build skip Metal kernels with `RISC0_SKIP_METAL=1` (CPU-only proving). It touches no recursion program. |
 
 ## Commands
@@ -112,11 +121,11 @@ cd bridge/zkproof
 RISC0_SKIP_METAL=1 cargo build --release -p bridge-host && cargo build --release -p bridge-core --examples
 python3 difftest.py                    # ~10 s, executor only
 python3 verifier_leaf.py measure       # ~1 min with gsr anchor/compress cached in build/, ~9 min without
-python3 verifier_leaf.py old-root      # old receipt against old and stock-root leaves
-python3 regtest_one_batch.py prepare   # genesis committing to the real verify leaves, 2 deposits, input.bin
+python3 verifier_leaf.py old-root      # old receipt against the old and the stock-root verifier
+python3 regtest_one_batch.py prepare   # genesis with the real verifier in the settle leaves, 2 deposits, input.bin
 /usr/bin/time -l target/release/bridge-host prove build/regtest-real/input.bin build/regtest-real/receipt 2> build/regtest-real/prove-time.txt
-python3 regtest_one_batch.py finish    # V → 3 altered V rejected → S1 (pays bob) → freeze_timeout → DA replay → exits
-python3 regtest_all_runs.py            # live_runs's regtest scenarios, one proof per V (cached in build/proofs/)
+python3 regtest_one_batch.py finish    # 2 altered settlements rejected → S1 with the receipt (pays bob) → freeze_timeout → DA replay → exits
+python3 regtest_all_runs.py            # live_runs's regtest scenarios, one proof per settlement (cached in build/proofs/)
 ```
 
 The regtest nodes are private (gsr-net binary, `-acceptnonstdtxn=0`): ports 28843/28844 for `regtest_one_batch.py`, 28943/28944 for `regtest_all_runs.py`.
@@ -126,7 +135,7 @@ The regtest nodes are private (gsr-net binary, `-acceptnonstdtxn=0`): ports 2884
 `finish` stops early if any of these fails:
 - the receipt's image is not this guest's;
 - its journal is not pi;
-- the leaf regenerated from the real receipt is not the leaf the genesis config committed to. That catches a wrong control-root prediction.
+- the verifier regenerated from the real receipt is not the one in the settle leaves since genesis. That catches a wrong control-root prediction.
 
 ## Differences from ledger.py
 
@@ -142,6 +151,6 @@ Python exceptions (KeyError, overflow) are rejections in the guest. BIP 340 is w
 
 1. **Q2 audit items found here**:
    - **Phantom leaves in the ledger.** `ledger.AccountTree.set` accepts an index ≥ 2^D. Such a leaf counts in `total()` but not in the root. Harmless in `ledger.py`, but a guest without the range check would let a prover hide balance. The guest checks the range.
-   - **New script code to review:** the PI prefix and `BridgeStatement`.
+   - **New script code to review:** the settle leaf's `pi` binding (`covenants.build_settle`) and `BridgeStatement`.
    - **Toolchain pinning.** The image ID no longer depends on paths, but other machines must use the same toolchains; a containerised build would pin them.
 2. **Scaling, not needed for the PoC.** The guest rebuilds the whole tree from all leaves, which costs n·D hashes. At D = 24 and 1 M accounts that is infeasible. Production needs Merkle-path witnesses and an index for `by_pk` lookups.

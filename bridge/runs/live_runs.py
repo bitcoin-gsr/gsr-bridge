@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Live end-to-end runs of gsr-bridge/v1 (stand-in verifier in V, everything else real).
+"""Live end-to-end runs of gsr-bridge/v1 (stand-in verifier in the settlement, everything else real).
 
-zkproof/regtest_all_runs.py runs the regtest scenario below with a real RISC Zero proof in every V instead
-(measurements/zkproof_live_*.json); only the gsr-net run needs the stand-in, since a real V does not fit
-gsr-net's 3,200 WU blocks.
+zkproof/regtest_all_runs.py runs the regtest scenario below with a real RISC Zero proof in every settlement
+instead (measurements/zkproof_live_*.json); only the gsr-net run needs the stand-in, since a real settlement does
+not fit gsr-net's 3,200 WU blocks.
 
   python3 live_runs.py regtest   full lifecycle + adversarial runs on a private regtest node
                                 (gsr-net binary, 0xc2 active): mined, reorged, mass exit
@@ -88,19 +88,9 @@ class Network:
 
 def build_people(net, n_extra=0):
     ws = {}
-    for n in ("creator", "alice", "bob", "carol", "sponsor", "funder", "mallory", "watcher"):
+    for n in ("creator", "alice", "bob", "carol", "sponsor", "mallory", "watcher"):
         ws[n] = transactions.Wallet("L1 " + n)
     return ws
-
-
-def prove_and_verify(net, bridge, ws, tr, label):
-    c = bridge.bid + tr.th()
-    gv, gvs = bridge.vspk_funding_tx(ws["funder"], 50_000)
-    net.send(f"{label}: G_v (VSPK funding)", gv, gvs, mine=False)
-    V, Vs = bridge.verifier_tx(gv, [c], ws["funder"].spk)
-    net.send(f"{label}: V verifier tx (stand-in STARK check)", V, Vs)
-    ws["funder"].coins.append(transactions.utxo_of(V, 1))
-    return gv, V
 
 
 # ---------------------------------------------------------------------------
@@ -138,9 +128,8 @@ def lifecycle(net, D=8, prefix="A"):
     bob_dest = bytes(ws["bob"].spk)
     batch.withdrawals.append((ib, 30_000, bob_dest, 0, sign_schnorr(Bk[0], ledger.withdraw_msg(bridge.bid, ib, 30_000, bob_dest, 0), aux=bytes(32))))
     t1, tr1 = ledger.run_program(bridge.bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, batch)
-    gv1, V1 = prove_and_verify(net, bridge, ws, tr1, f"{prefix} batch 1")
     h = net.height()
-    S1, S1s, adv1 = bridge.settle_tx(tr1, V1, gv1, 0, [du1, du2], [], ws["sponsor"], height=h, mode="op", new_tree=t1)
+    S1, S1s, adv1 = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=h, mode="op", new_tree=t1)
     head_before = bridge.head
     r = net.send(f"{prefix} S1 settlement (operator; 2 deposits, 1 transfer, 1 withdrawal paying bob 30k)", S1, S1s, da_bytes=len(tr1.da))
     bridge.advance(S1, *adv1)
@@ -151,7 +140,7 @@ def lifecycle(net, D=8, prefix="A"):
     # malformed deposit can't be collected; refund after R
     rf, rfs = bridge.refund_tx(du3, dep3, ws["carol"], R=5)
     net.send(f"{prefix} refund of malformed deposit too early (CSV)", rf, rfs, expect_ok=False)
-    return ws, bridge, (A, Bk, C, OPB), (head_before, tr1, t1, V1, gv1, du1, du2), (rf, rfs)
+    return ws, bridge, (A, Bk, C, OPB), (head_before, tr1, t1, du1, du2), (rf, rfs)
 
 
 def scenario_regtest():
@@ -169,18 +158,12 @@ def scenario_regtest():
         ru = transactions.utxo_of(rq, 0)
         batch2 = ledger.Batch(requests=[(ru.outpoint36, ru.value, req)], beneficiary=l2("mallory")[1])
         t2, tr2 = ledger.run_program(bridge.bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, batch2)
-        c2 = bridge.bid + tr2.th()
-        gv2, gv2s = bridge.vspk_funding_tx(ws["funder"], 50_000)
-        net.send("A batch 2: G_v (VSPK funding)", gv2, gv2s, mine=False)
-        V2, V2s = bridge.verifier_tx(gv2, [c2], ws["funder"].spk)
-        net.send("A batch 2: V verifier tx (stand-in STARK check)", V2, V2s, mine=False)
-        ws["funder"].coins.append(transactions.utxo_of(V2, 1))
-        S2e, S2es, _ = bridge.settle_tx(tr2, V2, gv2, 0, [], [ru], ws["mallory"], height=net.height(), mode="any", new_tree=t2)
+        S2e, S2es, _ = bridge.settle_tx(tr2, [], [ru], ws["mallory"], height=net.height(), mode="any", new_tree=t2)
         net.send(f"A settle_any {net.height() + 1 - bridge.head.born} blocks after S1 (< T_op = 3; BIP 68)", S2e, S2es,
                  expect_ok=False, give_back=ws["mallory"])
         rt.mine(max(0, bridge.head.born + bridge.T_op - 1 - net.height()))
         h = net.height()
-        S2, S2s, adv2 = bridge.settle_tx(tr2, V2, gv2, 0, [], [ru], ws["mallory"], height=h, mode="any", new_tree=t2)
+        S2, S2s, adv2 = bridge.settle_tx(tr2, [], [ru], ws["mallory"], height=h, mode="any", new_tree=t2)
         r2 = net.send("A S2 fallback settlement by a third party, T_op blocks after S1 (forced request honoured, pays carol 20k)", S2, S2s,
                       da_bytes=len(tr2.da))
         bridge.advance(S2, *adv2)
@@ -217,7 +200,7 @@ def scenario_regtest():
         print("== Bridge B: operator censors a forced request -> freeze_request; covenant copy; competing settlement; reorg")
         ws, bridge, keys, s1ctx, refund = lifecycle(net, D=8, prefix="B")
         A, Bk, C, OPB = keys
-        head_before, tr1, t1, V1, gv1, du1, du2 = s1ctx
+        head_before, tr1, t1, du1, du2 = s1ctx
         # covenant copy: mallory creates a fake head with the same config and tries to collect a real deposit
         dd, dds, depd = bridge.deposit_tx(ws["carol"], C[1], 60_000, R=50)
         net.send("B deposit carol 60k", dd, dds)
@@ -236,25 +219,23 @@ def scenario_regtest():
         fb.op_sk, fb.op_pk = bridge.op_sk, bridge.op_pk     # even with the operator key
         fb.head = transactions.Head(fake_state, transactions.utxo_of(fg, 0), fg, None, b"", fake_tree, 0, 0)
         ftree, ftr = ledger.run_program(fb.bid, fake_tree, 100_000, 0, ledger.Batch(deposits=[(ddu.outpoint36, ddu.value, depd)], beneficiary=OPB[1]))
-        fgv, fV = prove_and_verify(net, fb, ws, ftr, "B fake")
         h = net.height()
-        FS, FSs, _ = fb.settle_tx(ftr, fV, fgv, 0, [ddu], [], ws["mallory"], height=h, mode="op", new_tree=ftree)
+        FS, FSs, _ = fb.settle_tx(ftr, [ddu], [], ws["mallory"], height=h, mode="op", new_tree=ftree)
         net.send("B covenant copy collects carol's deposit (lineage must reject)", FS, FSs, expect_ok=False, give_back=ws["mallory"])
-        # competing settlement: a second batch from the same old state, proven and certified, after S1 confirmed
+        # competing settlement: a second, proven batch from the same old state, after S1 confirmed
         alt = ledger.Batch(deposits=[(du1.outpoint36, du1.value, tr1.dep_blob[0:100])], beneficiary=OPB[1])
         t1b, tr1b = ledger.run_program(bridge.bid, head_before.tree, head_before.utxo.value, head_before.seq, alt)
-        gvb, Vb = prove_and_verify(net, bridge, ws, tr1b, "B competing batch")
         cur = bridge.head
         bridge.head = head_before
         h = net.height()
         try:
-            Sb, Sbs, _ = bridge.settle_tx(tr1b, Vb, gvb, 0, [du1], [], ws["sponsor"], height=h, mode="op", new_tree=t1b)
+            Sb, Sbs, _ = bridge.settle_tx(tr1b, [du1], [], ws["sponsor"], height=h, mode="op", new_tree=t1b)
         finally:
             bridge.head = cur
         net.send("B stale competing settlement on the spent head", Sb, Sbs, expect_ok=False, give_back=ws["sponsor"])
         # rebuilt on the current head: its proof binds the old root and seq, so it fails
         bridge_cur = bridge.head
-        Sc, Scs, _ = bridge.settle_tx(tr1b, Vb, gvb, 0, [], [], ws["sponsor"], height=h, mode="op", new_tree=t1b)
+        Sc, Scs, _ = bridge.settle_tx(tr1b, [], [], ws["sponsor"], height=h, mode="op", new_tree=t1b)
         net.send("B competing proof rebased onto the new head (old root/seq bound)", Sc, Scs, expect_ok=False, give_back=ws["sponsor"])
 
         # censorship: carol posts a forced request; operator ignores it; after K blocks carol freezes
@@ -269,16 +250,7 @@ def scenario_regtest():
                                             bytes(ws["mallory"].spk), bond=covenants.REQ_MIN - 1)
         net.send("B dust request by mallory (bond below REQ_MIN)", rqd, rqds)
         ws["mallory"].coins.append(transactions.utxo_of(rqd, 1))
-        # review H-3: the fake head tries to destroy the unused cert of the competing V through freeze_timeout
-        rt.mine(max(0, net.node.wait_conf(fg.txid_hex) + bridge.T_freeze - 1 - net.height()))
-        cert_b = transactions.utxo_of(Vb, 0)
-        H3 = transactions.mk([(fb.head.utxo, bridge.T_freeze), (cert_b, 0xffffffff)],
-                  [(fb.head.utxo.value, covenants.f_spk(bridge.bid, fake_tree.root()[0], bridge.D)), (0, bytes([0x6a]))])
-        H3s = [fb.head.utxo.txout(), cert_b.txout()]
-        H3.wit.vtxinwit[0].scriptWitness.stack = covenants.leaf_witness(fb.head_info(), "freeze_timeout", fb.config, fake_state)
-        H3.wit.vtxinwit[1].scriptWitness.stack = covenants.leaf_witness(covenants.cert_info(ledger.pi_of(bridge.bid, tr1b.th())),
-                                                                 "with_head", fake_state, bridge.bid, tr1b.th())
-        net.send("B fake head + freeze_timeout consumes a real certificate (H-3)", H3, H3s, expect_ok=False)
+        rt.mine(bridge.K)   # carol's request ages, so the attempt at age 3 fails on the K check, not on BIP 68
         F9, F9s, _ = bridge.freeze_request_tx(ru, req, ws["carol"], age=3)
         net.send("B freeze_request with age 3 < K", F9, F9s, expect_ok=False, give_back=ws["carol"])
         # copy tries to destroy the request
@@ -394,10 +366,10 @@ def scenario_gsrnet():
     net = Network(node, GSRNET_WALLET, None)
     D = 8
     ws = build_people(net)
-    for n in ("creator", "alice", "watcher", "funder"):
+    for n in ("creator", "alice", "watcher"):
         net.fund_wallet(ws[n], 2, 300_000)
     node.wait_conf(ws["watcher"].coins[-1].txid)
-    print("== gsr-net: genesis with 3 funded accounts; deposit + refund; V (stand-in) and S checked; operator gone")
+    print("== gsr-net: genesis with 3 funded accounts; deposit + refund; S (stand-in verifier) checked; operator gone")
     tree0 = ledger.AccountTree(D)
     for k, n in enumerate(("alice", "bob", "carol")):
         tree0.set(k, l2(n)[1], 30_000 + 10_000 * k, 0)
@@ -410,11 +382,7 @@ def scenario_gsrnet():
     # the operator would settle like this; S is checked by gsr-net policy but cannot be mined (7 kWU > 3.2 kWU)
     batch = ledger.Batch(deposits=[(du1.outpoint36, du1.value, dep1)], beneficiary=l2("alice")[1])
     t1, tr1 = ledger.run_program(bridge.bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, batch)
-    gv1, gv1s = bridge.vspk_funding_tx(ws["funder"], 50_000)
-    net.send("N G_v (VSPK funding)", gv1, gv1s)
-    V1, V1s = bridge.verifier_tx(gv1, [bridge.bid + tr1.th()], ws["funder"].spk)
-    net.send("N V verifier tx (stand-in)", V1, V1s)
-    S1, S1s, _ = bridge.settle_tx(tr1, V1, gv1, 0, [du1], [], ws["watcher"], height=node.height(), mode="op", new_tree=t1)
+    S1, S1s, _ = bridge.settle_tx(tr1, [du1], [], ws["watcher"], height=node.height(), mode="op", new_tree=t1)
     rec = {"label": "N S1 settlement (testmempoolaccept only; exceeds gsr-net block space)", "txid": S1.txid_hex,
            "weight": S1.get_weight(), "vsize": S1.get_vsize(), "testmempoolaccept": node.accept(S1)[0],
            **measure_tx(S1, S1s), "network": "gsr-net"}

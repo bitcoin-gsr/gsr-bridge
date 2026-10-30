@@ -1,64 +1,4 @@
 {
- "stwo_m1": {
-  "verifier": "stwo",
-  "m": 1,
-  "weight": 365179,
-  "vsize": 91295,
-  "budget": 3651290000,
-  "varops": 1308617423,
-  "leaf_bytes": 139362,
-  "outputs": 2
- },
- "stwo_m2": {
-  "verifier": "stwo",
-  "m": 2,
-  "weight": 365526,
-  "vsize": 91382,
-  "budget": 3654760000,
-  "varops": 1309710912,
-  "leaf_bytes": 139472,
-  "outputs": 3
- },
- "stwo_m4": {
-  "verifier": "stwo",
-  "m": 4,
-  "weight": 366224,
-  "vsize": 91556,
-  "budget": 3661740000,
-  "varops": 1311902228,
-  "leaf_bytes": 139696,
-  "outputs": 5
- },
- "risc0_m1": {
-  "verifier": "risc0",
-  "m": 1,
-  "weight": 390994,
-  "vsize": 97749,
-  "budget": 3909440000,
-  "varops": 1769329153,
-  "leaf_bytes": 160833,
-  "outputs": 2
- },
- "risc0_m2": {
-  "verifier": "risc0",
-  "m": 2,
-  "weight": 391341,
-  "vsize": 97836,
-  "budget": 3912910000,
-  "varops": 1770422642,
-  "leaf_bytes": 160943,
-  "outputs": 3
- },
- "risc0_m4": {
-  "verifier": "risc0",
-  "m": 4,
-  "weight": 392039,
-  "vsize": 98010,
-  "budget": 3919890000,
-  "varops": 1772613958,
-  "leaf_bytes": 161167,
-  "outputs": 5
- },
  "gsrnet-accept_stwo_m1": {
   "funding_txid": "416989fe7f9d8e8b09a5e473c7a34d0faa80b407f7912bf10e0a9c4c4531d4f7",
   "funding_height": 4499,
@@ -79,7 +19,8 @@
      "2e61be6d20aafc0d069e428f5d4601965a5785cb11f17639fa224ec666918b2e"
     ]
    }
-  }
+  },
+  "note": "measured with the earlier two-transaction design: V with one certificate output (m = 1); not rerun"
  },
  "regtest_stwo_m1": {
   "funding_txid": "219b901e756d744bc82dad0fa0f57216d84c1039d23eaebe9662fd9fc56db50b",
@@ -102,103 +43,32 @@
     ]
    }
   },
-  "mined_height": 112
+  "mined_height": 112,
+  "note": "measured with the earlier two-transaction design: V with one certificate output (m = 1); not rerun"
  },
- "stwo_c_m1": {
-  "verifier": "stwo_c",
-  "m": 1,
-  "weight": 259997,
-  "vsize": 65000,
-  "budget": 2599470000,
-  "varops": 1372867073,
-  "leaf_bytes": 34182,
-  "outputs": 2,
-  "gsr": {
-   "anchor": {
-    "input_bytes": 139129,
-    "output_bytes": 140565,
-    "rewritten": 1442,
-    "kept": 0,
-    "witness_items": 56,
-    "min_depth": 512,
-    "compressed_bytes": 33941,
-    "tried": {
-     "none": 36109,
-     "512": 33941,
-     "384": 34391,
-     "320": 35643,
-     "288": 35690,
-     "256": 36857,
-     "224": 38403,
-     "192": 40004
-    },
-    "seconds": 162.7
-   },
-   "compress": {
-    "input_bytes": 140565,
-    "output_bytes": 33941,
-    "declarations": 548,
-    "decl_len": 11559,
-    "unrolling_charge": 281631552,
-    "start": "plain",
-    "min_saving": 0,
-    "seconds": 47.6
-   },
-   "anchored_bytes": 140565
-  }
+ "stwo": {
+  "verifier": "stwo",
+  "weight": 364611,
+  "vsize": 91153,
+  "budget": 3645610000,
+  "varops": 1306473856,
+  "leaf_bytes": 139129
  },
- "stwo_c_m2": {
-  "verifier": "stwo_c",
-  "m": 2,
-  "weight": 260346,
-  "vsize": 65087,
-  "budget": 2602960000,
-  "varops": 1373960562,
-  "leaf_bytes": 34294,
-  "outputs": 3,
-  "gsr": {
-   "anchor": {
-    "input_bytes": 139129,
-    "output_bytes": 140565,
-    "rewritten": 1442,
-    "kept": 0,
-    "witness_items": 56,
-    "min_depth": 512,
-    "compressed_bytes": 33941,
-    "tried": {
-     "none": 36109,
-     "512": 33941,
-     "384": 34391,
-     "320": 35643,
-     "288": 35690,
-     "256": 36857,
-     "224": 38403,
-     "192": 40004
-    },
-    "seconds": 162.7
-   },
-   "compress": {
-    "input_bytes": 140565,
-    "output_bytes": 33941,
-    "declarations": 548,
-    "decl_len": 11559,
-    "unrolling_charge": 281631552,
-    "start": "plain",
-    "min_saving": 0,
-    "seconds": 47.6
-   },
-   "anchored_bytes": 140565
-  }
+ "risc0": {
+  "verifier": "risc0",
+  "weight": 390426,
+  "vsize": 97607,
+  "budget": 3903760000,
+  "varops": 1767185586,
+  "leaf_bytes": 160600
  },
- "stwo_c_m4": {
+ "stwo_c": {
   "verifier": "stwo_c",
-  "m": 4,
-  "weight": 261048,
-  "vsize": 65262,
-  "budget": 2609980000,
-  "varops": 1376151878,
-  "leaf_bytes": 34522,
-  "outputs": 5,
+  "weight": 259421,
+  "vsize": 64856,
+  "budget": 2593710000,
+  "varops": 1370723140,
+  "leaf_bytes": 33941,
   "gsr": {
    "anchor": {
     "input_bytes": 139129,
