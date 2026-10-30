@@ -470,6 +470,7 @@ dependencies = [
  "bridge-methods",
  "bytemuck",
  "hex",
+ "risc0-zkp",
  "risc0-zkvm",
  "serde_json",
 ]

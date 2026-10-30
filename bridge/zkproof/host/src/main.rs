@@ -6,7 +6,8 @@
 //! * `prove`: proves the session segment by segment, lifts and joins them, and re-proves the succinct
 //!   receipt under the `sha-256-padded` suite (`recursion::identity_sha256_padded`), the shape the GSR
 //!   verifier accepts. Verifies it natively and writes `receipt.json`, `seal.bin`, `journal.bin` and
-//!   `stats.json` in the format of privacy-rollup's `settle prove` (read by `risc0-succinct/tools`).
+//!   `stats.json` in the format of privacy-rollup's `settle prove` (read by `risc0-succinct/tools`),
+//!   plus the prover HAL that ran (`metal` or `cpu`, see `METAL.md`).
 use std::{fs, path::Path, time::Instant};
 
 use anyhow::{bail, ensure, Context, Result};
@@ -18,6 +19,15 @@ use risc0_zkvm::{
 
 fn image_id() -> String {
     hex::encode(risc0_zkvm::sha::Digest::from(BRIDGE_TRANSITION_ID))
+}
+
+/// The HAL the circuits' provers pick (`risc0_zkp::hal::metal::selected`).
+fn prover_hal() -> &'static str {
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    if risc0_zkp::hal::metal::selected() {
+        return "metal";
+    }
+    "cpu"
 }
 
 fn env(input: &[u8]) -> Result<ExecutorEnv<'static>> {
@@ -111,6 +121,7 @@ fn prove(input: &[u8], out: &Path) -> Result<()> {
         .context("native verification of the padded receipt")?;
     let stats = serde_json::json!({
         "image_id": image_id(),
+        "hal": prover_hal(),
         "cycles_user": session.user_cycles,
         "cycles_total": session.total_cycles,
         "segments": session.segments.len(),

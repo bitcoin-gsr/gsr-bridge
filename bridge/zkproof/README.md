@@ -104,12 +104,13 @@ Still assumed: the same toolchain (`rust-toolchain.toml`, the RISC Zero toolchai
 | `regtest_all_runs.py` | `live_runs.py`'s regtest scenarios with a real proof in every V |
 | `fixtures/receipt-5edc9538/` | The first run's receipt (old inner root), which V must reject |
 | `risc0-skip-metal.patch` | Applied to `projects/risc0-stock`: lets the build skip Metal kernels with `RISC0_SKIP_METAL=1` (CPU-only proving). It touches no recursion program. |
+| `risc0-metal.patch`, `METAL.md` | Branch `metal`: proving on the Apple GPU, 2.4× faster. The host builds against `projects/risc0-metal` (risc0-stock plus this patch), the guest still against risc0-stock. See `METAL.md`. |
 
 ## Commands
 
 ```sh
 cd bridge/zkproof
-RISC0_SKIP_METAL=1 cargo build --release -p bridge-host && cargo build --release -p bridge-core --examples
+cargo build --release -p bridge-host && cargo build --release -p bridge-core --examples   # Metal if available (METAL.md)
 python3 difftest.py                    # ~10 s, executor only
 python3 verifier_leaf.py measure       # ~1 min with gsr anchor/compress cached in build/, ~9 min without
 python3 verifier_leaf.py old-root      # old receipt against old and stock-root leaves
