@@ -82,6 +82,48 @@ ul.list .r { color: var(--muted); white-space: nowrap; }
 .proving .grow { flex: 1; min-width: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .error { font-size: 12px; color: var(--err); margin-top: 6px; }
+.stages { list-style: none; margin: 6px 0 8px; padding: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.stages li { display: grid; grid-template-columns: 8px auto minmax(0, 1fr) auto; gap: 7px; align-items: center; padding: 2px 0; }
+.stages .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--muted)); }
+.stages .mined { --c: var(--ok); } .stages .mempool { --c: var(--warn); } .stages .proving { --c: var(--l2); }
+.stages .pending .dot { background: transparent; border: 1.5px solid var(--muted); }
+.stages .detail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stages .amt { text-align: right; }
+.stages .amt.zero { color: var(--muted); } .stages .amt.up { color: var(--ok); } .stages .amt.down { color: var(--warn); }
+.mode-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+button.small { padding: 3px 9px; font-size: 12px; }
+.flow-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.flow-top h2 { margin: 0; }
+.seg { display: flex; align-items: center; gap: 2px; margin-left: auto; flex-wrap: wrap; }
+.seg button { padding: 3px 9px; font-size: 12px; background: transparent; color: var(--muted); border-color: transparent; }
+.seg button.on { background: var(--soft); color: var(--ink); border-color: var(--line); }
+.seg .sep { color: var(--muted); font-size: 11px; }
+.flow { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, .7fr) minmax(0, 1fr); gap: 0 72px; align-items: center; padding: 16px 0 4px; }
+.flow .col { display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1; min-width: 0; }
+.utxo { --c: var(--muted); border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 7px; padding: 6px 10px; background: var(--card); font-variant-numeric: tabular-nums; }
+.utxo .top { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; }
+.utxo .top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.utxo .meta, .txbox .meta { font-size: 11.5px; color: var(--muted); display: flex; gap: 4px 6px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+.utxo.head { --c: var(--l2); padding: 9px 12px; }
+.utxo.head .top b { font-size: 16px; }
+.utxo.deposit, .utxo.payout { --c: var(--l1); }
+.utxo.fee, .utxo.change { color: var(--muted); font-size: 12.5px; padding: 4px 10px; }
+.utxo.ghost { border-style: dashed; color: var(--muted); }
+.txbox { border: 1.5px solid var(--ink); border-radius: 10px; padding: 10px 12px; text-align: center; background: var(--card); }
+.txbox .t { font-weight: 600; }
+.txbox .meta { justify-content: center; }
+.txbox.open { border-style: dashed; border-color: var(--muted); }
+.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.wires .ln { fill: none !important; stroke-width: 1.5; }
+.wires .ar { stroke: none !important; }
+.wires .k-head { stroke: var(--l2); fill: var(--l2); }
+.wires .k-l1 { stroke: var(--l1); fill: var(--l1); opacity: .8; }
+.wires .k-mut { stroke: var(--muted); fill: var(--muted); opacity: .5; }
+@media (max-width: 700px) {
+  .flow { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .wires { display: none; }
+  .flow .mid::before, .flow .mid::after { content: "↓"; display: block; text-align: center; color: var(--muted); }
+}
 </style>
 </head>
 <body>
@@ -97,7 +139,10 @@ ul.list .r { color: var(--muted); white-space: nowrap; }
     <article class="card" id="op">
       <h2>Operator</h2>
       <div class="mode">
-        <label class="switch"><input type="checkbox" id="real"><span>Real proof (RISC Zero)</span></label>
+        <div class="mode-row">
+          <label class="switch"><input type="checkbox" id="real"><span>Real proof (RISC Zero)</span></label>
+          <button class="ghost small" data-act="new_bridge" title="Start over with a new bridge on this chain">New bridge</button>
+        </div>
         <div class="note">≈24 s deposits only · ≈52 s with one transfer · +40 s per extra signature</div>
       </div>
       <div class="layer">
@@ -119,6 +164,11 @@ ul.list .r { color: var(--muted); white-space: nowrap; }
       </div>
       <div class="layer sub" id="op-misc"></div>
     </article>
+  </section>
+  <section class="card">
+    <div class="flow-top"><h2>Bridge on L1</h2><div class="seg" id="flow-tabs"></div></div>
+    <div class="note">Deposits wait next to the head. Only a settlement spends the head, and it collects the deposits with it.</div>
+    <div class="flow" id="flow"></div>
   </section>
   <section class="row2">
     <article class="card"><h2>Blocks</h2><ul class="list" id="blocks"></ul></article>
@@ -150,6 +200,7 @@ ul.list .r { color: var(--muted); white-space: nowrap; }
     <div class="tag l2">Off-chain</div>
     <div class="bal"><span data-f="l2bal"></span><small data-f="l2unit">sats</small></div>
     <div class="sub" data-f="l2sub"></div>
+    <ul class="stages" data-f="stages"></ul>
     <div class="actions">
       <input type="number" min="1" value="50000" data-in="l2">
       <button data-act="deposit" data-src="l2">Deposit</button>
@@ -192,21 +243,25 @@ const DONE = {
   new_bridge: b => `New bridge with the ${b.real ? "RISC Zero" : "stand-in"} verifier: off-chain balances start over`,
 };
 let real = false;
+let flows = [], flowSel = "next", prov = null;
+const fkey = f => (f.status === "next" ? "next" : String(f.seq));
 
 async function post(act, body) {
   busy = true; document.querySelectorAll("button, #real").forEach(b => (b.disabled = true));
+  const next = flows.find(f => f.status === "next");
   try {
     const r = await fetch("/api/" + act, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error);
     toast(DONE[act](body));
+    if (act === "settle" && next) flowSel = fkey({ seq: next.seq });   // show the batch just settled (or being proven)
   } catch (err) { toast(err.message, true); }
   busy = false;
   await refresh();
 }
 
 $("#real").addEventListener("change", e => {
-  if (e.target.checked) toast("Building the RISC Zero verifier leaf (minutes the first time)…", false, true);
+  if (e.target.checked) toast("Building the RISC Zero verifier (minutes the first time)…", false, true);
   post("new_bridge", { real: e.target.checked });
 });
 
@@ -215,9 +270,92 @@ document.addEventListener("click", async e => {
   if (!btn || busy) return;
   const act = btn.dataset.act, card = btn.closest(".user"), body = {};
   if (card) body.who = card.dataset.who;
+  if (act === "new_bridge") body.real = real;
   if (btn.dataset.src) body.amount = Number($(`[data-in="${btn.dataset.src}"]`, card).value);
   await post(act, body);
 });
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-flow]");
+  if (t) { flowSel = t.dataset.flow; renderFlow(); }
+});
+window.addEventListener("resize", () => drawWires());
+
+function utxo(x, f, side) {
+  const m = [];
+  if (x.txid) m.push(conf(x.conf), `<span class="mono" title="${x.txid}">${short(x.txid)}</span>`);
+  else m.push(side === "in" ? "not on L1 yet" : "after settlement");
+  if (x.refund_in != null) m.push(`refund possible in ${x.refund_in} blocks`);
+  let math = "";
+  if (side === "out" && x.kind === "head") {
+    const [old, dep, pay] = f.math;
+    math = dep || pay ? `${fmt(old)}${dep ? " + " + fmt(dep) : ""}${pay ? " − " + fmt(pay) : ""}` : "same value, new root";
+  }
+  const ghost = f.status === "next" && !f.ins.slice(1).length && !f.transfers && !f.outs.slice(1).length && side === "out";
+  return `<div class="utxo ${x.kind}${ghost ? " ghost" : ""}" data-kind="${x.kind}"><div class="top"><span>${x.label}</span><b>${fmt(x.value)}</b></div>`
+    + `<div class="meta">${m.join("")}</div>${math ? `<div class="meta">${math}</div>` : ""}</div>`;
+}
+
+// Replace only on change: rebuilding the tabs every poll would swallow clicks
+function setHtml(el, html) {
+  if (el._html === html) return false;
+  el._html = html; el.innerHTML = html;
+  return true;
+}
+
+function renderFlow() {
+  if (!flows.some(f => fkey(f) === flowSel)) flowSel = "next";
+  setHtml($("#flow-tabs"), flows.map(f => `<button class="${fkey(f) === flowSel ? "on" : ""}" data-flow="${fkey(f)}">`
+    + `${f.status === "next" ? "Next" : "#" + f.seq}</button>`).join('<span class="sep">›</span>'));
+  const f = flows.find(x => fkey(x) === flowSel);
+  if (!f) return;
+  const ins = f.ins.map(x => utxo(x, f, "in"));
+  if (f.status !== "settled") {
+    if (f.ins.length === 1) ins.push(`<div class="utxo ghost"><div class="top"><span>No deposits waiting</span></div></div>`);
+  }
+  const empty = f.ins.length === 1 && !f.transfers && f.outs.length === 1;
+  let st;
+  if (f.status === "settled") st = conf(f.conf);
+  else if (f.status === "next") st = `<span class="pill">${empty ? "nothing pending" : "not broadcast yet"}</span>`;
+  else if (f.status === "waiting") st = `<span class="pill wait">proven · mine a block</span>`;
+  else {
+    const t = Math.floor(prov ? prov.elapsed : 0);
+    st = `<span class="pill wait">proving ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}</span>`;
+  }
+  const meta = [];
+  if (f.transfers) meta.push(`+ ${f.transfers} off-chain transfer${f.transfers === 1 ? "" : "s"}`);
+  if (f.txid) meta.push(`<span class="mono" title="${f.txid}">${short(f.txid)}</span>`);
+  meta.push(`proof in the head input's witness`);
+  if (f.weight) meta.push(`${fmt(f.weight)} WU · fee ${fmt(f.fee)} sats`);
+  const tx = `<div class="txbox${f.status === "settled" ? "" : " open"}"><div class="t">Settlement #${f.seq}</div>`
+    + `<div class="meta">${st}</div>${meta.map(x => `<div class="meta">${x}</div>`).join("")}</div>`;
+  setHtml($("#flow"), `<svg class="wires"></svg><div class="col ins">${ins.join("")}</div><div class="col mid">${tx}</div>`
+    + `<div class="col outs">${f.outs.map(x => utxo(x, f, "out")).join("")}</div>`);
+  drawWires();   // every poll: the layout can change without the HTML changing (first paint, resize)
+}
+
+function drawWires() {
+  const box = $("#flow"), svg = $(".wires", box), tx = $(".txbox", box);
+  if (!svg || !tx || !box.offsetWidth || getComputedStyle(svg).display === "none") return;
+  const o = box.getBoundingClientRect(), t = tx.getBoundingClientRect();
+  const k = el => (el.dataset.kind === "head" ? "k-head" : el.dataset.kind === "deposit" || el.dataset.kind === "payout" ? "k-l1" : "k-mut");
+  const wire = (x1, y1, x2, y2, cls) => {
+    const xm = (x1 + x2) / 2;
+    return `<path class="ln ${cls}" d="M${x1},${y1} C${xm},${y1} ${xm},${y2} ${x2},${y2}"/>`
+      + `<path class="ar ${cls}" d="M${x2},${y2} l-7,-4 v8 z"/>`;
+  };
+  const ty = t.top + t.height / 2 - o.top;
+  let d = "";
+  for (const el of box.querySelectorAll(".ins .utxo[data-kind]")) {
+    const r = el.getBoundingClientRect();
+    d += wire(r.right - o.left, r.top + r.height / 2 - o.top, t.left - o.left, ty, k(el));
+  }
+  for (const el of box.querySelectorAll(".outs .utxo[data-kind]")) {
+    const r = el.getBoundingClientRect();
+    d += wire(t.right - o.left, ty, r.left - o.left, r.top + r.height / 2 - o.top, k(el));
+  }
+  svg.innerHTML = d;
+}
 
 function li(html) { const el = document.createElement("li"); el.innerHTML = html; return el; }
 function conf(n) { return n > 0 ? `<span class="pill ok">${n} conf</span>` : `<span class="pill wait">mempool</span>`; }
@@ -236,19 +374,26 @@ function render(s) {
       f("l1sub").className = "sub" + (u.l1.pending ? " up" : "");
       f("addr").textContent = u.l1.address;
     }
-    const now = u.l2 ? u.l2.balance : null, after = u.l2_after ? u.l2_after.balance : null;
+    // The big number is what the user can spend now (the last stage); the list shows how far each part has got.
+    const st = u.stages, now = st[st.length - 1].balance, any = st.some(x => x.balance !== null);
     f("l2bal").textContent = now === null ? "No account" : fmt(now);
     f("l2unit").hidden = now === null;
-    const d = (after ?? 0) - (now ?? 0);
-    f("l2sub").textContent = d ? `${fmt(after)} after settlement (${d > 0 ? "+" : ""}${fmt(d)})` : now === null ? "Deposit to open one" : "";
-    f("l2sub").className = "sub" + (d > 0 ? " up" : d < 0 ? " down" : "");
+    f("l2sub").textContent = any ? "" : "Deposit to open one";
+    f("l2sub").hidden = any;
+    f("stages").hidden = !any;
+    f("stages").innerHTML = st.map((x, i) => {
+      const d = i ? (x.balance ?? 0) - (st[i - 1].balance ?? 0) : null;
+      const amt = i ? (d ? (d > 0 ? "+" : "−") + fmt(Math.abs(d)) : "—") : x.balance === null ? "—" : fmt(x.balance);
+      const cls = i ? (d > 0 ? "up" : d < 0 ? "down" : "zero") : "";
+      return `<li class="${x.key}"><span class="dot"></span><span>${x.name}</span><span class="detail">${x.detail}</span><span class="amt ${cls}">${amt}</span></li>`;
+    }).join("");
     card.querySelectorAll('[data-act="deposit"],[data-act="withdraw"],[data-act="send"]').forEach(b => (b.dataset.needsWallet = !u.l1));
   }
 
   const o = s.operator, h = o.head, pr = o.proving;
   real = o.real;
   $("#real").checked = o.real;
-  $("#verifier").textContent = o.real ? "Verifier: RISC Zero receipt, checked in Script by V."
+  $("#verifier").textContent = o.real ? "Verifier: RISC Zero receipt, checked in Script by the settlement."
     : "Verifier: stand-in (oracle signature over the public input, not a STARK proof).";
   const pv = $("#proving");
   pv.hidden = !pr;
@@ -277,6 +422,9 @@ function render(s) {
   else p.append(li(`<span class="grow r">New root <span class="mono" title="${o.after.root}">${short(o.after.root)}</span></span><span class="r">${fmt(o.after.value)} sats</span>`));
   $("#op-misc").textContent = `Own account ${o.account ? fmt(o.account.balance) : 0} sats · fee wallet ${fmt(o.fee_wallet)} sats on L1`;
 
+  flows = s.flows; prov = pr;
+  renderFlow();
+
   const bl = $("#blocks"); bl.replaceChildren();
   for (const b of s.chain.blocks) {
     const el = li(`<div class="top"><span class="grow"><b>#${b.height}</b> <span class="mono r">${short(b.hash)}</span></span><span class="r">${b.ntx} tx · ${fmt(b.weight)} WU · ${ago(b.time)}</span></div>`);
@@ -297,6 +445,7 @@ async function refresh() {
     const r = await fetch("/api/state");
     render(await r.json());
     $("#app").hidden = false; $("#boot").hidden = true;
+    drawWires();
   } catch (err) { $("#boot").textContent = "Server not reachable"; }
 }
 refresh();

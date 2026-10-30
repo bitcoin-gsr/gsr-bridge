@@ -8,14 +8,15 @@ Starts a fresh regtest node (gsr-net binary, 0xc2 active) under wallet/regtest-d
 
 L1 wallets are bitcoind wallets ("alice", "bob"); the miner wallet "w" funds them. Off-chain accounts are
 leaves of the bridge's account tree, keyed by each party's L2 key. The Operator collects deposits, transfers
-and withdrawals into a batch, runs ledger.run_program and settles with G_v -> V -> S, as live_runs.py does.
+and withdrawals into a batch, runs ledger.run_program and settles with one transaction S, as live_runs.py does:
+S spends the head, with the proof in the head input's witness, and the waiting deposits, and pays the withdrawals.
 
-The verifier is fixed per bridge, because the config commits to the V leaves at genesis:
-  - stand-in: V checks an oracle signature over PI (ledger.prove); settlement is instant;
-  - RISC Zero: the config commits to the real verify1/2/4 leaves (bridge/zkproof). Settling proves the batch
-    with bridge-host in a background thread (half a minute to a few minutes of full CPU), then builds V from
-    the receipt, as zkproof/regtest_all_runs.py does. Users keep transacting meanwhile; their actions go into
-    the next batch, which builds on the batch being proven.
+The verifier is part of the head's settle leaves (covenants.use_verifier), so it is fixed per bridge:
+  - stand-in: the leaf checks an oracle signature over PI (ledger.prove); settlement is instant;
+  - RISC Zero: the leaves embed the compressed verifier of the current guest image (verifier_leaf.real_verifier).
+    Settling proves the batch with bridge-host in a background thread (half a minute to a few minutes of full CPU)
+    and puts the receipt's witness items into S, as zkproof/regtest_all_runs.py does. Users keep transacting
+    meanwhile; their actions go into the next batch, which builds on the batch being proven.
 """
 import argparse
 import base64
@@ -41,7 +42,7 @@ sys.path.insert(0, str(BRIDGE))
 import covenants  # noqa: E402
 import ledger  # noqa: E402
 import transactions  # noqa: E402
-from gsrlib import COIN, Regtest, fund, sha  # noqa: E402
+from gsrlib import COIN, Regtest, fund  # noqa: E402
 from test_framework.key import sign_schnorr  # noqa: E402
 
 DATADIR = HERE / "regtest-data"
@@ -53,8 +54,7 @@ OP_COINS, OP_COIN_SATS = 10, 1_000_000
 GENESIS_SATS = 10_000          # the Operator's own account; a head needs a non-dust value
 DEP_R = 144                    # deposit refund delay (blocks)
 D, T_OP, T_FREEZE, K = 8, 144, 1008, 144
-GV_STANDIN = 50_000
-STANDIN_LEAVES = {1: covenants.VERIFY1, 2: covenants.VERIFY2, 4: covenants.VERIFY4}
+HOST = BRIDGE / "zkproof/target/release/bridge-host"
 
 
 class UserError(Exception):
@@ -65,24 +65,20 @@ _zk = None
 
 
 def zk():
-    """bridge/zkproof, imported on first use (verifier_leaf puts risc0-succinct/tools on sys.path)."""
+    """bridge/zkproof's verifier_leaf, imported on first use (it puts risc0-succinct/tools on sys.path), and the
+    compressed verifier of the current guest image (gsr anchor/compress, cached in bridge/zkproof/build)."""
     global _zk
     if _zk is None:
         sys.path.insert(0, str(BRIDGE / "zkproof"))
-        import regtest_one_batch
         import verifier_leaf
-        img = regtest_one_batch.image_id()
-        _zk = SimpleNamespace(rob=regtest_one_batch, vl=verifier_leaf, image_id=img,
-                              leaves=regtest_one_batch.real_leaves(img)[1])
+        img = verifier_leaf.image_id()
+        _zk = SimpleNamespace(vl=verifier_leaf, image_id=img, vscript=verifier_leaf.real_verifier(img))
     return _zk
 
 
 def use_verifier(real):
-    """Point covenants' V tree (make_config, vspk, v_info) at the real leaves or back at the stand-in ones."""
-    if real:
-        zk().rob.install_leaves(zk().leaves)
-    elif _zk:
-        _zk.rob.install_leaves(STANDIN_LEAVES)
+    """Build the head's settle leaves (and the deposit leaves, which embed them) around the verifier."""
+    covenants.use_verifier(zk().vscript if real else None)
 
 
 class Node(Regtest):
@@ -137,10 +133,12 @@ class Playground:
         self.intents = []           # pending: {kind, frm, to, amount, dest}
         self.batch = None           # (Batch, new_tree, Transition) of the pending set
         self.settlements = []
-        self.real = False           # this bridge's verifier: stand-in or RISC Zero
+        self.flows = []             # settled batches as UTXOs in and out (the "Bridge on L1" pane)
+        self.heads = []             # every head so far: {seq, txid, tree}, for balances per stage
+        self.real = False          # this bridge's verifier: stand-in or RISC Zero
         self.proving = None         # the batch being proven (RISC Zero bridges)
         self.prove_error = None
-        self.last_v = None          # txid of the last real V
+        self.last_real = None       # txid of the last real settlement
 
     # ------------------------------------------------------------------ setup
     def start(self):
@@ -165,10 +163,11 @@ class Playground:
         tree0 = ledger.AccountTree(D)
         tree0.set(0, self.l2["operator"][1], GENESIS_SATS, 0)
         g, gs = self.bridge.genesis(self.op, tree0, height=self.node.height())
-        self.broadcast(("bridge genesis" + (" (RISC Zero V)" if real else ""), g))
+        self.broadcast(("bridge genesis" + (" (RISC Zero)" if real else ""), g))
         self.op.coins.append(transactions.utxo_of(g, 2))
-        self.deposits, self.intents, self.settlements = [], [], []
-        self.prove_error, self.last_v = None, None
+        self.heads = [{"seq": 0, "txid": g.txid_hex, "tree": self.bridge.head.tree}]
+        self.deposits, self.intents, self.settlements, self.flows = [], [], [], []
+        self.prove_error, self.last_real = None, None
         self.refresh_batch()
 
     def cancel_proof(self):
@@ -315,7 +314,7 @@ class Playground:
                "seq": self.bridge.head.seq + 1}
         self.prove_error = None
         if not self.real:
-            self.finish(job, lambda gv, cs: self.bridge.verifier_tx(gv, cs, self.op.spk))
+            self.finish(job)
             self.deposits, self.intents = [], []
             self.refresh_batch()
             return
@@ -328,16 +327,15 @@ class Playground:
         threading.Thread(target=self.prove, args=(job,), daemon=True).start()
 
     def prove(self, job):
-        """Background thread: prove the batch with bridge-host, then build V's witness from the receipt."""
+        """Background thread: prove the batch with bridge-host, then build S's proof items from the receipt."""
         z, bid = zk(), job["bridge"].bid
-        c = bid + job["tr"].th()
         d = PROOFS / f"{bid.hex()[:8]}-{job['seq']}"
         try:
             d.mkdir(parents=True, exist_ok=True)
-            (d / "input.bin").write_bytes(ledger.encode([job["record"]]))
+            (d / "input.bin").write_bytes(ledger.encode(*job["record"]))
             if job.get("cancelled"):
                 return
-            job["proc"] = subprocess.Popen([str(z.rob.HOST), "prove", str(d / "input.bin"), str(d)],
+            job["proc"] = subprocess.Popen([str(HOST), "prove", str(d / "input.bin"), str(d)],
                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             out, _ = job["proc"].communicate()
             (d / "prove.log").write_text(out)
@@ -348,11 +346,11 @@ class Playground:
                                    + (out.strip().splitlines() or [""])[-1][:200])
             receipt = json.loads((d / "receipt.json").read_text())
             seal = (d / "seal.bin").read_bytes()
-            if receipt["journal"] != sha(c).hex():
-                raise RuntimeError("the receipt's journal is not this batch's PI")
+            if receipt["journal"] != ledger.pi_of(bid, job["tr"].th()).hex():
+                raise RuntimeError("the receipt's journal is not this batch's pi")
             gen, vscript, _ = z.vl.verifier(z.vl.BridgeStatement(receipt))
-            if z.vl.build_leaf(vscript, 1) != z.leaves[1]:
-                raise RuntimeError("the receipt's constants differ from the committed verify1 leaf")
+            if vscript != z.vscript:
+                raise RuntimeError("the receipt's constants differ from the verifier in the settle leaves")
             job["items"] = z.vl.g.build_witness(gen, receipt, seal)
             job["proved_in"] = time.time() - job["started"]
         except Exception as e:  # noqa: BLE001
@@ -366,21 +364,21 @@ class Playground:
                 self.try_finish()
 
     def try_finish(self):
-        """Broadcast a proven batch. A real V weighs ~308k WU, and two unconfirmed ones in one mempool cluster
-        exceed its 101 kvB limit, so the previous real V must confirm first."""
+        """Broadcast a proven batch. A real settlement weighs ~308k WU, and two unconfirmed ones (chained through
+        the head) exceed the mempool's 101 kvB cluster limit, so the previous one must confirm first."""
         job = self.proving
         if not job or job["status"] not in ("ready", "waiting"):
             return
-        prev = next((e for e in self.log if e["txid"] == self.last_v), None)
+        prev = next((e for e in self.log if e["txid"] == self.last_real), None)
         if prev and self.conf(prev, self.node.height()) == 0:
             job["status"] = "waiting"
             return
         try:
-            V = self.finish(job, lambda gv, cs: zk().rob.real_v(self.bridge, gv, cs, job["items"], self.op.spk))
+            S = self.finish(job, job["items"])
         except Exception as e:  # noqa: BLE001
             self.abort_proof(f"settlement failed: {e}")
             return
-        self.last_v = V.txid_hex
+        self.last_real = S.txid_hex
         self.proving = None
         self.refresh_batch()
 
@@ -393,30 +391,48 @@ class Playground:
         except UserError:
             self.refresh_batch(job["deposits"], job["intents"])
 
-    def finish(self, job, make_v):
-        """G_v -> V -> S as one package; S pays the withdrawals."""
-        br, op, tr = self.bridge, self.op, job["tr"]
+    def finish(self, job, proof=None):
+        """S: spends the head (proof in its witness; None: the stand-in's) and the deposits, pays the withdrawals."""
+        br, op, tr, h0 = self.bridge, self.op, job["tr"], self.bridge.head
         coins = list(op.coins)
         try:
-            gv, _ = br.vspk_funding_tx(op, zk().rob.GV_VALUE if self.real else GV_STANDIN)
-            V, _ = make_v(gv, [br.bid + tr.th()])
-            S, _, adv = br.settle_tx(tr, V, gv, 0, [d["utxo"] for d in job["deposits"]], [], op,
-                                     height=self.node.height(), mode="op", new_tree=job["new_tree"])
-            n = job["seq"]
-            self.broadcast((f"G_v: fund verifier #{n}", gv),
-                           (f"V: {'RISC Zero proof' if self.real else 'stand-in verifier'} #{n}", V),
-                           (f"settlement #{n}", S))
+            S, spent, adv = br.settle_tx(tr, [d["utxo"] for d in job["deposits"]], [], op, height=self.node.height(),
+                                         mode="op", new_tree=job["new_tree"], proof=proof)
+            self.broadcast((f"settlement #{job['seq']}", S))
         except Exception:
             op.coins = coins
             raise
-        op.coins += [transactions.utxo_of(gv, 1), transactions.utxo_of(V, 1), transactions.utxo_of(S, len(S.vout) - 1)]
+        op.coins.append(transactions.utxo_of(S, len(S.vout) - 1))
         br.advance(S, *adv)
+        self.heads.append({"seq": br.head.seq, "txid": S.txid_hex, "tree": br.head.tree})
         br.history.append(tr.da)
         b = job["batch"]
         self.settlements.append({"seq": br.head.seq, "txid": S.txid_hex, "weight": S.get_weight(),
                                  "ops": len(b.deposits) + len(b.transfers) + len(b.withdrawals),
                                  "proved_in": job.get("proved_in")})
-        return V
+        f = self.flow(job["seq"], (h0.seq, h0.utxo.value, h0.utxo.txid), job["deposits"], job["intents"], tr)
+        # S's other input and output: the Operator's fee coin, and its change
+        f["ins"].append({"kind": "fee", "label": "Operator fee coin", "value": spent[-1].nValue,
+                         "txid": f"{S.vin[-1].prevout.hash:064x}"})
+        for x in f["outs"]:
+            x["txid"] = S.txid_hex
+        f["outs"].append({"kind": "change", "label": "Change", "value": S.vout[-1].nValue, "txid": S.txid_hex})
+        f |= {"status": "settled", "txid": S.txid_hex, "weight": S.get_weight(),
+              "fee": sum(o.nValue for o in spent) - sum(o.nValue for o in S.vout)}
+        self.flows.append(f)
+        return S
+
+    def flow(self, seq, head, deposits, intents, tr):
+        """A batch as UTXOs: the head and the waiting deposits in; the new head and the payouts out."""
+        hseq, hval, htxid = head
+        who = {it["dest"]: it["frm"] for it in intents if it["kind"] == "withdraw"}
+        ins = [{"kind": "head", "label": f"Head #{hseq}", "value": hval, "txid": htxid}]
+        ins += [{"kind": "deposit", "label": f"Deposit · {d['who'].title()}", "value": d["utxo"].value,
+                 "txid": d["utxo"].txid} for d in deposits]
+        outs = [{"kind": "head", "label": f"Head #{seq}", "value": tr.new_value}]
+        outs += [{"kind": "payout", "label": f"Payout · {who.get(spk, '?').title()}", "value": a} for a, spk in tr.payouts]
+        return {"seq": seq, "ins": ins, "outs": outs, "transfers": sum(it["kind"] == "transfer" for it in intents),
+                "math": [hval, sum(d["utxo"].value for d in deposits), sum(a for a, _ in tr.payouts)]}
 
     # ------------------------------------------------------------------ state
     def conf(self, entry, tip):
@@ -448,11 +464,28 @@ class Playground:
                for e in self.log[::-1][:14]]
         head_tree = br.head.tree
         proj = self.batch[1]
+        by_txid = {e["txid"]: e for e in self.log}
+        heads = [(h, self.conf(by_txid[h["txid"]], tip)) for h in self.heads]
+        mined, mconf = next(((h, c) for h, c in reversed(heads) if c), heads[0])
+        unconfirmed = [h["seq"] for h, _ in heads if h["seq"] > mined["seq"]]
 
         def acct(tree, who):
             i = tree.by_pk.get(self.l2[who][1])
             return None if i is None or i not in tree.leaves else {"index": i, "balance": tree.leaves[i][1],
                                                                    "nonce": tree.leaves[i][2]}
+        def stages(who):
+            """The balance as of each stage, oldest first: mined head, unconfirmed settlements, the batch being
+            proven, the pending batch. The last one is what the user can spend now."""
+            b = lambda tree: (acct(tree, who) or {}).get("balance")  # noqa: E731
+            out = [{"key": "mined", "name": "Mined", "balance": b(mined["tree"]),
+                    "detail": f"head #{mined['seq']} · " + (f"{mconf} conf" if mconf else "not mined yet")},
+                   {"key": "mempool", "name": "In L1 settlement", "balance": b(head_tree),
+                    "detail": ", ".join(f"#{n}" for n in unconfirmed) + " · mempool" if unconfirmed else ""}]
+            if self.proving:
+                out.append({"key": "proving", "name": "Being proven", "balance": b(self.proving["new_tree"]),
+                            "detail": f"batch #{self.proving['seq']}"})
+            return out + [{"key": "pending", "name": "Off-chain only", "balance": b(proj), "detail": "next batch"}]
+
         users = {}
         for u in USERS:
             l1 = None
@@ -460,13 +493,31 @@ class Playground:
                 bal = node.cli("getbalances", wallet=u)["mine"]
                 l1 = {"address": self.wallets[u], "confirmed": sats(bal["trusted"]),
                       "pending": sats(bal["untrusted_pending"])}
-            users[u] = {"l1": l1, "l2": acct(head_tree, u), "l2_after": acct(proj, u)}
+            users[u] = {"l1": l1, "l2": acct(head_tree, u), "l2_after": acct(proj, u), "stages": stages(u)}
         pending = [{"kind": "deposit", "who": d["who"], "amount": d["utxo"].value,
                     "conf": self.conf(next(e for e in self.log if e["txid"] == d["utxo"].txid), tip)}
                    for d in self.deposits]
         pending += [{"kind": it["kind"], "who": it["frm"], "to": it.get("to"), "amount": it["amount"]}
                     for it in sorted(self.intents, key=lambda i: i["kind"] == "withdraw")]
         head_entry = next((e for e in self.log if e["txid"] == br.head.utxo.txid), None)
+
+        def with_conf(f):
+            f = copy.deepcopy(f)
+            for x in f["ins"] + f["outs"]:
+                if x.get("txid") in by_txid:
+                    x["conf"] = self.conf(by_txid[x["txid"]], tip)
+                if x["kind"] == "deposit" and f["status"] != "settled" and x.get("conf"):
+                    x["refund_in"] = max(0, DEP_R - x["conf"] + 1)   # CSV R from the deposit's confirmation
+            if f.get("txid"):
+                f["conf"] = self.conf(by_txid[f["txid"]], tip)
+            return f
+        flows = self.flows[-6:]
+        head = (br.head.seq, br.head.utxo.value, br.head.utxo.txid)
+        if self.proving:
+            j = self.proving
+            flows = flows + [self.flow(j["seq"], head, j["deposits"], j["intents"], j["tr"]) | {"status": j["status"]}]
+            head = (j["seq"], j["tr"].new_value, None)
+        flows = flows + [self.flow(head[0] + 1, head, self.deposits, self.intents, self.batch[2]) | {"status": "next"}]
         return {
             "chain": {"height": tip, "mempool": node.cli("getmempoolinfo")["size"], "blocks": blocks},
             "users": users,
@@ -485,6 +536,7 @@ class Playground:
                                              "ops": len(self.proving["deposits"]) + len(self.proving["intents"])},
                 "error": self.prove_error,
             },
+            "flows": [with_conf(f) for f in flows],
             "txs": txs,
         }
 
@@ -535,7 +587,7 @@ class Handler(BaseHTTPRequestHandler):
                 if body["amount"] <= 0:
                     raise UserError("amount must be positive")
             if name == "new_bridge" and body.get("real"):
-                zk()  # builds the verifier leaf (gsr anchor/compress, minutes on a cache miss) without holding the lock
+                zk()  # builds the verifier (gsr anchor/compress, minutes on a cache miss) without holding the lock
             with PG.lock:
                 ACTIONS[name](body)
             self.reply(200, {"ok": True})
