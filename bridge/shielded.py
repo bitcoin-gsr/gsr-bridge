@@ -387,6 +387,12 @@ def burn_request(bid, refund_pk, dest, amount, idx, partial, path, k, via_t, ppk
     return r
 
 
+def reclaim_root(pk):
+    """A certificate root for a forced burn's claim: one leaf, `<pk> OP_CHECKSIG`, so the claimant can take the 330-sat
+    certificate back (this bridge's CERT_ROOT would leave it to the cert leaves, which no step claim ever matches)."""
+    return c2tree(N_CERT, [("reclaim", bytes([0x20]) + pk + bytes([0xac]))]).merkle_root
+
+
 def parse_burn_request(r):
     dl = r[76]
     mode = r[334]
@@ -507,9 +513,12 @@ class Batch:
 
 
 def _pre(s, r_init):
-    """r_init's place in s's history: None (s's root) or (k, log path)."""
+    """r_init's place in s's history: None (s's root) or (k, log path); for a root outside it, a path that proves
+    nothing (inputs the programs must refuse, for the tests)."""
     if r_init == s.root_obj().hash():
         return None
+    if r_init not in s.epoch_of:
+        return 0, [ZERO] * DEPTH
     k = s.epoch_of[r_init]
     return k, s.log.path(k)
 
@@ -682,7 +691,7 @@ def encode(bid, st, old_value, seq, b, lows=None, auxs=None, burn_locs=None):
     out += u32(len(b.burns))
     for x, loc, low in zip(b.burns, blocs, blows):
         out += (u64(x.amount) + x.idx.to_bytes(2, "little") + x.partial.enc() + lp(x.dest) + b"".join(x.path) + u32(loc)
-                + pre_enc(_pre(st, x.partial.r_init) if st.in_history(x.partial.r_init) else (0, [ZERO] * DEPTH))
+                + pre_enc(_pre(st, x.partial.r_init))
                 + u32(low))
     out += u32(len(b.requests))
     for (op, bond, req, _), a in zip(b.requests, auxs):
@@ -785,6 +794,7 @@ class Held:
     rand: bytes = ZERO
     body: tuple = None           # a state's transaction (mode, nk_in, in_label, fee, coins, rand), for a no-op
     prev: object = None          # the state that transaction spent (Held), for a no-op
+    r_open: Root = None          # the opening of the root the transaction worked against, for a no-op
 
     @property
     def out_root(self):
@@ -832,6 +842,18 @@ class Step:
     rand: bytes
 
 
+def _spend(sp, key, touched):
+    """Insert key into the spent set; a key already there (a coin spent twice: an input the program refuses) gets
+    the leaf that holds it as its "low" leaf."""
+    if sp.holds(key):
+        low = sp.index[key]
+        touched.add(low)
+        return low
+    low, new = sp.insert(key)
+    touched.update((low, new))
+    return low
+
+
 def step_input(image, st, a, spent, step):
     """The step's program input against st's current root, and what it outputs: (raw, essence, partial, slots, new
     spent set, the out roots it verifies). spent: the spent set (IdxTree, not modified) of the state the step starts
@@ -859,7 +881,7 @@ def step_input(image, st, a, spent, step):
         p1 = base.partial
         out += bytes([MODE_NOOP]) + base.essence.enc() + p1.enc() + b"".join(base.path)
         out += bytes([tm]) + t_nk + t_in + u64(t_fee) + coins_enc(t_coins) + t_rand
-        r_t = st.root_at(p1.r_init)
+        r_t = base.r_open or st.root_at(p1.r_init)
         out += r_t.enc()
         if r_t.epoch < r.epoch:
             out += b"\x01" + st.roots[r_t.epoch] + b"".join(st.log.path(r_t.epoch))
@@ -878,17 +900,13 @@ def step_input(image, st, a, spent, step):
     ins_enc, touched, total = [], set(), bal0
     for i in step.ins:
         if isinstance(i, Mint):
-            key = coin_key(2, i.m, 0)
-            low, new = sp.insert(key)
-            touched.update((low, new))
+            low = _spend(sp, coin_key(2, i.m, 0), touched)
             ins_enc.append(b"\x03" + i.outpoint + u64(i.amount) + i.rand + u32(i.m) + b"".join(st.mint.path(i.m)) + u32(low))
             total += i.amount
             continue
         seen(i)
         f, loc = fin_enc(st, i.partial)
-        key = coin_key(1, loc, i.idx if i.kind == "coin" else FEE_IDX)
-        low, new = sp.insert(key)
-        touched.update((low, new))
+        low = _spend(sp, coin_key(1, loc, i.idx if i.kind == "coin" else FEE_IDX), touched)
         pe = pre_enc(_pre(st, i.partial.r_init))
         if i.kind == "coin":
             ins_enc.append(b"\x01" + u64(i.amount) + i.idx.to_bytes(2, "little") + i.partial.enc() + i.rand
@@ -899,7 +917,8 @@ def step_input(image, st, a, spent, step):
     lv, sib = spent.witness(touched)
     out += idx_leaves_enc(lv) + sibs_enc(sib) + u32(len(ins_enc)) + b"".join(ins_enc)
     out += step.nk_new + coins_enc(step.coins) + u64(step.fee) + step.rand
-    e = Essence(a, total - step.fee - sum(v for _, v in step.coins), step.nk_new, sp.root(), sp.count)
+    # (a negative balance only in inputs the program must refuse)
+    e = Essence(a, max(0, total - step.fee - sum(v for _, v in step.coins)), step.nk_new, sp.root(), sp.count)
     th = tx_hash(rh, mode, nk_in, in_label, e, step.fee, step.coins, step.rand)
     p = Partial(th, id16(nk_in), rh)
     slots = [ZERO] * (1 << OUT_DEPTH)

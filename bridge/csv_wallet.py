@@ -138,13 +138,16 @@ class Wallet:
         return self._prove(st, step, self.spent, ins, out_dir)
 
     def noop(self, st, out_dir=None):
-        """The current state's transaction is void in this history (its root was replaced) but its nullifier was
-        published: spend the state in no-op mode, back to the state that transaction spent."""
-        assert self.pending is None and self.state is not None and self.state.body is not None
-        prev = self.state.prev
-        step = S.Step(("noop", self.state), [], self.key(self.k + 1)[1], [], 0,
+        """The transaction in flight is void in this history (its root was replaced) but its nullifier was published,
+        so the state it spent is gone too: spend its new state in no-op mode, back to the state it spent. The no-op
+        spends with the in-flight state's key."""
+        pd = self.pending
+        assert pd is not None and pd["new"].body is not None and not st.in_history(pd["new"].partial.r_init)
+        self.k += 1
+        self.pending = None
+        step = S.Step(("noop", pd["new"]), [], self.key(self.k + 1)[1], [], 0,
                       sha(f"csv wallet {self.name} noop {self.k}".encode()))
-        spent = self.prev_spent if prev is not None else S.IdxTree()
+        spent = pd["spent_before"] if pd["new"].prev is not None else S.IdxTree()
         return self._prove(st, step, spent, [], out_dir)
 
     def _prove(self, st, step, spent, ins, out_dir):
@@ -167,7 +170,7 @@ class Wallet:
         mode = {"new": S.MODE_NEW, "state": S.MODE_STATE, "noop": S.MODE_NOOP}[kind]
         body = (mode, nk_in, in_label, step.fee, step.coins, step.rand)
         new = S.Held("state", p, slots, 0, essence=e, body=body if kind != "noop" else None,
-                      prev=base if kind == "state" else None)
+                      prev=base if kind == "state" else None, r_open=st.root_obj())
         coins = [S.Held("coin", p, slots, 2 + i, addr=a, amount=v, idx=i) for i, (a, v) in enumerate(step.coins)]
         fee = S.Held("fee", p, slots, 1, amount=step.fee) if step.fee else None
         self.pending = dict(new=new, sp=sp, ins=ins, spent_before=spent)
