@@ -14,13 +14,15 @@ standard policy):
   without a settlement, freeze_timeout; dave burns the coin from carol and a rescuer pays him from F (rescue).
   Users rebuild the module root from the mined transactions alone (the settlements' witnesses and inputs).
 
-  python3 bridge/zkproof/regtest_shielded.py
+  RAYON_NUM_THREADS=10 python3 bridge/zkproof/regtest_shielded.py
 
 Proofs are cached in bridge/zkproof/build/csv-proofs by input; node ports 29043/29044. Writes
-measurements/shielded_csv_regtest.json.
+measurements/shielded_csv_regtest.json, and the mined settlements in the wallet CLI's format to
+bridge/zkproof/build/regtest-shielded/chain.json.
 """
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -233,15 +235,21 @@ def main():
         gtx = net.node.cli("getrawtransaction", g.txid_hex, "2")
         blob = bytes.fromhex(gtx["vout"][1]["scriptPubKey"]["hex"])[3:]
         st = S.CsvState(blob[:32], blob[32:64])
+        chain = {"step_id": blob[:32].hex(), "vroot": blob[32:64].hex(), "settlements": []}
         for txid, resc in mined[1:]:
             deps, bonds, da, ben, value = chain_settlement(net, txid, resc)
             st = S.apply_da(st, bid, deps, bonds, da, ben, value)
+            chain["settlements"].append({"txid": txid, "bid": bid.hex(), "deps": [[o.hex(), a, x.hex()] for o, a, x in deps],
+                                         "bonds": bonds, "da": da.hex(), "beneficiary": ben.hex(), "value": value})
         assert st.root() == fz.tree.root(), "replay differs"
-        print("  replay from the chain rebuilds F' (module root and value)", flush=True)
+        (d / "chain.json").write_text(json.dumps(chain, indent=1) + "\n")
+        print(f"  replay from the chain rebuilds F' (module root and value); {d / 'chain.json'} for csv_wallet.py sync",
+              flush=True)
         steps = [dict(label=w.name, **s) for w in W.values() for s in w.stats]
         out = {"module": "shielded-csv", "image_ids": ids, "aggregation_image_id": AGG_ID.hex(),
                "verifier_bytes": {"settle": len(v_settle), "aggregate": len(v_agg)}, "transactions": live_runs.LOG,
-               "settlement_proofs": PROVED, "step_proofs": steps, "replay_ok": True, "network": "regtest"}
+               "settlement_proofs": PROVED, "step_proofs": steps, "replay_ok": True, "network": "regtest",
+               "prover": {"machine": "Apple M4 Pro, CPU", "rayon_threads": os.environ.get("RAYON_NUM_THREADS", "all")}}
         OUT.write_text(json.dumps(out, indent=1) + "\n")
         print(f"wrote {OUT}")
     finally:

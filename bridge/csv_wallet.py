@@ -17,10 +17,12 @@ root is in the replayed history.
   python3 bridge/csv_wallet.py <wallet.pkl> confirm
 
 chain.json: {"step_id", "vroot", "settlements": [{"bid", "deps": [[outpoint, amount, dep]], "bonds": [..], "da",
-"beneficiary", "value"}]} (hex), as the regtest lifecycle writes it from the mined settlements.
+"beneficiary", "value"}]} (hex), as the regtest lifecycle writes it from the mined settlements
+(bridge/zkproof/build/regtest-shielded/chain.json). `new` draws a random seed; the wallet file holds it.
 """
 import hashlib
 import json
+import os
 import pickle
 import subprocess
 import sys
@@ -61,8 +63,9 @@ class Wallet:
     """One account: nullifier keys sk_i = H(seed ‖ i) (A = the first key's x-only key), the current state label, the
     coins, fees and mints it holds, and the receipt of each step whose labels it holds (by out root)."""
 
-    def __init__(self, name, bid, image, prover="real"):
+    def __init__(self, name, bid, image, prover="real", seed=None):
         self.name, self.bid, self.image, self.prover = name, bid, image, prover
+        self.seed = seed             # 32 random bytes (the CLI); None derives everything from the name (tests only)
         self.k = 0
         self.A = self.key(0)[1]
         self.state = None            # Held "state" (None: no account yet)
@@ -75,12 +78,15 @@ class Wallet:
         self.n_addr = 0
         self.stats = []
 
+    def _derive(self, label):
+        return sha(self.seed + label.encode()) if self.seed else sha(f"csv wallet {self.name} {label}".encode())
+
     def key(self, i):
-        sk = sha(f"csv wallet {self.name} {i}".encode())
+        sk = self._derive(f"{i}")
         return sk, compute_xonly_pubkey(sk)[0]
 
     def address(self):
-        rand = sha(f"csv wallet {self.name} address {self.n_addr}".encode())
+        rand = self._derive(f"address {self.n_addr}")
         self.n_addr += 1
         a = S.address(self.A, rand)
         self.rands[a] = rand
@@ -134,7 +140,7 @@ class Wallet:
             ins += [m for m in self.mints if S.coin_key(2, m.m, 0) not in spent]
         base = ("new", self.A) if self.state is None else ("state", self.state)
         step = S.Step(base, ins, self.key(self.k + 1)[1], list(outs), fee,
-                      rand or sha(f"csv wallet {self.name} tx {self.k}".encode()))
+                      rand or self._derive(f"tx {self.k}"))
         return self._prove(st, step, self.spent, ins, out_dir)
 
     def noop(self, st, out_dir=None):
@@ -146,7 +152,7 @@ class Wallet:
         self.k += 1
         self.pending = None
         step = S.Step(("noop", pd["new"]), [], self.key(self.k + 1)[1], [], 0,
-                      sha(f"csv wallet {self.name} noop {self.k}".encode()))
+                      self._derive(f"noop {self.k}"))
         spent = pd["spent_before"] if pd["new"].prev is not None else S.IdxTree()
         return self._prove(st, step, spent, [], out_dir)
 
@@ -211,7 +217,7 @@ def main(argv):
         return 2
     path, cmd, args = Path(argv[1]), argv[2], argv[3:]
     if cmd == "new":
-        w = Wallet(args[0], bytes.fromhex(args[1]), bytes.fromhex(args[2]))
+        w = Wallet(args[0], bytes.fromhex(args[1]), bytes.fromhex(args[2]), seed=os.urandom(32))
         pickle.dump(w, path.open("wb"))
         print(json.dumps({"account": w.A.hex()}))
         return 0
