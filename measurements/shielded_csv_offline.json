@@ -106,31 +106,49 @@
    "budget": 140820000
   },
   {
-   "case": "S4 settlement (the operator burns its fees and bonds)",
+   "case": "V certifies bob's burn step; its change goes to bob",
    "expect": "pass",
    "got": "pass",
    "ok": true,
-   "weight": 4314,
-   "varops": 23785757,
-   "budget": 40340000
+   "weight": 1115,
+   "varops": 2652762,
+   "budget": 10650000
+  },
+  {
+   "case": "T: bob spends V's change into the forced burn request",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 616,
+   "varops": 0,
+   "budget": 0
+  },
+  {
+   "case": "S4 settlement (the operator burns its fees and bonds; bob's forced burn)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 7224,
+   "varops": 30094925,
+   "budget": 68440000
   },
   {
    "case": "NEG freeze_request before K blocks",
    "expect": "VERIFY",
    "got": "VERIFY",
    "ok": true,
-   "weight": 4166,
+   "weight": 4293,
    "varops": null,
-   "budget": 38360000
+   "budget": 39630000
   },
   {
    "case": "freeze_request after K blocks (407 B request)",
    "expect": "pass",
    "got": "pass",
    "ok": true,
-   "weight": 4166,
-   "varops": 5994393,
-   "budget": 38360000
+   "weight": 4293,
+   "varops": 6002201,
+   "budget": 39630000
   },
   {
    "case": "request refund after 2K blocks (the record's refund key)",
@@ -415,6 +433,18 @@
    "total": 50170
   },
   {
+   "check": "bob's forced burn via T (r_init leaf 2 of the log) is honoured and paid 15k",
+   "ok": true,
+   "got": [
+    "honoured",
+    "honoured"
+   ]
+  },
+  {
+   "check": "the same burn naming the wrong log index is rejected",
+   "ok": true
+  },
+  {
    "check": "the fork: two settlements of the same batch with different beneficiaries give different roots",
    "ok": true
   },
@@ -462,7 +492,7 @@
    "error": "key present"
   },
   {
-   "check": "guests (step 333c7be5, settle 2133f742) agree with the native programs on all 46 inputs",
+   "check": "guests (step 333c7be5, settle 2133f742) agree with the native programs on all 48 inputs",
    "ok": true,
    "bad": []
   }
@@ -560,41 +590,41 @@
   },
   {
    "input": "settle009.bin",
-   "bytes": 1560,
+   "bytes": 4564,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 621113,
-   "cycles_total": 1048576,
+   "cycles_user": 1917524,
+   "cycles_total": 2162688,
    "error": null
   },
   {
    "input": "settle010.bin",
-   "bytes": 984,
+   "bytes": 4427,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 550490,
-   "cycles_total": 1048576,
+   "cycles_user": 1904185,
+   "cycles_total": 2113536,
    "error": null
   },
   {
    "input": "settle011.bin",
-   "bytes": 984,
+   "bytes": 1021,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 550490,
+   "cycles_user": 545592,
    "cycles_total": 1048576,
    "error": null
   },
   {
    "input": "settle012.bin",
-   "bytes": 1058,
+   "bytes": 1021,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 546017,
+   "cycles_user": 545592,
    "cycles_total": 1048576,
    "error": null
   },
@@ -604,17 +634,17 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 548921,
+   "cycles_user": 547485,
    "cycles_total": 1048576,
    "error": null
   },
   {
    "input": "settle014.bin",
-   "bytes": 2231,
+   "bytes": 1058,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 717475,
+   "cycles_user": 551304,
    "cycles_total": 1048576,
    "error": null
   },
@@ -624,17 +654,27 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 717475,
+   "cycles_user": 734516,
    "cycles_total": 1048576,
    "error": null
   },
   {
    "input": "settle016.bin",
-   "bytes": 1597,
+   "bytes": 2231,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 617783,
+   "cycles_user": 734516,
+   "cycles_total": 1048576,
+   "error": null
+  },
+  {
+   "input": "settle017.bin",
+   "bytes": 1634,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 616218,
    "cycles_total": 1048576,
    "error": null
   },
@@ -830,6 +870,16 @@
   },
   {
    "input": "step019.bin",
+   "bytes": 2943,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 126594,
+   "cycles_total": 262144,
+   "error": null
+  },
+  {
+   "input": "step020.bin",
    "bytes": 6974,
    "native_ok": true,
    "guest_ok": true,
@@ -839,7 +889,7 @@
    "error": null
   },
   {
-   "input": "step020.bin",
+   "input": "step021.bin",
    "bytes": 3151,
    "native_ok": true,
    "guest_ok": true,
@@ -849,28 +899,18 @@
    "error": null
   },
   {
-   "input": "step021.bin",
+   "input": "step022.bin",
    "bytes": 2943,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 126645,
+   "cycles_user": 126696,
    "cycles_total": 262144,
    "error": null
   },
   {
-   "input": "step022.bin",
-   "bytes": 3151,
-   "native_ok": false,
-   "guest_ok": false,
-   "same": true,
-   "cycles_user": null,
-   "cycles_total": null,
-   "error": "root not in the history"
-  },
-  {
    "input": "step023.bin",
-   "bytes": 2903,
+   "bytes": 3151,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -880,6 +920,16 @@
   },
   {
    "input": "step024.bin",
+   "bytes": 2903,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "cycles_total": null,
+   "error": "root not in the history"
+  },
+  {
+   "input": "step025.bin",
    "bytes": 5698,
    "native_ok": false,
    "guest_ok": false,
@@ -889,32 +939,22 @@
    "error": "nullifier path"
   },
   {
-   "input": "step025.bin",
+   "input": "step026.bin",
    "bytes": 5698,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 198862,
-   "cycles_total": 262144,
-   "error": null
-  },
-  {
-   "input": "step026.bin",
-   "bytes": 3151,
-   "native_ok": true,
-   "guest_ok": true,
-   "same": true,
-   "cycles_user": 181511,
+   "cycles_user": 198811,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step027.bin",
-   "bytes": 2943,
+   "bytes": 3151,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 126594,
+   "cycles_user": 181511,
    "cycles_total": 262144,
    "error": null
   },
@@ -925,6 +965,16 @@
    "guest_ok": true,
    "same": true,
    "cycles_user": 126594,
+   "cycles_total": 262144,
+   "error": null
+  },
+  {
+   "input": "step029.bin",
+   "bytes": 2943,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 126645,
    "cycles_total": 262144,
    "error": null
   }

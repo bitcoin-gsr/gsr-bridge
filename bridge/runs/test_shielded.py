@@ -258,6 +258,7 @@ def main():
     nfCD, (coinCD,), _ = pay("carol", s2, [(Dv.address(), 20_000)], 500)
     Dv.receive(coinCD)
     nfAB, (coinAB,), _ = pay("alice", s2, [(S.burn_address(bid, alice_dest), 40_000)], 0)
+    nfBB, (coinBB,), _ = pay("bob", s2, [(S.burn_address(bid, bob_dest), 15_000)], 0)   # forced in batch 4
     a_pk = ws["alice"].pk
     rq = []
 
@@ -332,11 +333,36 @@ def main():
     total_op = Op.balance(s3)
     nfO, (coinO,), _ = pay("operator", s3, [(S.burn_address(bid, op_dest), total_op)], 0)
     ben4 = Op.address()
-    b4 = S.Batch(nullifiers=[nfO], burns=[S.BurnIn(total_op, 0, coinO.partial, op_dest, coinO.path)], beneficiary=ben4)
+    # bob forces a burn made against s2 (its root is leaf 2 of the log now), by a transaction T that spends V's change
+    pvb = transactions.Prover("bob's prover")
+    crb = S.reclaim_root(ws["bob"].pk)
+    hb = sha(STEP + S.journal(STEP, coinBB.out_root))
+    r_bb = S.burn_request(bid, ws["bob"].pk, bob_dest, 15_000, 0, coinBB.partial, coinBB.path, s3.epoch_of[coinBB.partial.r_init],
+                          0, pvb.pk, 0, crb)
+    gvb, _ = pvb.funding_tx(ws["bob"], 8_000)
+    Vb, Vbs = pvb.verifier_tx(gvb, [(hb, crb)], ws["bob"].spk)
+    add("V certifies bob's burn step; its change goes to bob", Vb, Vbs)
+    cv = utxo_of(Vb, 1)
+    Tb = transactions.mk([(cv, 0xffffffff)], [(covenants.REQ_MIN, covenants.req_spk(r_bb)), (0, ws["bob"].spk)])
+    transactions.finalize(Tb, [cv.txout()], ws["bob"], 0, 1.0, lambda t: None)
+    add("T: bob spends V's change into the forced burn request", Tb, [cv.txout()])
+    tnb, _, _ = bridge.request_raw_tx(ws["bob"], S.nullify_request(bid, ws["bob"].pk, *nfBB), covenants.REQ_MIN)
+    ru4 = [utxo_of(tnb, 0), utxo_of(Tb, 0)]
+    b4 = S.Batch(nullifiers=[nfO], burns=[S.BurnIn(total_op, 0, coinO.partial, op_dest, coinO.path)],
+                 requests=[(ru4[0].outpoint36, ru4[0].value, S.nullify_request(bid, ws["bob"].pk, *nfBB), None),
+                           (ru4[1].outpoint36, ru4[1].value, r_bb, (nowit(Tb), nowit(Vb), nowit(gvb)))], beneficiary=ben4)
     s4, tr4 = S.run_program(bid, s3, bridge.head.utxo.value, bridge.head.seq, b4)
     check("the operator's fees (2k) and bonds come out as one burn", total_op == 2_000 + sum(u.value for u in rus)
-          and tr4.payouts == [(total_op, op_dest)], total=total_op)
-    settle(tr4, [], [], "sponsor", "op", s4, 120, "S4 settlement (the operator burns its fees and bonds)")
+          and tr4.payouts[0] == (total_op, op_dest), total=total_op)
+    check("bob's forced burn via T (r_init leaf 2 of the log) is honoured and paid 15k",
+          tr4.request_results == ["honoured", "honoured"] and tr4.payouts[1] == (15_000, bob_dest), got=tr4.request_results)
+    r_bad_k = r_bb[:330] + S.u32(1) + r_bb[334:]
+    check("the same burn naming the wrong log index is rejected", S.run_program(bid, s3, bridge.head.utxo.value,
+          bridge.head.seq, S.replace(b4, requests=[b4.requests[0], (b4.requests[1][0], b4.requests[1][1], r_bad_k,
+                                                                      b4.requests[1][3])]))[1].request_results
+          == ["honoured", "rejected"])
+    settle(tr4, [], ru4, "sponsor", "op", s4, 120, "S4 settlement (the operator burns its fees and bonds; bob's forced burn)",
+           bonds=[u.value for u in ru4])
 
     # ---- a reorg voids dave's transaction: the no-op
     vA = bridge.head.utxo.value
