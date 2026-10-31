@@ -165,6 +165,7 @@ def main():
     ledger.run_program = run_program
     transactions.Bridge.proof_items = proof_items
     live_runs.mass_exit, live_runs.Network.send = mass_exit, send
+    live_runs.RESCUE = False                  # Bridge A's rescues carry stand-in proofs
     live_runs.SCRATCH = LIVE
     live_runs.HERE = LIVE / "bridge"           # scenario_regtest writes HERE.parent / measurements/live_regtest.json
     (LIVE / "measurements").mkdir(parents=True, exist_ok=True)

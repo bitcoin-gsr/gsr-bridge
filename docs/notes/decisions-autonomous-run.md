@@ -188,8 +188,27 @@ and the refresh commit with this section. Branch `privacy` (from `scale`): the n
 - Proving stays the bound.
 
 **Open, in order of value.**
-1. A regtest run of rescue and rescue_shared, and the lifecycle with real proofs of the current guest.
+1. The lifecycle with real proofs of the current guest, rescues included (section 10 ran them with the stand-in).
 2. Notes v2: user-proven join-splits, so the operator sees no openings.
 3. A prover-side cut: GLV for the signature MSM, or a cheaper hash in the guest.
 4. The Intmax2-style module's balance-proof spec.
 5. Rebuilding `scalability.py` on the Q12 guest.
+
+## 10. After the run: rescue on regtest
+
+Asked for after the run. Bridge A of `live_runs.py regtest` (gsr-net binary, standard policy, stand-in proofs) now
+rescues before its Script exits (`measurements/live_regtest.json`, `A_rescue`):
+
+| Step | WU | Result |
+|---|---:|---|
+| `rescue`: bob leaves and tips the prover, who withdraws the tip | 2,059 | mined |
+| G_v, V (2 certificates), `rescue_shared` for carol, `rescue_shared` for the creator from F' | 616, 1,434, 3,288, 3,288 | all four in one block |
+| mallory's Script exit lands before a proven rescue of alice | 2,114 | mined |
+| that rescue rebuilt on the new F with the old proof | 1,854 | rejected, `OP_NUMEQUALVERIFY` |
+| re-proven on the new F | 1,854 | mined |
+
+- **The watcher's view.** The rescues' DA is read back from the node (the F input's witness, located by the leaf
+  script) and replayed after the DA up to the freeze; the root matches.
+- **Real proofs.** `zkproof/regtest_all_runs.py` turns the rescues off (`live_runs.RESCUE = False`): the stand-in
+  proofs would not pass its real verifier leaves. Rescuing with real proofs needs the rescue batch proven and, for
+  `rescue_shared`, an aggregation receipt; that is item 1 above.

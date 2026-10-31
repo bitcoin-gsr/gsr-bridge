@@ -85,7 +85,8 @@ number of provers follows the sustained transfer rate, not the number of account
 - **Exits without a prover** are bound by L1: a Script exit is 2,753 WU, about 1,450 per block, so 1M accounts need
   about five days of full blocks to leave. With a prover, `rescue` (SPEC §7.4) takes 175 WU per exit: ≈ 48 blocks.
 - **Real proofs.** Q13's V ran with real proofs (two small settlements and their aggregation, proven on CPU); a
-  regtest rerun of the whole lifecycle with real proofs of the current guest is still to do.
+  regtest rerun of the whole lifecycle with real proofs of the current guest is still to do. `rescue` and
+  `rescue_shared` were mined on regtest with the stand-in verifier.
 - **Measurement files refreshed on 2026-10-31:** `cost_model`, `zkproof_v`, `shared_verifier`, `amortization` and
   `rescue`. An empty settlement is now 310,066 WU (309,820 on `main`): the settle leaf grew by 232 B with the
   256-item caps and the Q13 config.
@@ -94,4 +95,5 @@ number of provers follows the sustained transfer rate, not the number of account
   `guest_cycles.json` and `compact_rollup.json`; only its proving seconds per segment are still read.
 
 **Tests on `scale`:** offline suite 89 consensus cases (62 on `main`) and 6 program checks, difftest 55/55, regtest
-lifecycle with DA replay from chain data.
+lifecycle with DA replay from chain data, including `rescue`, `rescue_shared` and a stale rescue rejected after a
+Script exit.

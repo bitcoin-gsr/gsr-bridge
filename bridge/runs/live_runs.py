@@ -19,14 +19,17 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bridge/
+import accounts  # noqa: E402
 import covenants  # noqa: E402
 import ledger  # noqa: E402
+import peg  # noqa: E402
 import transactions  # noqa: E402
 from gsrlib import (BUILD, COIN, GSRNET, GSRNET_WALLET, HERE, Regtest, fund, measure_tx, p2tr_key_spk, sha)  # noqa: E402
 from test_framework.key import sign_schnorr  # noqa: E402
 
 SCRATCH = BUILD / "live"
 LOG = []
+RESCUE = True   # Bridge A's rescues use stand-in proofs; zkproof/regtest_all_runs.py turns them off
 
 
 def l2(n):
@@ -143,13 +146,106 @@ def lifecycle(net, D=8, prefix="A"):
     return ws, bridge, (A, Bk, C, OPB), (head_before, tr1, t1, du1, du2), (rf, rfs)
 
 
+def rescues(net, ws, bridge, fz, das):
+    """Rescue on Bridge A's frozen pool (SPEC §7.4), mined:
+      * `rescue` with its own verifier: bob leaves and tips the prover 2,000, who withdraws it;
+      * one shared verifier V certifies two lone `rescue_shared` exits (carol, then the creator); G_v, V and both
+        rescues confirm in one block, the second spending the first's F';
+      * mallory's Script exit lands before a proven rescue of alice: rebuilt on the new F, the old proof fails; the
+        re-proven rescue passes.
+    The rescues' DA is read back from the node and replayed onto das (the DA up to the freeze)."""
+    bid, D = bridge.bid, bridge.D
+    sk_of = {l2(n)[1]: l2(n)[0] for n in OWNERS + ["rescuer"]}
+    R = l2("rescuer")
+    ws["prover"] = transactions.Wallet("L1 prover")
+    net.fund_wallet(ws["prover"], 2, 1_000_000)
+    net.fund_wallet(ws["sponsor"], 4, 1_000_000)
+    net.mine(1)
+    idx = {n: fz.tree.by_pk[l2(n)[1]] for n in ("alice", "bob", "carol", "creator", "mallory")}
+    leaves = accounts.f_info(bid, fz.tree.root()[0], D).leaves
+
+    def wd(t, i, amt, n, dest=None):
+        pk = t.leaves[i][0]
+        dest = dest or bytes(p2tr_key_spk(pk))
+        return i, amt, dest, n, sign_schnorr(sk_of[pk], ledger.withdraw_msg(bid, i, amt, dest, n), aux=bytes(32))
+
+    def leave(t, i):
+        _, bal, n = t.leaves[i]
+        return ledger.Batch(beneficiary=R[1], withdrawals=[wd(t, i, bal, n)])
+
+    def prove(t, value, b):
+        return ledger.run_program(bid, t, value, covenants.RESCUE_SEQ, b)
+
+    def chain_da(tx):
+        """A watcher's view: the DA item of a rescue's F input, from the confirmed transaction."""
+        w = [bytes.fromhex(x) for x in net.node.cli("getrawtransaction", tx.txid_hex, "1")["vin"][0]["txinwitness"]]
+        if w[-2] == bytes(leaves["rescue"].script):
+            return w[-8]
+        assert w[-2] == bytes(leaves["rescue_shared"].script)
+        return w[0]
+
+    # rescue with its own verifier (stand-in): bob tips the prover, both leave
+    t, ib = fz.tree, idx["bob"]
+    pk, bal, n = t.leaves[ib]
+    b1 = ledger.Batch(beneficiary=R[1])
+    b1.transfers.append((ib, R[1], 2_000, n, sign_schnorr(sk_of[pk], ledger.transfer_msg(bid, ib, R[1], 2_000, n), aux=bytes(32))))
+    tmp = t.copy()
+    ledger.credit(tmp, R[1], 2_000)
+    b1.withdrawals += [wd(t, ib, bal - 2_000, n + 1), wd(tmp, tmp.by_pk[R[1]], 2_000, 0, bytes(ws["sponsor"].spk))]
+    t1, tr1 = prove(t, fz.utxos[(D, 0)].value, b1)
+    X1, X1s = transactions.rescue_tx(fz, tr1, ws["sponsor"])
+    net.send("A rescue: bob leaves and tips the prover 2,000, who withdraws it; own verifier, F' keeps the rest", X1, X1s,
+             da_bytes=len(tr1.da))
+    transactions.apply_rescue(fz, X1, t1)
+
+    # one V certifies two lone rescues; G_v, V and both rescue_shared spends land in one block
+    t2, tr2 = prove(fz.tree, fz.utxos[(D, 0)].value, leave(fz.tree, idx["carol"]))
+    t3, tr3 = prove(t2, tr2.new_value, leave(t2, idx["creator"]))
+    pv = transactions.Prover("rescue prover A")
+    claims = [(covenants.claim(peg.pi_of(bid, tr.th())), covenants.CERT_ROOT) for tr in (tr2, tr3)]
+    gv, gvs = pv.funding_tx(ws["prover"], 50_000)
+    net.send("A G_v funds the shared verifier output", gv, gvs, mine=False)
+    V, Vs = pv.verifier_tx(gv, claims, ws["prover"].spk)
+    net.send("A V certifies the next two rescues of the pool (stand-in verifier)", V, Vs, mine=False)
+    X2, X2s = transactions.rescue_tx(fz, tr2, ws["sponsor"], cert=(V, gv, 0, pv.pk), config=bridge.config)
+    net.send("A rescue_shared: carol leaves alone with V's first certificate", X2, X2s, mine=False, da_bytes=len(tr2.da))
+    transactions.apply_rescue(fz, X2, t2)
+    X3, X3s = transactions.rescue_tx(fz, tr3, ws["sponsor"], cert=(V, gv, 1, pv.pk), config=bridge.config)
+    net.send("A rescue_shared: the creator leaves alone from F' with the second certificate", X3, X3s, da_bytes=len(tr3.da))
+    transactions.apply_rescue(fz, X3, t3)
+    heights = {net.node.wait_conf(x.txid_hex) for x in (gv, V, X2, X3)}
+    assert len(heights) == 1, heights
+
+    # a watcher rebuilds the pool's state from the chain: DA up to the freeze, then the rescues' DA
+    rebuilt = ledger.replay_da(D, das + [chain_da(x) for x in (X1, X2, X3)])
+    assert rebuilt.root() == t3.root(), "rescue DA replay mismatch"
+
+    # a Script exit lands first: the pending rescue's proof is stale on the new F
+    ia = idx["alice"]
+    b4 = ledger.Batch(beneficiary=R[1], withdrawals=[wd(fz.tree, ia, 100_000, fz.tree.leaves[ia][2])])
+    _, tr4 = prove(fz.tree, fz.utxos[(D, 0)].value, b4)
+    E, Es, res = owner_exit(fz, idx["mallory"])
+    net.send("A mallory's Script exit lands before a proven rescue of alice", E, Es)
+    transactions.apply_exit(fz, E, res)
+    X4e, X4es = transactions.rescue_tx(fz, tr4, ws["sponsor"])
+    stale = net.send("A rescue rebuilt on the new F with the proof made before the exit (stale)", X4e, X4es,
+                     expect_ok=False, give_back=ws["sponsor"])
+    t4, tr4 = prove(fz.tree, fz.utxos[(D, 0)].value, b4)
+    X4, X4s = transactions.rescue_tx(fz, tr4, ws["sponsor"])
+    net.send("A rescue re-proven on the new F: alice withdraws 100,000 and keeps the rest", X4, X4s, da_bytes=len(tr4.da))
+    transactions.apply_rescue(fz, X4, t4)
+    return {"rescue_WU": X1.get_weight(), "V_WU": V.get_weight(), "rescue_shared_WU": [X2.get_weight(), X3.get_weight()],
+            "v_and_rescue_shared_height": heights.pop(), "da_replay_from_chain_matches": True,
+            "stale_rescue_reject": stale["reject"], "rescue_reproven_WU": X4.get_weight()}
+
+
 def scenario_regtest():
     rt = Regtest(SCRATCH / "regtest", rpcport=28443, port=28444)
     rt.start()
     net = Network(rt, rt.wallet, rt.mine)
     out = {}
     try:
-        print("== Bridge A: lifecycle, fallback settlement, operator disappears, freeze_timeout, mass exit")
+        print("== Bridge A: lifecycle, fallback settlement, operator disappears, freeze_timeout, rescue, exits")
         ws, bridge, keys, s1ctx, refund = lifecycle(net, D=8, prefix="A")
         A, Bk, C, OPB = keys
         # forced request by carol, processed by a third party via settle_any T_op blocks after S1 (CSV on the head)
@@ -185,9 +281,11 @@ def scenario_regtest():
         assert rebuilt.root() == bridge.head.tree.root(), "DA replay mismatch"
         out["A_da_replay_root_matches"] = True
         fz = transactions.FrozenPool(bridge.bid, rebuilt, {(bridge.D, 0): transactions.utxo_of(FZ, 0)})
-        # exits: every owner signs; the fee comes out of the balance, so nobody needs an L1 coin
+        if RESCUE:
+            out["A_rescue"] = rescues(net, ws, bridge, fz, [bridge.genesis_da, s1ctx[1].da, tr2.da])
+        # exits: every owner left signs; the fee comes out of the balance, so nobody needs an L1 coin
         ia_final = fz.tree.by_pk[A[1]]
-        for idx in sorted(fz.tree.leaves):
+        for idx in sorted(i for i in fz.tree.leaves if fz.tree.leaves[i][1]):
             if idx == ia_final:
                 E, Es, res = transactions.exit_tx(fz, idx, A[0], bytes(ws["alice"].spk), 1_000)
                 net.send(f"A exit: alice exits {fz.tree.leaves[idx][1]} to her L1 wallet, fee from balance", E, Es)

@@ -406,6 +406,8 @@ the latest frozen output (G2). Until 2026-10-30 a second, signature-free `exit` 
   a Merkle path and a signature per Script exit.
   - A lone leaver pays 308,492 WU with `rescue` and the real verifier.
   - With `rescue_shared` and a V of 32 claims, the same exit is 3,290 WU plus 1/32 of V: 13,220 WU (*derived*).
+- Regtest (`live_runs.py regtest`, Bridge A, stand-in proofs): a `rescue`, then V and two `rescue_shared` in one
+  block, then a rescue made stale by a Script exit (rejected) and re-proven (mined).
 
 ## 8. Data availability (B6, D1–D3)
 
