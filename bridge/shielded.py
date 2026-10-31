@@ -296,6 +296,7 @@ class CsvState:
         self.step_id, self.vroot, self.value = step_id, vroot, value
         self.roots = []                  # the root at each earlier epoch (the log's leaves)
         self.epoch_of, self.openings = {}, {}
+        self.mints = []                  # (outpoint36, amount, address) of each mint leaf, for wallets to scan
 
     def root_obj(self):
         return Root(self.bid, self.epoch, self.nf.root(), self.nf.count, self.log.root(), self.mint.root(),
@@ -319,6 +320,11 @@ class CsvState:
     def in_history(self, r):
         return r == self.root_obj().hash() or r in self.epoch_of
 
+    def add_mint(self, outpoint, amount, addr):
+        self.mint.set(self.mint_count, mint_leaf(outpoint, amount, addr))
+        self.mints.append((outpoint, amount, addr))
+        self.mint_count += 1
+
     def root_at(self, h):
         """The opening of a root of the history (a no-op proof needs its epoch)."""
         return self.root_obj() if h == self.root_obj().hash() else self.openings[h]
@@ -327,7 +333,7 @@ class CsvState:
         s = CsvState.__new__(CsvState)
         s.__dict__.update(self.__dict__)
         s.nf, s.burn, s.log, s.mint = self.nf.copy(), self.burn.copy(), self.log.copy(), self.mint.copy()
-        s.roots, s.epoch_of, s.openings = list(self.roots), dict(self.epoch_of), dict(self.openings)
+        s.roots, s.epoch_of, s.openings, s.mints = list(self.roots), dict(self.epoch_of), dict(self.openings), list(self.mints)
         return s
 
 
@@ -530,8 +536,7 @@ def plan(bid, st, b):
         nfs.append((id16(p), c))
     dsum = 0
     for op, amount, dep in b.deposits:
-        s.mint.set(s.mint_count, mint_leaf(op, amount, dep[32:64]))
-        s.mint_count += 1
+        s.add_mint(op, amount, dep[32:64])
         dsum += amount
     for x in b.burns:
         if x.amount < DUST or len(x.dest) > 34 or not standard_dest(x.dest):
@@ -571,8 +576,7 @@ def plan(bid, st, b):
         honoured.append(ok)
         auxs.append(aux)
     if rsum:
-        s.mint.set(s.mint_count, mint_leaf(bytes(36), rsum, b.beneficiary))
-        s.mint_count += 1
+        s.add_mint(bytes(36), rsum, b.beneficiary)
     s.advance(bid, old)
     wd_total = sum(a for a, _ in wds)
     s.value = st.value + dsum + rsum - wd_total
@@ -739,11 +743,9 @@ def apply_da(s, bid, deps, bonds, da, beneficiary, value):
     for i, c in nfs:
         s.nf.insert(pad(i), c, beneficiary)
     for op, amount, dep in deps:
-        s.mint.set(s.mint_count, mint_leaf(op, amount, dep[32:64]))
-        s.mint_count += 1
+        s.add_mint(op, amount, dep[32:64])
     if sum(bonds):
-        s.mint.set(s.mint_count, mint_leaf(bytes(36), sum(bonds), beneficiary))
-        s.mint_count += 1
+        s.add_mint(bytes(36), sum(bonds), beneficiary)
     for loc, idx in burned:
         s.burn.insert(coin_key(1, loc, idx))
     s.advance(bid, old)
