@@ -52,15 +52,15 @@ wallets stay, off-chain balances start over, and the old bridge's head stays on 
 
 `server.py` drives the same calls as `bridge/runs/live_runs.py` (`lifecycle`):
 
-- the bridge is `transactions.Bridge(D=8, T_op=144, T_freeze=1008, K=144)`. The Operator's L1 coins are a
+- the bridge is `transactions.Bridge(T_op=144, K=144)` over an account tree of depth 8. The Operator's L1 coins are a
   `transactions.Wallet` that pays for genesis and the settlement sponsor input;
-- a deposit is `ledger.make_dep` (R = 144) paid to `covenants.dep_spk` from the user's bitcoind wallet;
+- a deposit is `transactions.make_dep` (R = 144) paid to `covenants.dep_spk` from the user's bitcoind wallet;
 - L2 keys are `covenants.key("L2 alice")` etc. The page plays both users' wallets. Transfers and withdrawals are kept as
   intents and signed in program order (deposits, transfers, withdrawals) against the projected tree. Each one is
   checked by running the whole batch through `ledger.run_program` before it is accepted, so an overdraft or a dust
   balance is refused at once;
 - settlement is `settle_tx(mode="op")`, checked with `testmempoolaccept`, then broadcast; then `Bridge.advance`. The
-  prover input is `ledger.encode(bid, tree, old_value, seq, batch)`, as in `zkproof/regtest_all_runs.py`;
+  prover input is `ledger.encode(bid, tree, old_value, seq, batch)`, as in `zkproof/regtest_one_batch.py`;
 - the RISC Zero path imports `bridge/zkproof/verifier_leaf.py` on first use (not `regtest_one_batch` or `live_runs`).
 
-Not exposed: forced withdrawal requests, deposit refunds, `settle_any`, freezing and exits (see `bridge/runs/live_runs.py`).
+Not exposed: forced withdrawal requests, deposit refunds, `settle_any` and `settle_forced` (see `bridge/runs/live_runs.py`).

@@ -11,11 +11,11 @@ leaves of the bridge's account tree, keyed by each party's L2 key. The Operator 
 and withdrawals into a batch, runs ledger.run_program and settles with one transaction S, as live_runs.py does:
 S spends the head, with the proof in the head input's witness, and the waiting deposits, and pays the withdrawals.
 
-The verifier is part of the head's settle leaves (covenants.use_verifier), so it is fixed per bridge:
-  - stand-in: the leaf checks an oracle signature over PI (ledger.prove); settlement is instant;
+The verifier is part of the head's settle leaves (covenants.use_side_system), so it is fixed per bridge:
+  - stand-in: the leaf checks an oracle signature over PI (transactions.prove); settlement is instant;
   - RISC Zero: the leaves embed the compressed verifier of the current guest image (verifier_leaf.real_verifier).
     Settling proves the batch with bridge-host in a background thread (half a minute to a few minutes of full CPU)
-    and puts the receipt's witness items into S, as zkproof/regtest_all_runs.py does. Users keep transacting
+    and puts the receipt's witness items into S, as zkproof/regtest_one_batch.py does. Users keep transacting
     meanwhile; their actions go into the next batch, which builds on the batch being proven.
 """
 import argparse
@@ -53,7 +53,7 @@ FUND_SATS = 1_000_000
 OP_COINS, OP_COIN_SATS = 10, 1_000_000
 GENESIS_SATS = 10_000          # the Operator's own account; a head needs a non-dust value
 DEP_R = 144                    # deposit refund delay (blocks)
-D, T_OP, T_FREEZE, K = 8, 144, 1008, 144
+D, T_OP, K = 8, 144, 144
 HOST = BRIDGE / "zkproof/target/release/bridge-host"
 
 
@@ -78,7 +78,7 @@ def zk():
 
 def use_verifier(real):
     """Build the head's settle leaves (and the deposit leaves, which embed them) around the verifier."""
-    covenants.use_verifier(zk().vscript if real else None)
+    covenants.use_side_system(ledger.REQ_LEN, zk().vscript if real else None)
 
 
 class Node(Regtest):
@@ -159,13 +159,14 @@ class Playground:
         use_verifier(real)
         self.cancel_proof()
         self.real = real
-        self.bridge = transactions.Bridge(D, T_op=T_OP, T_freeze=T_FREEZE, K=K, operator_label="operator wallet-ui")
+        self.bridge = transactions.Bridge(T_op=T_OP, K=K, operator_label="operator wallet-ui")
         tree0 = ledger.AccountTree(D)
         tree0.set(0, self.l2["operator"][1], GENESIS_SATS, 0)
-        g, gs = self.bridge.genesis(self.op, tree0, height=self.node.height())
+        g, gs = self.bridge.genesis(self.op, tree0.root()[0], tree0.total(), ledger.leaves_blob(tree0),
+                                    height=self.node.height(), side=tree0)
         self.broadcast(("bridge genesis" + (" (RISC Zero)" if real else ""), g))
         self.op.coins.append(transactions.utxo_of(g, 2))
-        self.heads = [{"seq": 0, "txid": g.txid_hex, "tree": self.bridge.head.tree}]
+        self.heads = [{"seq": 0, "txid": g.txid_hex, "tree": self.bridge.head.side}]
         self.deposits, self.intents, self.settlements, self.flows = [], [], [], []
         self.prove_error, self.last_real = None, None
         self.refresh_batch()
@@ -233,7 +234,7 @@ class Playground:
         if self.proving:
             return self.proving["new_tree"], self.proving["tr"].new_value, self.bridge.head.seq + 1
         h = self.bridge.head
-        return h.tree, h.utxo.value, h.seq
+        return h.side, h.utxo.value, h.seq
 
     def signed_batch(self, deposits, intents):
         """Sign the intents in program order (deposits, transfers, withdrawals) and run the batch.
@@ -286,7 +287,7 @@ class Playground:
         if len(self.deposits) >= covenants.DMAX:
             raise UserError(f"a batch holds at most {covenants.DMAX} deposits: settle first")
         pk = self.l2[who][1]
-        dep = ledger.make_dep(self.bridge.bid, pk, pk, DEP_R)
+        dep = transactions.make_dep(self.bridge.bid, pk, pk, DEP_R)
         spk = covenants.dep_spk(dep)
         txid, vout, val = fund(self.node, spk, amount, who)
         self.record(f"deposit {who.title()}", txid)
@@ -319,7 +320,7 @@ class Playground:
             self.refresh_batch()
             return
         h = self.bridge.head
-        job |= {"record": (self.bridge.bid, h.tree.copy(), h.utxo.value, h.seq, copy.deepcopy(batch)),
+        job |= {"record": (self.bridge.bid, h.side.copy(), h.utxo.value, h.seq, copy.deepcopy(batch)),
                 "bridge": self.bridge, "started": time.time(), "status": "proving"}
         self.proving = job
         self.deposits, self.intents = [], []
@@ -346,7 +347,7 @@ class Playground:
                                    + (out.strip().splitlines() or [""])[-1][:200])
             receipt = json.loads((d / "receipt.json").read_text())
             seal = (d / "seal.bin").read_bytes()
-            if receipt["journal"] != ledger.pi_of(bid, job["tr"].th()).hex():
+            if receipt["journal"] != transactions.pi_of(bid, job["tr"].th()).hex():
                 raise RuntimeError("the receipt's journal is not this batch's pi")
             gen, vscript, _ = z.vl.verifier(z.vl.BridgeStatement(receipt))
             if vscript != z.vscript:
@@ -397,15 +398,14 @@ class Playground:
         coins = list(op.coins)
         try:
             S, spent, adv = br.settle_tx(tr, [d["utxo"] for d in job["deposits"]], [], op, height=self.node.height(),
-                                         mode="op", new_tree=job["new_tree"], proof=proof)
+                                         mode="op", side=job["new_tree"], proof=proof)
             self.broadcast((f"settlement #{job['seq']}", S))
         except Exception:
             op.coins = coins
             raise
         op.coins.append(transactions.utxo_of(S, len(S.vout) - 1))
         br.advance(S, *adv)
-        self.heads.append({"seq": br.head.seq, "txid": S.txid_hex, "tree": br.head.tree})
-        br.history.append(tr.da)
+        self.heads.append({"seq": br.head.seq, "txid": S.txid_hex, "tree": br.head.side})
         b = job["batch"]
         self.settlements.append({"seq": br.head.seq, "txid": S.txid_hex, "weight": S.get_weight(),
                                  "ops": len(b.deposits) + len(b.transfers) + len(b.withdrawals),
@@ -462,7 +462,7 @@ class Playground:
                           {"labels": [n if c == 1 else f"{n} ×{c}" for n, c in names.items()]})
         txs = [{"label": e["label"], "txid": e["txid"], "weight": e["weight"], "conf": self.conf(e, tip)}
                for e in self.log[::-1][:14]]
-        head_tree = br.head.tree
+        head_tree = br.head.side
         proj = self.batch[1]
         by_txid = {e["txid"]: e for e in self.log}
         heads = [(h, self.conf(by_txid[h["txid"]], tip)) for h in self.heads]
