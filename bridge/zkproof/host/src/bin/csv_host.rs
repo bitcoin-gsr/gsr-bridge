@@ -66,7 +66,8 @@ fn exec(settle: bool, path: &str) -> Result<()> {
     let j = &s.journal.as_ref().context("no journal")?.bytes;
     println!(
         "{}",
-        serde_json::json!({"journal": hex::encode(j), "cycles_user": s.user_cycles, "cycles_total": s.total_cycles,
+        serde_json::json!({"journal": hex::encode(j), "cycles_user": s.user_cycles, "cycles_paging": s.paging_cycles,
+                           "cycles_reserved": s.reserved_cycles, "cycles_total": s.total_cycles,
                            "segments": s.segments.len(), "assumptions": cl.len()})
     );
     Ok(())

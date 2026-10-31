@@ -42,7 +42,7 @@ def exec_(kind, raw):
     p.write_bytes(raw)
     out = subprocess.run([str(HOST), f"exec-{kind}", str(p)], capture_output=True, text=True, check=True).stdout
     g = json.loads(out.strip().splitlines()[-1])
-    return {k: g[k] for k in ("cycles_user", "cycles_total", "segments", "assumptions")} | {"input_bytes": len(raw)}
+    return {k: g[k] for k in ("cycles_user", "cycles_paging", "cycles_total", "segments", "assumptions")} | {"input_bytes": len(raw)}
 
 
 def prove(host, kind, raw, out, receipts=()):
@@ -94,7 +94,7 @@ class Run:
         run_step = S.run_step
         S.run_step = lambda raw: raws.append(raw) or run_step(raw)
         try:
-            nf, coins, fee_h, _ = self.W[w].pay(self.st, outs, fee)
+            nf, coins, fee_h, _ = self.W[w].pay(self.st, outs, fee, spend_all=True)   # the shape names every input
         finally:
             S.run_step = run_step
         if label:
@@ -127,7 +127,8 @@ def step_shapes(r):
     rows = {}
     for label, raw in r.inputs.items():
         rows[label] = exec_("step", raw)
-        print(f"step  {label:66} {rows[label]['cycles_user']:>8} user {rows[label]['cycles_total']:>8} total", flush=True)
+        print(f"step  {label:66} {rows[label]['cycles_user']:>8} user {rows[label]['cycles_paging']:>7} paging "
+              f"{rows[label]['cycles_total']:>8} total", flush=True)
     return rows
 
 
@@ -138,7 +139,7 @@ def settlement_costs(r, n=64):
     for w in ws:
         dest = bytes([0x51, 0x20]) + sha(w.name.encode())
         nf, (c,), _ = r.pay(None, w.name, [(S.burn_address(r.bid, dest), 40_000)])
-        made.append((nf, S.BurnIn(40_000, 0, c.partial, dest, c.path)))
+        made.append((nf, S.BurnIn(40_000, c.idx, c.partial, dest, c.path)))
     rows = {}
 
     def row(label, **kw):
@@ -148,6 +149,8 @@ def settlement_costs(r, n=64):
         print(f"settle {label:65} {rows[label]['cycles_user']:>9} user {rows[label]['cycles_total']:>9} total", flush=True)
         return rows[label]["cycles_user"]
     base = row("empty batch (the bond mint and the log append)")
+    row("1 nullifier", nullifiers=[m[0] for m in made[:1]])
+    row("2 nullifiers", nullifiers=[m[0] for m in made[:2]])
     nf16 = row("16 nullifiers", nullifiers=[m[0] for m in made[:16]])
     nf64 = row("64 nullifiers", nullifiers=[m[0] for m in made])
     b16 = row("16 nullifiers and their 16 burns", nullifiers=[m[0] for m in made[:16]], burns=[m[1] for m in made[:16]])

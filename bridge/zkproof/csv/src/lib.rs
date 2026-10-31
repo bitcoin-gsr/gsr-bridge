@@ -296,6 +296,7 @@ pub static T_STATE: Tag = Tag::new(b"state");
 pub static T_COIN: Tag = Tag::new(b"coin");
 pub static T_FEE: Tag = Tag::new(b"fee");
 pub static T_JOURNAL: Tag = Tag::new(b"journal");
+pub static T_EMPTY: Tag = Tag::new(b"empty-slot");
 
 /// address = H(account ID ‖ randomness): a hiding commitment to the account (the paper's address).
 pub fn address(acct: &H, rand: &H) -> H {
@@ -382,21 +383,24 @@ pub const MODE_NEW: u8 = 0;
 pub const MODE_STATE: u8 = 1;
 pub const MODE_NOOP: u8 = 2;
 
-/// The coins of a step: up to 14 (address, amount); output slots 2.. of its out tree.
+/// The coins of a step: up to 14 (index, address, amount), coin idx in output slot 2 + idx of its out tree. The sender
+/// picks the indices at random, so a receiver's index says nothing about how many coins the transaction has.
 pub const MAX_COINS: usize = (1 << OUT_DEPTH) - 2;
+pub type Coin = (u16, H, u64);
 pub const MAX_MONEY: u64 = 21_000_000 * 100_000_000;
 
 /// A transaction: everything its outputs are a function of. A nullifier commits to exactly one, so one state has one
 /// set of outputs, against one root. `in_label` is the state label it spends (zero for a new account).
 #[allow(clippy::too_many_arguments)]
-pub fn tx_hash(r_init: &H, mode: u8, nk_in: &H, in_label: &H, e: &Essence, fee: u64, coins: &[(H, u64)], rand: &H) -> H {
-    let mut b = Vec::with_capacity(246 + 40 * coins.len());
+pub fn tx_hash(r_init: &H, mode: u8, nk_in: &H, in_label: &H, e: &Essence, fee: u64, coins: &[Coin], rand: &H) -> H {
+    let mut b = Vec::with_capacity(246 + 42 * coins.len());
     for p in [&r_init[..], &[mode], nk_in, in_label, &e.a, &u64b(e.bal), &e.nk, &e.spent_root, &u32b(e.spent_count)] {
         b.extend_from_slice(p);
     }
     b.extend_from_slice(&u64b(fee));
     b.push(coins.len() as u8);
-    for (a, v) in coins {
+    for (i, a, v) in coins {
+        b.extend_from_slice(&i.to_le_bytes());
         b.extend_from_slice(a);
         b.extend_from_slice(&u64b(*v));
     }
@@ -404,11 +408,30 @@ pub fn tx_hash(r_init: &H, mode: u8, nk_in: &H, in_label: &H, e: &Essence, fee: 
     T_TX.hash(&[&b])
 }
 
-/// The root of a step's 16 output slots (state, fee, coins; empty slots are zero).
-pub fn out_root(slots: &[H; 1 << OUT_DEPTH]) -> H {
-    let mut cur = slots.to_vec();
-    while cur.len() > 1 {
-        cur = cur.chunks_exact(2).map(|p| node(&p[0], &p[1])).collect();
+/// The node of an output subtree that holds no label (at level l, position j): a value only the transaction's sender
+/// can compute (its randomness is private), so a receiver's path cannot tell an empty subtree from other receivers'
+/// coins, and no label opens it.
+pub fn empty_node(rand: &H, l: u8, j: usize) -> H {
+    T_EMPTY.hash(&[rand, &[l, j as u8]])
+}
+
+/// The root of a step's output tree: 16 slots (state, fee, coins), of which `used` (a bit per slot) hold labels. A
+/// subtree without a label is its `empty_node`, so only the paths of the labels are hashed.
+pub fn out_root(labels: &[H; 1 << OUT_DEPTH], used: u16, rand: &H) -> H {
+    let mut cur = *labels;
+    let (mut u, mut n, mut l) = (used, 1usize << OUT_DEPTH, 0u8);
+    while n > 1 {
+        let mut up = 0u16;
+        for j in 0..n / 2 {
+            let (a, b) = (u >> (2 * j) & 1 != 0, u >> (2 * j + 1) & 1 != 0);
+            if a || b {
+                let left = if a { cur[2 * j] } else { empty_node(rand, l, 2 * j) };
+                let right = if b { cur[2 * j + 1] } else { empty_node(rand, l, 2 * j + 1) };
+                cur[j] = node(&left, &right);
+                up |= 1 << j;
+            }
+        }
+        (u, n, l) = (up, n / 2, l + 1);
     }
     cur[0]
 }
@@ -669,9 +692,26 @@ impl IdxTree {
     }
 }
 
-/// The root of an indexed tree with only its sentinel, the empty set.
+/// The root of an indexed tree with only its sentinel, the empty set (compile time).
+pub static EMPTY_IDX_ROOT: H = {
+    let mut h = cs::after(T_LEAF.mid, &[0u8; 132]);
+    let mut i = 0;
+    while i < DEPTH as usize {
+        let mut d = [0u8; 64];
+        let mut j = 0;
+        while j < 32 {
+            d[j] = h[j];
+            d[32 + j] = EMPTY[i][j];
+            j += 1;
+        }
+        h = cs::after(T_NODE.mid, &d);
+        i += 1;
+    }
+    h
+};
+
 pub fn empty_idx_root() -> H {
-    fold(&idx_hash(&Some(IdxLeaf { key: ZERO, next: ZERO, next_idx: 0, c: ZERO, f: ZERO })), 0, &empty()[..DEPTH as usize])
+    EMPTY_IDX_ROOT
 }
 
 /// The key of a spent or burned coin in the spent and burn sets: kind ‖ position (big-endian, so keys sort by

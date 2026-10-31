@@ -151,24 +151,34 @@ def fee_label(amount, p):
 
 
 def tx_hash(r_init, mode, nk_in, in_label, e, fee, coins, rand):
+    """coins: (idx, address, amount)."""
     return tagged(b"tx", r_init, bytes([mode]), nk_in, in_label, e.enc(), u64(fee), bytes([len(coins)]),
-                  *(a + u64(v) for a, v in coins), rand)
+                  *(i.to_bytes(2, "little") + a + u64(v) for i, a, v in coins), rand)
 
 
-def out_levels(slots):
-    lv = [list(slots)]
-    while len(lv[-1]) > 1:
-        lv.append([node(lv[-1][k], lv[-1][k + 1]) for k in range(0, len(lv[-1]), 2)])
+def empty_node(rand, lvl, j):
+    return tagged(b"empty-slot", rand, bytes([lvl, j]))
+
+
+def out_tree(labels, rand):
+    """A step's output tree, level by level, from its 16 slots (a label, or None): a subtree without a label is its
+    empty node (step.rs `out_root`)."""
+    lv, used = [list(labels)], [x is not None for x in labels]
+    for lvl in range(OUT_DEPTH + 1):
+        lv[lvl] = [x if u else empty_node(rand, lvl, j) for j, (x, u) in enumerate(zip(lv[lvl], used))]
+        if lvl == OUT_DEPTH:
+            break
+        used = [used[k] or used[k + 1] for k in range(0, len(used), 2)]
+        lv.append([node(lv[lvl][k], lv[lvl][k + 1]) for k in range(0, len(lv[lvl]), 2)])
     return lv
 
 
-def out_root(slots):
-    return out_levels(slots)[-1][0]
+def out_root(tree):
+    return tree[-1][0]
 
 
-def out_path(slots, slot):
-    lv = out_levels(slots)
-    return [lv[d][(slot >> d) ^ 1] for d in range(OUT_DEPTH)]
+def out_path(tree, slot):
+    return [tree[d][(slot >> d) ^ 1] for d in range(OUT_DEPTH)]
 
 
 # ---------------------------------------------------------------------------
@@ -538,27 +548,30 @@ def plan(bid, st, b):
         low, i = s.nf.insert(k, c, b.beneficiary)
         nf_t.update((low, i))
 
-    for p, sig, c in b.nullifiers:
-        nf_insert(key_id(p), c)
+    # the program's errors name no item; the plan's say which one (the operator drops it and plans again)
+    for n, (p, sig, c) in enumerate(b.nullifiers):
+        if s.nf.holds(key_id(p)) or key_id(p) == ZERO:
+            raise BatchRejected(f"nullifier {n}: key present")
         if not verify_schnorr(p, sig, nullify_msg(bid, c)):
-            raise BatchRejected("bad nullifier signature")
+            raise BatchRejected(f"nullifier {n}: bad nullifier signature")
+        nf_insert(key_id(p), c)
         nfs.append((id16(p), c))
     dsum = 0
     for op, amount, dep in b.deposits:
         s.add_mint(op, amount, dep[32:64])
         dsum += amount
-    for x in b.burns:
+    for n, x in enumerate(b.burns):
         if x.amount < DUST or len(x.dest) > 34 or not standard_dest(x.dest):
-            raise BatchRejected("non-standard burn")
+            raise BatchRejected(f"burn {n}: non-standard burn")
         loc = s.nf.index.get(pad(x.partial.id))
         if loc is None or s.nf.open[loc][3] != tx_commitment(x.partial.tx_hash):
-            raise BatchRejected("burn's nullifier missing")
+            raise BatchRejected(f"burn {n}: burn's nullifier missing")
         nf_t.add(loc)
         if not st.in_history(x.partial.r_init):
-            raise BatchRejected("root not in the history")
+            raise BatchRejected(f"burn {n}: root not in the history")
         key = coin_key(1, loc, x.idx)
         if s.burn.holds(key):
-            raise BatchRejected("key present")
+            raise BatchRejected(f"burn {n}: key present")
         burn_t.update(s.burn.insert(key))
         wds.append((x.amount, x.dest))
         burned.append((loc, x.idx))
@@ -626,6 +639,44 @@ def _forced_burn(bid, st, s, old, old_hash, op, req, chain, value, aux, nf_t, bu
     wds.append((f["amount"], f["dest"]))
     burned.append((aux["nf"], f["idx"]))
     return True
+
+
+def vet_handoff(bid, st, nullifier, fee=None, burn=None, out_root=None, taken=(), min_fee=0):
+    """The operator's check of a sender's hand-off before it publishes the nullifier, against its current state st:
+    the problems found (empty: publish it). nullifier (P, sig, c); fee: the fee label (Held); burn: a BurnIn; out_root:
+    the out root the sender's receipt proves (checked by the caller, csv-host verify-step); taken: key ids already in
+    this batch or in a pending forced request."""
+    p, sig, c = nullifier
+    bad = []
+    k = key_id(p)
+    if k == ZERO or st.nf.holds(k) or k in taken:
+        bad.append("the nullifier key is already used")
+    if not verify_schnorr(p, sig, nullify_msg(bid, c)):
+        bad.append("bad nullifier signature")
+    for what, h in (("fee", fee), ("burn", burn)):
+        if h is None:
+            continue
+        if h.partial.id != id16(p) or tx_commitment(h.partial.tx_hash) != c:
+            bad.append(f"the {what} is not this nullifier's transaction's")
+        if not st.in_history(h.partial.r_init):
+            bad.append(f"the {what}'s root is not in the history (the transaction can never be final)")
+    if fee is not None:
+        if fee.kind != "fee" or fee.slot != 1 or fee.amount < max(1, min_fee):
+            bad.append("fee label")
+        elif out_root is not None and fee.out_root != out_root:
+            bad.append("the fee label is not in the receipt's out root")
+    elif min_fee:
+        bad.append("no fee")
+    if burn is not None:
+        if burn.amount < DUST or len(burn.dest) > 34 or not standard_dest(burn.dest):
+            bad.append("non-standard burn (destination or amount below dust)")
+        elif not 0 <= burn.idx < MAX_COINS:
+            bad.append("burn index")
+        else:
+            lab = coin_label(burn_address(bid, burn.dest), burn.amount, burn.idx, burn.partial)
+            if out_root is not None and fold(lab, 2 + burn.idx, burn.path) != out_root:
+                bad.append("the burn label is not in the receipt's out root")
+    return bad
 
 
 def da_blob(nfs, burned):
@@ -781,28 +832,33 @@ def read_varint(b, o):
 # Client steps (zkproof/csv/src/step.rs)
 @dataclass
 class Held:
-    """A label its holder can spend: kind "state" | "coin" | "fee", its out tree (slots) and slot. For a state: the
-    essence; a coin: address, amount, idx and the address randomness; a fee: amount and randomness."""
+    """A label its holder can spend: kind "state" | "coin" | "fee", its slot and path in its step's out tree (the
+    path is all a receiver gets of the tree). For a state: the essence; a coin: address, amount, idx and the address
+    randomness; a fee: amount and randomness. A state its wallet made keeps its transaction (body: mode, nk_in,
+    in_label, fee, coins, rand) and the opening of the root it worked against, for a no-op."""
     kind: str
     partial: Partial
-    slots: list
     slot: int
+    path: list
     essence: Essence = None
     addr: bytes = ZERO
     amount: int = 0
     idx: int = 0
     rand: bytes = ZERO
-    body: tuple = None           # a state's transaction (mode, nk_in, in_label, fee, coins, rand), for a no-op
-    prev: object = None          # the state that transaction spent (Held), for a no-op
-    r_open: Root = None          # the opening of the root the transaction worked against, for a no-op
+    body: tuple = None
+    r_open: Root = None
+
+    @property
+    def label(self):
+        if self.kind == "state":
+            return state_label(self.essence, self.partial)
+        if self.kind == "coin":
+            return coin_label(self.addr, self.amount, self.idx, self.partial)
+        return fee_label(self.amount, self.partial)
 
     @property
     def out_root(self):
-        return out_root(self.slots)
-
-    @property
-    def path(self):
-        return out_path(self.slots, self.slot)
+        return fold(self.label, self.slot, self.path)
 
 
 @dataclass
@@ -813,27 +869,21 @@ class Mint:
     m: int
 
 
-def fin_enc(st, p):
-    """id ↦ H(tx_hash) in st's nullifier tree."""
-    loc = st.nf.index[pad(p.id)]
-    l = st.nf.open[loc]
-    assert l[3] == tx_commitment(p.tx_hash), "not finalized"
-    return u32(loc) + l[0] + l[1] + u32(l[2]) + l[3] + l[4] + b"".join(st.nf.t.path(loc)), loc
-
-
 def finalized(st, p):
     loc = st.nf.index.get(pad(p.id))
     return loc is not None and st.nf.open[loc][3] == tx_commitment(p.tx_hash) and st.in_history(p.r_init)
 
 
 def coins_enc(coins):
-    return u32(len(coins)) + b"".join(a + u64(v) for a, v in coins)
+    return u32(len(coins)) + b"".join(i.to_bytes(2, "little") + a + u64(v) for i, a, v in coins)
 
 
 @dataclass
 class Step:
-    """One transaction, as its sender builds it: the base (("new", A) | ("state", Held) | ("noop", Held)), the inputs
-    (Held coins and fees, Mints), the next nullifier key, the coins (address, amount), the fee and the randomness."""
+    """One transaction, as its sender builds it: the base (("new", A) | ("state", Held) | ("noop", (links, B))), the
+    inputs (Held coins and fees, Mints), the next nullifier key, the coins (idx, address, amount), the fee and the
+    randomness. A no-op's links are its sender's states from the one it spends back, each with its body and r_open;
+    B is the state the last link's transaction spent (Held), or None if it created the account."""
     base: tuple
     ins: list
     nk_new: bytes
@@ -855,17 +905,36 @@ def _spend(sp, key, touched):
 
 
 def step_input(image, st, a, spent, step):
-    """The step's program input against st's current root, and what it outputs: (raw, essence, partial, slots, new
-    spent set, the out roots it verifies). spent: the spent set (IdxTree, not modified) of the state the step starts
-    from: the base's, or for a no-op the state t spent (an empty set if t created the account)."""
+    """The step's program input against st's current root, and what it outputs: (raw, essence, partial, its output
+    tree (`out_tree`), new spent set, the out roots it verifies). spent: the spent set (IdxTree, not modified) of the state the step starts
+    from: the base's, or for a no-op B's (an empty set if the chain starts with the account's creation)."""
     r = st.root_obj()
     rh = r.hash()
     out = image + r.enc()
     verified = []
+    nf_t, log_t, mint_t = set(), set(), set()
 
     def seen(h):
         if h.out_root not in verified:
             verified.append(h.out_root)
+
+    def fin(p):
+        """id ↦ H(tx_hash) in st's nullifier tree (its path goes to the multi-proof)."""
+        loc = st.nf.index[pad(p.id)]
+        l = st.nf.open[loc]
+        assert l[3] == tx_commitment(p.tx_hash), "not finalized"
+        nf_t.add(loc)
+        return u32(loc) + l[0] + l[1] + u32(l[2]) + l[3] + l[4], loc
+
+    def pre(r_init):
+        """r_init in st's history: the root itself, or a log leaf (a root outside the history claims leaf 0, an input
+        the program must refuse, for the tests)."""
+        if r_init == rh:
+            return b"\x00"
+        k = st.epoch_of.get(r_init, 0)
+        log_t.add(k)
+        return b"\x01" + u32(k)
+
     kind, base = step.base
     if kind == "new":
         out += bytes([MODE_NEW]) + base
@@ -873,41 +942,44 @@ def step_input(image, st, a, spent, step):
     elif kind == "state":
         seen(base)
         out += bytes([MODE_STATE]) + base.essence.enc() + base.partial.enc() + b"".join(base.path)
-        out += fin_enc(st, base.partial)[0] + pre_enc(_pre(st, base.partial.r_init))
-        mode, nk_in, in_label, bal0 = MODE_STATE, base.essence.nk, state_label(base.essence, base.partial), base.essence.bal
+        out += fin(base.partial)[0] + pre(base.partial.r_init)
+        mode, nk_in, in_label, bal0 = MODE_STATE, base.essence.nk, base.label, base.essence.bal
     else:
-        seen(base)
-        tm, t_nk, t_in, t_fee, t_coins, t_rand = base.body
-        p1 = base.partial
-        out += bytes([MODE_NOOP]) + base.essence.enc() + p1.enc() + b"".join(base.path)
-        out += bytes([tm]) + t_nk + t_in + u64(t_fee) + coins_enc(t_coins) + t_rand
-        r_t = base.r_open or st.root_at(p1.r_init)
-        out += r_t.enc()
-        if r_t.epoch < r.epoch:
-            out += b"\x01" + st.roots[r_t.epoch] + b"".join(st.log.path(r_t.epoch))
-        else:
-            out += b"\x00"
-        out += fin_enc(st, p1)[0]
-        if base.prev is None:
+        links, b0 = base
+        top = links[0]
+        seen(top)
+        out += bytes([MODE_NOOP]) + top.essence.enc() + top.partial.enc() + b"".join(top.path) + u32(len(links))
+        for j, h in enumerate(links):
+            if j:
+                out += h.essence.enc() + h.partial.enc()
+            tm, t_nk, t_in, t_fee, t_coins, t_rand = h.body
+            out += bytes([tm]) + t_nk + t_in + u64(t_fee) + coins_enc(t_coins) + t_rand + h.r_open.enc()
+            if h.r_open.epoch < r.epoch:
+                out += b"\x01" + st.roots[h.r_open.epoch]
+                log_t.add(h.r_open.epoch)
+            else:
+                out += b"\x00"
+            out += fin(h.partial)[0]
+        if b0 is None:
             out += b"\x00"
             bal0 = 0
         else:
-            q = base.prev
-            out += b"\x01" + q.essence.enc() + q.partial.enc() + fin_enc(st, q.partial)[0] + pre_enc(_pre(st, q.partial.r_init))
-            bal0 = q.essence.bal
-        mode, nk_in, in_label = MODE_NOOP, base.essence.nk, state_label(base.essence, base.partial)
+            out += b"\x01" + b0.essence.enc() + b0.partial.enc() + fin(b0.partial)[0] + pre(b0.partial.r_init)
+            bal0 = b0.essence.bal
+        mode, nk_in, in_label = MODE_NOOP, top.essence.nk, top.label
     sp = spent.copy()
     ins_enc, touched, total = [], set(), bal0
     for i in step.ins:
         if isinstance(i, Mint):
             low = _spend(sp, coin_key(2, i.m, 0), touched)
-            ins_enc.append(b"\x03" + i.outpoint + u64(i.amount) + i.rand + u32(i.m) + b"".join(st.mint.path(i.m)) + u32(low))
+            ins_enc.append(b"\x03" + i.outpoint + u64(i.amount) + i.rand + u32(i.m) + u32(low))
+            mint_t.add(i.m)
             total += i.amount
             continue
         seen(i)
-        f, loc = fin_enc(st, i.partial)
+        f, loc = fin(i.partial)
         low = _spend(sp, coin_key(1, loc, i.idx if i.kind == "coin" else FEE_IDX), touched)
-        pe = pre_enc(_pre(st, i.partial.r_init))
+        pe = pre(i.partial.r_init)
         if i.kind == "coin":
             ins_enc.append(b"\x01" + u64(i.amount) + i.idx.to_bytes(2, "little") + i.partial.enc() + i.rand
                            + b"".join(i.path) + f + pe + u32(low))
@@ -917,17 +989,20 @@ def step_input(image, st, a, spent, step):
     lv, sib = spent.witness(touched)
     out += idx_leaves_enc(lv) + sibs_enc(sib) + u32(len(ins_enc)) + b"".join(ins_enc)
     out += step.nk_new + coins_enc(step.coins) + u64(step.fee) + step.rand
+    for t, touched_ in ((st.nf.t, nf_t), (st.log, log_t), (st.mint, mint_t)):
+        out += sibs_enc(t.witness(touched_) if touched_ else [])
     # (a negative balance only in inputs the program must refuse)
-    e = Essence(a, max(0, total - step.fee - sum(v for _, v in step.coins)), step.nk_new, sp.root(), sp.count)
+    e = Essence(a, max(0, total - step.fee - sum(v for _, _, v in step.coins)), step.nk_new, sp.root(), sp.count)
     th = tx_hash(rh, mode, nk_in, in_label, e, step.fee, step.coins, step.rand)
     p = Partial(th, id16(nk_in), rh)
-    slots = [ZERO] * (1 << OUT_DEPTH)
-    slots[0] = state_label(e, p)
+    labels = [None] * (1 << OUT_DEPTH)
+    labels[0] = state_label(e, p)
     if step.fee:
-        slots[1] = fee_label(step.fee, p)
-    for k, (addr, v) in enumerate(step.coins):
-        slots[2 + k] = coin_label(addr, v, k, p)
-    return out, e, p, slots, sp, verified
+        labels[1] = fee_label(step.fee, p)
+    for i, addr, v in step.coins:
+        if 0 <= i < MAX_COINS:
+            labels[2 + i] = coin_label(addr, v, i, p)
+    return out, e, p, out_tree(labels, step.rand), sp, verified
 
 
 def run_step(raw):

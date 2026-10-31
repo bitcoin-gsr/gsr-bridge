@@ -1,8 +1,8 @@
 {
  "module": "shielded-csv",
  "image_ids": {
-  "csv_settle": "2133f742bb37f8a177527aac5033aeb3c423dd3f18f395c8961ad5adb7427f9d",
-  "csv_step": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae"
+  "csv_settle": "3dcd8f158200fb6d20870c84e0f015cdd304062e0a8ad0f53fc2fd7c58879c2d",
+  "csv_step": "44b7a762f097d88a422c60bab33e3a9301a52ab8c929dc4809a022c0b018de26"
  },
  "req_len": 407,
  "leaf_sizes": {
@@ -239,6 +239,52 @@
    "da": 2
   },
   {
+   "check": "the operator's check passes alice's and bob's hand-offs",
+   "ok": true
+  },
+  {
+   "check": "the operator's check refuses a forged signature",
+   "ok": true,
+   "problems": [
+    "bad nullifier signature"
+   ]
+  },
+  {
+   "check": "the operator's check refuses a burn to a non-standard destination",
+   "ok": true,
+   "problems": [
+    "non-standard burn (destination or amount below dust)"
+   ]
+  },
+  {
+   "check": "the operator's check refuses a burn below dust",
+   "ok": true,
+   "problems": [
+    "non-standard burn (destination or amount below dust)"
+   ]
+  },
+  {
+   "check": "the operator's check refuses a fee label that is not in the receipt's out root",
+   "ok": true,
+   "problems": [
+    "the fee label is not in the receipt's out root"
+   ]
+  },
+  {
+   "check": "the operator's check refuses bob's fee handed with alice's nullifier",
+   "ok": true,
+   "problems": [
+    "the fee is not this nullifier's transaction's"
+   ]
+  },
+  {
+   "check": "the operator's check refuses a nullifier key in a pending forced request",
+   "ok": true,
+   "problems": [
+    "the nullifier key is already used"
+   ]
+  },
+  {
    "check": "batch 2: two nullifiers (48 B each) and one burn (6 B): DA 104 B",
    "ok": true,
    "da": 104
@@ -270,34 +316,42 @@
    "ok": true
   },
   {
+   "check": "the wallet file (JSON) round-trips alice's account",
+   "ok": true
+  },
+  {
+   "check": "receivers see no empty slot: an empty slot is a hash of the sender's randomness, so a path shows nothing of how many coins the transaction has",
+   "ok": true
+  },
+  {
    "check": "settlement refuses: alice's nullifier published again",
    "ok": true,
-   "error": "key present"
+   "error": "nullifier 0: key present"
   },
   {
    "check": "settlement refuses: double spend: two transactions of alice's one state in a batch",
    "ok": true,
-   "error": "key present"
+   "error": "nullifier 1: key present"
   },
   {
    "check": "settlement refuses: a nullifier signed by someone else (mallory, for alice's key)",
    "ok": true,
-   "error": "bad nullifier signature"
+   "error": "nullifier 0: bad nullifier signature"
   },
   {
    "check": "settlement refuses: a nullifier signed for another bridge",
    "ok": true,
-   "error": "bad nullifier signature"
+   "error": "nullifier 0: bad nullifier signature"
   },
   {
    "check": "settlement refuses: bob's burn paid again",
    "ok": true,
-   "error": "key present"
+   "error": "burn 0: key present"
   },
   {
    "check": "settlement refuses: a burn whose nullifier is not published",
    "ok": true,
-   "error": "burn's nullifier missing"
+   "error": "burn 0: burn's nullifier missing"
   },
   {
    "check": "the same burn passes with its nullifier in the batch's DA",
@@ -310,7 +364,7 @@
   {
    "check": "settlement refuses: a burn to a non-standard destination",
    "ok": true,
-   "error": "non-standard burn"
+   "error": "burn 0: non-standard burn"
   },
   {
    "check": "settlement refuses: operator gives a wrong low leaf for a nullifier",
@@ -342,7 +396,12 @@
    "ok": true
   },
   {
-   "check": "step refuses: a coin with a forged nullifier leaf (key zeroed)",
+   "check": "step refuses: a coin with a forged nullifier leaf (its next pointer changed)",
+   "ok": true,
+   "error": "nullifier not in the root"
+  },
+  {
+   "check": "step refuses: a coin with a forged sibling in the nullifier multi-proof",
    "ok": true,
    "error": "nullifier not in the root"
   },
@@ -358,6 +417,25 @@
   },
   {
    "check": "her wallet drops the coin (its key is in her spent set)",
+   "ok": true
+  },
+  {
+   "check": "wallet refuses: carol's 50k coin claimed as 1 BTC",
+   "ok": true,
+   "error": "the receipt does not prove this coin"
+  },
+  {
+   "check": "wallet refuses: the coin at another index than its slot",
+   "ok": true,
+   "error": "malformed coin"
+  },
+  {
+   "check": "wallet refuses: carol's coin handed to mallory",
+   "ok": true,
+   "error": "the coin is not to one of this wallet's addresses"
+  },
+  {
+   "check": "the same coin received twice counts once",
    "ok": true
   },
   {
@@ -463,6 +541,15 @@
    "error": "root not in the history"
   },
   {
+   "check": "in history B before t's nullifier is republished, t is void and unpublished: the wallet rolls back to the state t spent",
+   "ok": true,
+   "status": [
+    "ready",
+    null
+   ],
+   "bal": 15000
+  },
+  {
    "check": "step refuses: the no-op where t's nullifier is not published (history B before it)",
    "ok": true,
    "error": "nullifier path"
@@ -479,6 +566,33 @@
    "bal": 15000
   },
   {
+   "check": "history B republishes both of bob's transactions, whose roots it does not have",
+   "ok": true,
+   "status": [
+    "noop",
+    [
+     3,
+     1
+    ]
+   ]
+  },
+  {
+   "check": "step refuses: the one-level no-op back to bob's first void state (it is not final)",
+   "ok": true,
+   "error": "root not in the history"
+  },
+  {
+   "check": "bob's no-op over both void transactions goes back to his state before them",
+   "ok": true,
+   "error": null
+  },
+  {
+   "check": "the no-op settles; bob's balance is the one before the two transactions",
+   "ok": true,
+   "bal": 104000,
+   "want": 104000
+  },
+  {
    "check": "DA replay from genesis rebuilds the head's module root",
    "ok": true
   },
@@ -489,10 +603,10 @@
   {
    "check": "settlement refuses: rescue: dave's burn again",
    "ok": true,
-   "error": "key present"
+   "error": "burn 0: key present"
   },
   {
-   "check": "guests (step 333c7be5, settle 2133f742) agree with the native programs on all 48 inputs",
+   "check": "guests (step 44b7a762, settle 3dcd8f15) agree with the native programs on all 57 inputs",
    "ok": true,
    "bad": []
   }
@@ -514,7 +628,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 695813,
+   "cycles_user": 696037,
    "cycles_total": 1048576,
    "error": null
   },
@@ -524,7 +638,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 610416,
+   "cycles_user": 614466,
    "cycles_total": 1048576,
    "error": null
   },
@@ -534,7 +648,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 610416,
+   "cycles_user": 614466,
    "cycles_total": 1048576,
    "error": null
   },
@@ -564,7 +678,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 537495,
+   "cycles_user": 538836,
    "cycles_total": 1048576,
    "error": null
   },
@@ -574,7 +688,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 4011150,
+   "cycles_user": 3994501,
    "cycles_total": 4456448,
    "error": null
   },
@@ -594,7 +708,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 1917524,
+   "cycles_user": 1910607,
    "cycles_total": 2162688,
    "error": null
   },
@@ -604,8 +718,8 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 1904185,
-   "cycles_total": 2113536,
+   "cycles_user": 1897268,
+   "cycles_total": 2097152,
    "error": null
   },
   {
@@ -614,7 +728,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 545592,
+   "cycles_user": 550021,
    "cycles_total": 1048576,
    "error": null
   },
@@ -624,7 +738,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 545592,
+   "cycles_user": 550021,
    "cycles_total": 1048576,
    "error": null
   },
@@ -634,7 +748,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 547485,
+   "cycles_user": 549029,
    "cycles_total": 1048576,
    "error": null
   },
@@ -644,93 +758,133 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 551304,
+   "cycles_user": 551107,
    "cycles_total": 1048576,
    "error": null
   },
   {
    "input": "settle015.bin",
-   "bytes": 2231,
+   "bytes": 1021,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 734516,
+   "cycles_user": 548806,
    "cycles_total": 1048576,
    "error": null
   },
   {
    "input": "settle016.bin",
-   "bytes": 2231,
+   "bytes": 1058,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 734516,
+   "cycles_user": 549069,
    "cycles_total": 1048576,
    "error": null
   },
   {
    "input": "settle017.bin",
+   "bytes": 1390,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 632008,
+   "cycles_total": 1048576,
+   "error": null
+  },
+  {
+   "input": "settle018.bin",
+   "bytes": 984,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 540016,
+   "cycles_total": 1048576,
+   "error": null
+  },
+  {
+   "input": "settle019.bin",
+   "bytes": 2331,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 727900,
+   "cycles_total": 1048576,
+   "error": null
+  },
+  {
+   "input": "settle020.bin",
+   "bytes": 2331,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 727900,
+   "cycles_total": 1048576,
+   "error": null
+  },
+  {
+   "input": "settle021.bin",
    "bytes": 1634,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 616218,
+   "cycles_user": 618750,
    "cycles_total": 1048576,
    "error": null
   },
   {
    "input": "step000.bin",
-   "bytes": 1816,
+   "bytes": 843,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 137353,
+   "cycles_user": 109114,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step001.bin",
-   "bytes": 1816,
+   "bytes": 843,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 137404,
+   "cycles_user": 107889,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step002.bin",
-   "bytes": 2943,
+   "bytes": 1020,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 126594,
+   "cycles_user": 91204,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step003.bin",
-   "bytes": 2943,
+   "bytes": 1020,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 126594,
+   "cycles_user": 92338,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step004.bin",
-   "bytes": 3151,
+   "bytes": 1228,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 181460,
+   "cycles_user": 147190,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step005.bin",
-   "bytes": 3151,
+   "bytes": 1228,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -740,27 +894,27 @@
   },
   {
    "input": "step006.bin",
-   "bytes": 3151,
+   "bytes": 1228,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 181460,
+   "cycles_user": 144922,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step007.bin",
-   "bytes": 3151,
+   "bytes": 1228,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 181460,
+   "cycles_user": 144922,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step008.bin",
-   "bytes": 3151,
+   "bytes": 1228,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -770,17 +924,27 @@
   },
   {
    "input": "step009.bin",
-   "bytes": 3151,
+   "bytes": 1228,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "cycles_total": null,
+   "error": "nullifier not in the root"
+  },
+  {
+   "input": "step010.bin",
+   "bytes": 1228,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 182341,
+   "cycles_user": 147495,
    "cycles_total": 262144,
    "error": null
   },
   {
-   "input": "step010.bin",
-   "bytes": 5484,
+   "input": "step011.bin",
+   "bytes": 1511,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -789,8 +953,8 @@
    "error": "key present"
   },
   {
-   "input": "step011.bin",
-   "bytes": 5584,
+   "input": "step012.bin",
+   "bytes": 1611,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -799,8 +963,8 @@
    "error": "spent set witness"
   },
   {
-   "input": "step012.bin",
-   "bytes": 3149,
+   "input": "step013.bin",
+   "bytes": 1226,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -809,8 +973,8 @@
    "error": "fee for another account"
   },
   {
-   "input": "step013.bin",
-   "bytes": 1816,
+   "input": "step014.bin",
+   "bytes": 843,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -819,8 +983,8 @@
    "error": "mint not in the root"
   },
   {
-   "input": "step014.bin",
-   "bytes": 4149,
+   "input": "step015.bin",
+   "bytes": 1237,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -829,8 +993,8 @@
    "error": "key present"
   },
   {
-   "input": "step015.bin",
-   "bytes": 2903,
+   "input": "step016.bin",
+   "bytes": 978,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -839,8 +1003,8 @@
    "error": "nullifier key reused"
   },
   {
-   "input": "step016.bin",
-   "bytes": 3321,
+   "input": "step017.bin",
+   "bytes": 1402,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -849,78 +1013,68 @@
    "error": "t's root is in the history"
   },
   {
-   "input": "step017.bin",
-   "bytes": 3151,
-   "native_ok": true,
-   "guest_ok": true,
-   "same": true,
-   "cycles_user": 182341,
-   "cycles_total": 262144,
-   "error": null
-  },
-  {
    "input": "step018.bin",
-   "bytes": 2943,
+   "bytes": 1228,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 126594,
+   "cycles_user": 147495,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step019.bin",
-   "bytes": 2943,
+   "bytes": 1020,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 126594,
+   "cycles_user": 92338,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step020.bin",
-   "bytes": 6974,
+   "bytes": 983,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 307819,
-   "cycles_total": 524288,
-   "error": null
-  },
-  {
-   "input": "step021.bin",
-   "bytes": 3151,
-   "native_ok": true,
-   "guest_ok": true,
-   "same": true,
-   "cycles_user": 181511,
+   "cycles_user": 91894,
    "cycles_total": 262144,
    "error": null
   },
   {
-   "input": "step022.bin",
-   "bytes": 2943,
+   "input": "step021.bin",
+   "bytes": 2090,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 126696,
+   "cycles_user": 208356,
+   "cycles_total": 524288,
+   "error": null
+  },
+  {
+   "input": "step022.bin",
+   "bytes": 1302,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 148123,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step023.bin",
-   "bytes": 3151,
-   "native_ok": false,
-   "guest_ok": false,
+   "bytes": 1057,
+   "native_ok": true,
+   "guest_ok": true,
    "same": true,
-   "cycles_user": null,
-   "cycles_total": null,
-   "error": "root not in the history"
+   "cycles_user": 91576,
+   "cycles_total": 262144,
+   "error": null
   },
   {
    "input": "step024.bin",
-   "bytes": 2903,
+   "bytes": 1265,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -930,7 +1084,17 @@
   },
   {
    "input": "step025.bin",
-   "bytes": 5698,
+   "bytes": 1015,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "cycles_total": null,
+   "error": "root not in the history"
+  },
+  {
+   "input": "step026.bin",
+   "bytes": 1768,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -939,42 +1103,82 @@
    "error": "nullifier path"
   },
   {
-   "input": "step026.bin",
-   "bytes": 5698,
-   "native_ok": true,
-   "guest_ok": true,
-   "same": true,
-   "cycles_user": 198811,
-   "cycles_total": 262144,
-   "error": null
-  },
-  {
    "input": "step027.bin",
-   "bytes": 3151,
+   "bytes": 1768,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 181511,
+   "cycles_user": 109878,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step028.bin",
-   "bytes": 2943,
+   "bytes": 1131,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 126594,
+   "cycles_user": 92660,
    "cycles_total": 262144,
    "error": null
   },
   {
    "input": "step029.bin",
-   "bytes": 2943,
+   "bytes": 1020,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 126645,
+   "cycles_user": 91113,
+   "cycles_total": 262144,
+   "error": null
+  },
+  {
+   "input": "step030.bin",
+   "bytes": 1736,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "cycles_total": null,
+   "error": "root not in the history"
+  },
+  {
+   "input": "step031.bin",
+   "bytes": 2558,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 131405,
+   "cycles_total": 262144,
+   "error": null
+  },
+  {
+   "input": "step032.bin",
+   "bytes": 1302,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 148123,
+   "cycles_total": 262144,
+   "error": null
+  },
+  {
+   "input": "step033.bin",
+   "bytes": 1094,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 92258,
+   "cycles_total": 262144,
+   "error": null
+  },
+  {
+   "input": "step034.bin",
+   "bytes": 1168,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 93098,
    "cycles_total": 262144,
    "error": null
   }

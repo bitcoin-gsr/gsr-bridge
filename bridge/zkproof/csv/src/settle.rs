@@ -29,6 +29,9 @@ pub struct Deposit {
     pub dep: Vec<u8>,
 }
 
+/// An operator burn's r_init in the old root's history: the root itself (None), or leaf k of its log and its path.
+pub type Pre = Option<(u32, Vec<H>)>;
+
 pub struct Burn {
     pub amount: u64,
     pub idx: u16,
@@ -36,7 +39,7 @@ pub struct Burn {
     pub dest: Vec<u8>,
     pub out: Vec<H>,
     pub loc: u32,
-    pub pre: crate::step::Pre,
+    pub pre: Pre,
     pub low: u32,
 }
 
@@ -127,7 +130,7 @@ struct St<'a, V: Verify> {
 
 impl<V: Verify> St<'_, V> {
     /// r_init in the old root's history, from a path the operator supplies (an operator burn: an error if not).
-    fn prefix(&self, r_init: &H, pre: &crate::step::Pre) -> R<()> {
+    fn prefix(&self, r_init: &H, pre: &Pre) -> R<()> {
         match pre {
             None => ensure(*r_init == self.old_hash, "root not in the history"),
             Some((k, path)) => {
