@@ -8,13 +8,14 @@ Labels: **measured** (run here, command in "Reproduce"), **estimated** (our arit
 (source given). Sizes are in WU; on-chain data sits in the settlement witness, so one byte is one WU. The numbers
 are in `measurements/shielded_csv_spikes.json`.
 
-This note is Phase 0: research and measurements before any module code. Phase 1 builds what it decides.
+Phase 0 (research and measurements before any module code) is the first part; "Phase 1: the module as built"
+describes the code and its measurements.
 
 ## Summary of the decisions
 
 | # | Question | Decision |
 |---|---|---|
-| 1, 2 | Client proof system | RISC Zero client steps (option 1a). A payment step (previous state and one received coin) proves end to end in **15.5 s on Metal and 46.7 s on the CPU** (*measured*, M4 Pro), under the 60 s bar on both. Plonky2 verification in the guest would cost ≈ 340M cycles per burn (*estimated* from 113,700 measured cycles per Poseidon permutation), 34 times the 10M bar |
+| 1, 2 | Client proof system | RISC Zero client steps (option 1a). A payment step (previous state and one received coin) proves end to end in **15.5 s on Metal and 46.7 s on the CPU** (*measured*, M4 Pro), under the 60 s bar on both. The step as built (Phase 1) is 2^19 cycles: 23.3 s on Metal, 71.1 s on 10 CPU threads. Plonky2 verification in the guest would cost ≈ 340M cycles per burn (*estimated* from 113,700 measured cycles per Poseidon permutation), 34 times the 10M bar |
 | 3 | Nullifier encoding | A 16-byte key id H(P)[:16] and a 32-byte hash commitment c to the transaction: **48 WU per payment**, against 64 for the paper's (P, R) and 64 + 32/n with the aggregate s. The guest checks each BIP 340 signature, so neither R nor s is published |
 | 4 | Accumulator | The indexed nullifier tree of `privacy`'s notes.rs (first occurrence at insert, membership against any later root), plus an append-only log of past roots (IsPrefix and DistinctElement by index). No RFC-6962 log |
 | 5 | Forced peg-out | Option (i) without a new framework leaf: the request is created by the verifier transaction V that certifies the step receipt (its change output), or by a transaction that spends one of V's outputs. The guest checks that chain of transactions deterministically. Forced nullifier publication is a second request kind |
@@ -408,6 +409,184 @@ fold-time first occurrence). Notes for the port:
 - `skeleton.rs` checks what Nick's reference misses (overflow-safe sums, coin-nullifier distinctness, a blinded NAV
   commitment), which Phase 1 also needs.
 
+## Phase 1: the module as built
+
+Phase 1 builds the decisions above. Numbers are in `measurements/shielded_csv.json` (cycles, sizes, proofs),
+`measurements/shielded_csv_offline.json` (the offline suite) and `measurements/shielded_csv_regtest.json` (the
+regtest lifecycle with real proofs).
+
+| Path | What it holds |
+|---|---|
+| `bridge/zkproof/csv/` (csv-core) | The tagged hashes, the trees (append-only and indexed, from notes.rs), the labels, the client step (`step.rs`), the settlement program (`settle.rs`) and the strict transaction parser that the forced-burn check needs (`btc.rs`). `examples/csv_step.rs` and `csv_ledger.rs` run the two programs natively for the Python side |
+| `bridge/zkproof/methods/csv-guest/` | The guests `csv_step` and `csv_settle`. It is a package of its own, so the image IDs of `bridge-guest` (the account module, `afa39808…`, and the aggregation guest, `9862e642…`) are unchanged |
+| `bridge/zkproof/host/src/bin/csv_host.rs` | `csv-host`: execute, prove (each assumption resolved with the step receipt it names), verify, the padded settlement receipt for the settle leaves, and `agg-prove` for a shared verifier V |
+| `bridge/shielded.py` | The framework interface (module state, genesis blob, F leaves, request records), the operator's batch plan and program input, the client's step input, and the DA replay |
+| `bridge/csv_wallet.py` | The client wallet and its CLI (`new`, `sync`, `address`, `balance`, `pay`, `burn`, `receive`, `confirm`) |
+| `bridge/runs/test_shielded.py` | The offline adversarial suite |
+| `bridge/zkproof/regtest_shielded.py` | The regtest lifecycle with real proofs |
+| `bridge/measure/shielded_csv.py` | Cycles by step shape and settlement content, sizes, proof times |
+
+**What Phase 1 changed from the decisions above:**
+- **The root also commits to the step image and the verifier root.** `root = H("…/root", bid ‖ epoch ‖ nf_root ‖
+  nf_count ‖ log_root ‖ mint_root ‖ mint_count ‖ burn_root ‖ burn_count ‖ step_id ‖ vroot)`, 240 B hashed. The
+  settlement guest needs STEP_ID to check a burn's journal and a certificate's h, and vroot to check G_v's output
+  in a forced burn. Both are fixed at genesis, so one settlement image serves any step image and any verifier.
+- **The genesis root names no bridge** (`bid = 0`): the bid is H(config) and the config holds the genesis root.
+  The first settlement writes the bid into the root, and every nullifier signature is over `bid ‖ c`, so
+  signatures do not carry over between bridges. The genesis blob is `step_id ‖ vroot ‖ 0 ‖ 0` (66 B).
+- **The request record is 407 B** (Phase 0 estimated ≈ 430). It holds the framework's 111 B, a kind byte, and
+  the fields for that kind:
+  - a forced nullifier: P, sig and c;
+  - a forced burn: the coin's amount, index, partial label, its path in the step's output tree (4 nodes), the log
+    index of its root, and the certificate pointers (whether X is V or a T that spends V, V's input index in T, the
+    prover key, j, cr).
+
+  The transactions X, V and G_v come from the settler as private input, and the guest checks them by txid.
+  - A wrong serialization is an error: no proof exists, and the settler must give the right one.
+  - A chain of transactions that does not fit is a rejection, and the bond goes to the beneficiary.
+- **A transaction has an output tree of depth 4**: the new state in slot 0, the fee label in slot 1, and up to 14
+  coins.
+- **Spent sets are per account.** Each state commits to an indexed tree of the keys of the coins, fees and mints
+  it has spent. A coin's key is its nullifier's leaf index and its index (FEE_IDX for a fee); a mint's key is its
+  index in the mint tree.
+- **The no-op is one level.** A wallet has one transaction in flight and waits until it is final, so only the
+  last transaction t can be void. The no-op step spends t's new state S' with S''s key. It proves two things:
+  DistinctElement for t's root, and that t's nullifier is published. Then it goes back to the state t spent. A
+  no-op of a no-op is refused.
+  - If the no-op's own root is replaced before its nullifier is republished, the wallet proves the no-op again.
+  - If its nullifier is republished in the new history, the account is stuck. That needs two replaced roots in a
+    row for the same account.
+- **No Script exit and no exit tree.** `D = 0` and `TREE_DMAX = 0`. F's leaves are `rescue` and `rescue_shared`.
+  The rescue guest is the settlement guest with `seq = ffffffff`.
+- **Trees hash with compile-time constants.** The tags' midstates and the empty subtrees are computed by a const
+  SHA-256, and a node is one data block plus a constant padding block. A new account from one coin dropped from
+  296k to 182k user cycles.
+
+**Cycles** (*measured*, `csv-host exec-step` and `exec-settle`, user cycles; the proven segment is the next power
+of two):
+
+| Step | User cycles | Segment |
+|---|---:|---:|
+| New account from 1 mint, 1 coin out and a fee | 137,353 | 2^18 |
+| New account from 1 coin, 1 coin out | 181,460 | 2^18 |
+| New account from 1 fee label (the operator), 1 coin out | 181,393 | 2^18 |
+| State alone, 8 coins out | 139,511 | 2^18 |
+| **State and 1 received coin (a payment), 1 coin out and a fee** | **260,142** | **2^19** |
+| New account from 8 coins, 1 coin out / 14 coins out | 740,979 / 765,146 | 2^20 |
+
+Each further input costs ≈ 80k cycles: 79,900 per coin, from 1 to 8 coins, and 78,700 for the state against a
+new account. That covers its label and output path, its nullifier path, its root's log path and the spent-set
+insert. Each further output costs ≈ 1,900. The payment step is above 2^18, unlike Phase 0's spike (210k for the
+same shape). The spike hashed the paths and verified the receipts, but did nothing else a step does: labels, the
+transaction hash, the spent-set witness, parsing. Two savings would cut it, and neither is built yet:
+- one log-prefix check for inputs that share r_init (the usual case: the state and the coin from one settlement);
+- one multi-path for the nullifiers of inputs from the same root.
+
+| Settlement | User cycles |
+|---|---:|
+| Fixed (bond mint, log append, root) | 65,892 |
+| Per DA nullifier (BIP 340 check, indexed insert) | 60,942 |
+| Per operator burn (`env::verify`, membership, prefix, burn-set insert) | 29,187 |
+| Per deposit (mint append) | 7,339 |
+
+**Proofs** (*measured*, Apple M4 Pro; `measure/shielded_csv.py --prove`):
+
+| Proof | User cycles (segments) | Receipts resolved | Prover | Segments | Lift, join | Resolves | Padded receipt | **Wall clock** | Peak memory |
+|---|---:|---:|---|---:|---:|---:|---:|---:|---:|
+| New account from a mint | 137,353 (2^18) | 0 | CPU | 20.4 s | 9.8 s | — | — | **30.3 s** | 2.47 GB |
+| | | | Metal | 8.0 s | 2.3 s | — | — | **11.1 s** | 2.58 GB |
+| **Payment (state and 1 received coin)** | 260,142 (2^19) | 2 | CPU | 41.3 s | 9.7 s | 9.9 + 10.0 s | — | **71.1 s** | 4.94 GB |
+| | | | Metal | 15.9 s | 2.3 s | 2.5 + 2.5 s | — | **23.3 s** | 5.11 GB |
+| Settlement of 16 nullifiers | 1,734,443 (2 × 2^20) | 0 | CPU | 172.3 s | 29.5 s | — | 5.5 s | **207.4 s** | 9.81 GB |
+| | | | Metal | 69.2 s | 7.3 s | — | 3.8 s | **80.4 s** | 10.04 GB |
+
+The CPU prover ran with 10 threads (`RAYON_NUM_THREADS=10`, of 14 cores); Phase 0's spike used all cores. The Metal
+host is the same source built in a scratch workspace against branch `metal`'s prover; its receipts verify under
+the same image IDs.
+
+- **The payment misses the 60 s bar on the CPU.** It takes 71.1 s there, against 46.7 s for Phase 0's spike, and
+  23.3 s on Metal, which is under the bar. The step is twice the spike's size (2^19), so the segment costs twice as
+  much. The two savings above could bring it back under 2^18; that is not measured.
+- **Settlement proving binds.** A nullifier costs ≈ 2.8 s of Metal proving at the margin (61k cycles at the
+  16-nullifier rate, *estimated*), ≈ 210 payments per 10-minute block per machine. The segments of one settlement
+  prove in parallel on separate machines.
+
+**On chain** (*measured*, offline suite and regtest; WU):
+
+| Item | WU |
+|---|---:|
+| A payment (its nullifier in the DA) | 48 |
+| An operator burn (its DA entry; plus its payout output) | 6 |
+| Settlement, 2 deposits / 2 payments and a burn / 8 forced requests (stand-in verifier) | 4,965 / 4,067 / 14,762 |
+| Settlement with the real verifier (regtest): 2 deposits / 2 payments and a burn / a watcher's, with 3 forced requests | 311,604 / 310,706 / 314,696 |
+| V with a real aggregation proof (one claim) / a rescue with the real verifier (2 burns) | 307,577 / 308,531 |
+| Request (407 B record) / `freeze_request` / refund after 2K | 616 / 4,293 / 1,192 |
+| `freeze_timeout` / `rescue` (2 burns, stand-in) / `rescue_shared` (1 burn, with V's certificate) | 1,432 / 2,065 / 3,276 |
+| V certifying one step claim (stand-in) | 1,115 |
+
+Leaf sizes: `settle_op` 1,875 B, `settle_any` 1,869 B, `freeze_request` 778 B, F's `rescue` 527 B and
+`rescue_shared` 912 B.
+
+A block of DA alone holds 4,000,000 / 48 ≈ 83,300 payments; a settlement with the real verifier leaves
+≈ 3.69 MWU for DA, ≈ 76,800 payments. Proving binds first: at 61k cycles per nullifier, a full settlement is ≈ 4.7G
+cycles.
+
+**Tests.**
+- **The offline suite** (`runs/test_shielded.py`, stand-in verifier, gsr-net's consensus code) passes all checks:
+  - 24 consensus cases (17 passes, 7 refusals for the stated reason) and 51 program checks;
+  - the lifecycle: deposits minted; payments and a burn; forced nullifiers and forced burns certified by V,
+    including one through a T that spends V's change; the operator burning its fees and bonds; `freeze_request` and
+    the refund; a freeze, a rescue and a lone `rescue_shared`;
+  - the refusals: double spends, replays, stolen fees and mints, inflation, forged coins and nullifier leaves, a
+    dishonest operator's witness, a forced burn with a wrong certificate root or log index;
+  - a reorg in which a transaction's root is replaced and its nullifier republished, where the no-op restores
+    the balance;
+  - the DA replay rebuilds the head's root;
+  - the guests agree with the native programs on all 48 inputs.
+- **The regtest lifecycle** (`zkproof/regtest_shielded.py`) has a real proof in every step, settlement, rescue and
+  V. There is no oracle key.
+
+The run, on a private regtest node from the gsr-net binary with standard policy:
+
+| Step | WU | Height |
+|---|---:|---:|
+| Genesis (empty module root; settle and rescue leaves with the real verifier) | 928 | 112 |
+| Deposits: alice 200k and bob 150k, each to their address | 616 each | 113 |
+| S1: the operator mints both | 311,604 | 114 |
+| S2: alice pays carol 50k; bob burns 30k, his step verified in the guest | 310,706 | 115 |
+| Requests: carol forces her nullifier (a payment to dave), alice forces her burn step's nullifier | 616 each | 116, 117 |
+| G_v, then V: certifies alice's burn step with a real aggregation proof; its change is the forced-burn request. Her burn step also pays bob 10k | 616 / 307,577 | 118, 119 |
+| S3: a watcher's `settle_any` after T_op honours the 3 requests and pays alice's 40k | 314,696 | 123 |
+| `freeze_timeout` after T_freeze | 1,432 | 130 |
+| Rescue: dave's 20k and bob's 25k burns paid from F, F' keeps the rest. Bob's burn spends his state and alice's coin | 308,531 | 131 |
+
+From the mined transactions alone (the settlements' witnesses and inputs), a user rebuilds F''s module root and
+value. The run writes them in the wallet CLI's format (`zkproof/build/regtest-shielded/chain.json`).
+
+Proofs in the run (CPU, 10 threads; a settlement's wall clock includes its padded receipt, ≈ 5.7 s):
+
+| Proof | User cycles (segments) | Receipts resolved | Wall clock | Peak memory |
+|---|---:|---:|---:|---:|
+| S1 | 114,932 (2^18) | 0 | 35.8 s | 2.45 GB |
+| S2 | 692,488 (2^20) | 1 | 111.9 s | 9.80 GB |
+| V's aggregation proof | 10,670 | 1 | 30.3 s | 1.09 GB |
+| S3 | 1,689,132 (2 × 2^20) | 0 | 208.5 s | 9.90 GB |
+| Rescue (2 burns) | 730,554 (2^20) | 2 | 121.6 s | 9.79 GB |
+| Steps from a mint (alice, bob) | 137,353 / 137,404 (2^18) | 0 | 30.2 / 30.3 s | 2.46 GB |
+| Steps from one state or coin (alice, carol, dave) | 128,424–181,511 (2^18) | 1 | 40.1 s | 2.46 GB |
+| Bob's burn (his state and alice's coin) | 259,312 (2^19) | 2 | 70.6 s | 4.93 GB |
+
+Bob's two-receipt step found a bug in `csv-host`. It resolved the assumptions in the order of the guest's
+`env::verify` calls, but RISC Zero takes the head of the claim's list, which the session orders. So every proof
+with two or more assumptions failed. The host now follows the session's order.
+
+**Left for later.**
+- The payment step's two savings above.
+- The rescue's aggregation tree (§7): the rescue guest resolves one receipt per burn.
+- A no-op of a no-op (the second replaced root above), and a wallet with more than one transaction in flight.
+- An indexer protocol: the wallet replays the bridge's DA from the chain.
+- Metal proving stays on branch `metal`; the Metal numbers above come from a scratch build of the same host.
+
 ## Reproduce
 
 From `bridge/` in a checkout of `shielded-csv`, with `RISC0_SKIP_METAL=1` and
@@ -429,3 +608,27 @@ also runs the chain on Metal. A single step by hand:
 ```bash
 zkproof/target/release/csv-spike step zkproof/build/spikes/cpu/s1 320 0 zkproof/build/spikes/cpu/s0a zkproof/build/spikes/cpu/s0b
 ```
+
+Phase 1, from `bridge/` with the same environment, `GSR_BITCOIN_ROOT` pointing at the bitcoin checkout, and
+`RAYON_NUM_THREADS=10` for the timings above:
+
+```bash
+cargo build --release --manifest-path zkproof/Cargo.toml -p bridge-host --bin csv-host
+```
+
+```bash
+python3 runs/test_shielded.py
+```
+
+```bash
+python3 zkproof/regtest_shielded.py
+```
+
+```bash
+python3 measure/shielded_csv.py --prove cpu=zkproof/target/release/csv-host
+```
+
+The offline suite writes `measurements/shielded_csv_offline.json`, the regtest lifecycle
+`measurements/shielded_csv_regtest.json` (proofs cached in `zkproof/build/csv-proofs`), and the measurement script
+`measurements/shielded_csv.json`. Add `--prove metal=<csv-host built against the metal branch's prover>` for the
+Metal times.

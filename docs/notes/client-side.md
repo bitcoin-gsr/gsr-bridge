@@ -55,7 +55,7 @@ Fixed by the framework, whatever the module:
 | Account rollup (*measured*) | 2 × 49; 0 for repeat payments | Keys | Script exit, 2,753 WU, parallel |
 | Compact rollup (*measured*) | 2 × 5.6, or 5.6 + 37 to a new account; 0 for repeats | Keys | Same as accounts |
 | Notes (join-split, nullifiers) | 16–32 | Notes and paths, ≈ 0.5 kB each; sender delivers | Script `note_exit` (≈ 6 kWU, ≈ 60 per block), or `rescue` |
-| Shielded CSV | 64 per transaction (batched; can pay many) | State, recursive proof (tens to hundreds of kB), nullifier index | `rescue` only |
+| Shielded CSV (*measured*, branch `shielded-csv`) | 48 per transaction (its nullifier), which pays up to 14 coins; + 6 per burn | Account state and keys, a 222,668 B receipt per coin received, the bridge's DA replayed from the chain | `rescue` or `rescue_shared` only |
 | Intmax2 style | ≈ 4 per sender, plus 32 B per block | Balance proof; signs the root after its inclusion proof | `rescue` only |
 
 - **For scale, the compact rollup comes first.** It needs nothing from users. Only the Intmax2 style is

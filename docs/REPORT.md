@@ -356,7 +356,7 @@ Reasons for ours:
 - **Dim 1 = 4, not 5**: it relies on verifier/program correctness and is not post-quantum.
 - **Dim 2 = 4**: bounded by `K` and miner non-censorship.
 - **Dim 5 = 4**: needs an archival node.
-- **Privacy is L1-like or worse.** Balances are public in the DA. A shielded side system is Q3.
+- **Privacy is L1-like or worse.** Balances are public in the DA. A shielded side system is Q3; the Shielded CSV module (§13, branch `shielded-csv`) publishes only nullifiers.
 - **Dim 51 = 2.** One settlement can move the whole TVL under a verifier bug unless the optional cap or a second proof system is enabled.
 
 **Unscored assumption vector (ours):**
@@ -390,6 +390,54 @@ python3 measure/measure_costs.py             # cost model -> measurements/cost_m
 python3 measure/amortize.py                  # derived per-transfer and min-exitable tables -> measurements/amortization.json
 python3 measure/scalability.py               # guest cycles + throughput/users/cadence model -> measurements/scalability.json
 python3 zkproof/regtest_all_runs.py          # the regtest scenarios with a real RISC Zero proof in every settlement (bridge/zkproof/README.md)
+python3 runs/test_shielded.py                # Shielded CSV offline suite (branch shielded-csv) -> measurements/shielded_csv_offline.json
+python3 zkproof/regtest_shielded.py          # Shielded CSV regtest lifecycle with real proofs -> measurements/shielded_csv_regtest.json
+python3 measure/shielded_csv.py              # Shielded CSV cycles, sizes and proof times -> measurements/shielded_csv.json
 ```
 
 Workstream C commands are listed in `VERIFIER_SIZE.md` §7.
+
+## 13. Shielded CSV module (branch `shielded-csv`)
+
+Shielded CSV (Nick, Eagen and Linus, ePrint 2025/068) runs as a side system of the peg on branch `shielded-csv`,
+which is based on `scale`. The design and its measurements are in `docs/notes/shielded-csv.md`.
+- **Off chain.** Each account proves its own transactions with RISC Zero: one step per transaction, verifying the
+  receipts of the coins it spends.
+- **On chain.** A payment costs only its nullifier: 48 WU in the settlement's DA, for a transaction that pays up to
+  14 coins. The chain sees no balances, amounts or transaction graph.
+
+How it works:
+- **Settlement.** The settlement guest checks each nullifier's signature and first occurrence, mints deposits to
+  hiding addresses, and pays burns by verifying their step receipts.
+- **Forced requests.** A censored user forces a nullifier, or a burn certified by a shared verifier transaction V,
+  through a 407 B request. The guest decides every request from chain data, so junk cannot force a freeze.
+- **After a freeze** users leave through `rescue` and `rescue_shared` only.
+
+Measured, Apple M4 Pro:
+
+| Item | Value |
+|---|---|
+| Payment step (state and one received coin) | 260,142 user cycles (2^19); 23.3 s on Metal, 71.1 s on the CPU (10 threads) |
+| New account from a mint | 137,353 user cycles (2^18) |
+| Receipt a payee receives per coin | 222,668 B, off chain |
+| Settlement per nullifier / per burn / per deposit | 60,942 / 29,187 / 7,339 user cycles |
+| DA per payment / per operator burn | 48 / 6 WU |
+| Settlement with 2 deposits, real verifier (regtest) | 311,604 WU |
+| Settlement with 2 payments and a burn / a watcher's with 3 forced requests / rescue of 2 burns (regtest, real verifier) | 310,706 / 314,696 / 308,531 WU |
+| Settlement of 16 nullifiers, proof | 80.4 s on Metal, 207.4 s on the CPU (10 threads) |
+
+Tests:
+- **The offline suite** (`bridge/runs/test_shielded.py`) passes all 75 checks: 24 consensus cases and 51 program
+  checks. The guests agree with the native programs on all 48 inputs.
+- **The regtest lifecycle** (`bridge/zkproof/regtest_shielded.py`) uses real proofs throughout: deposits,
+  payments, a burn, forced requests settled by a third party, a freeze and a rescue. A user rebuilds the module
+  root from the chain alone.
+
+Limits:
+- **Proving binds before block space does.**
+  - A block of DA is ≈ 76,800 payments, ≈ 4.7G settlement cycles.
+  - One M4 Pro on Metal proves ≈ 210 payments per 10-minute block at the margin (*estimated*).
+  - Segments prove in parallel on separate machines.
+- **The payment step misses the 60 s bar on the CPU** (71.1 s; 23.3 s on Metal). Two savings in the step's
+  finalize checks could bring it from 2^19 back to 2^18 (not built).
+- The rescue resolves one receipt per burn.

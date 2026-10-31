@@ -1,0 +1,265 @@
+{
+ "image_ids": {
+  "csv_settle": "2133f742bb37f8a177527aac5033aeb3c423dd3f18f395c8961ad5adb7427f9d",
+  "csv_step": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae"
+ },
+ "step_cycles": {
+  "new account from 1 mint; 1 coin out and a fee": {
+   "cycles_user": 137353,
+   "cycles_total": 262144,
+   "segments": 1,
+   "assumptions": 0,
+   "input_bytes": 1816
+  },
+  "new account from 1 mint; 1 coin out": {
+   "cycles_user": 136523,
+   "cycles_total": 262144,
+   "segments": 1,
+   "assumptions": 0,
+   "input_bytes": 1816
+  },
+  "state alone; 8 coins out": {
+   "cycles_user": 139511,
+   "cycles_total": 262144,
+   "segments": 1,
+   "assumptions": 1,
+   "input_bytes": 3223
+  },
+  "state and 1 received coin (a payment); 1 coin out and a fee": {
+   "cycles_user": 260142,
+   "cycles_total": 524288,
+   "segments": 1,
+   "assumptions": 2,
+   "input_bytes": 5661
+  },
+  "new account from 1 coin; 1 coin out": {
+   "cycles_user": 181460,
+   "cycles_total": 262144,
+   "segments": 1,
+   "assumptions": 1,
+   "input_bytes": 3151
+  },
+  "new account from 1 fee label (the operator); 1 coin out": {
+   "cycles_user": 181393,
+   "cycles_total": 262144,
+   "segments": 1,
+   "assumptions": 1,
+   "input_bytes": 3149
+  },
+  "new account from 8 coins; 1 coin out": {
+   "cycles_user": 740979,
+   "cycles_total": 1048576,
+   "segments": 1,
+   "assumptions": 1,
+   "input_bytes": 21218
+  },
+  "new account from 8 coins; 14 coins out": {
+   "cycles_user": 765146,
+   "cycles_total": 1048576,
+   "segments": 1,
+   "assumptions": 1,
+   "input_bytes": 21738
+  }
+ },
+ "settlement_cycles": {
+  "empty batch (the bond mint and the log append)": {
+   "cycles_user": 65892,
+   "cycles_total": 131072,
+   "segments": 1,
+   "assumptions": 0,
+   "input_bytes": 504
+  },
+  "16 nullifiers": {
+   "cycles_user": 1734443,
+   "cycles_total": 2097152,
+   "segments": 2,
+   "assumptions": 0,
+   "input_bytes": 5530
+  },
+  "64 nullifiers": {
+   "cycles_user": 4659655,
+   "cycles_total": 5242880,
+   "segments": 5,
+   "assumptions": 0,
+   "input_bytes": 18642
+  },
+  "16 nullifiers and their 16 burns": {
+   "cycles_user": 2201433,
+   "cycles_total": 2621440,
+   "segments": 3,
+   "assumptions": 16,
+   "input_bytes": 12062
+  },
+  "16 deposits": {
+   "cycles_user": 183314,
+   "cycles_total": 262144,
+   "segments": 1,
+   "assumptions": 0,
+   "input_bytes": 2909
+  }
+ },
+ "settlement_marginal_user_cycles": {
+  "fixed": 65892,
+  "per_nullifier": 60942,
+  "per_burn": 29187,
+  "per_deposit": 7339
+ },
+ "bytes": {
+  "da_per_payment": 48,
+  "da_per_operator_burn": 6,
+  "da_counts": 2,
+  "request_record": 407,
+  "genesis_blob": 66
+ },
+ "payments_per_block": {
+  "da_only": 83333,
+  "note": "witness bytes weigh 1 WU each: a 4 MWU block of DA alone; the settlement transaction's other weight is in measurements/shielded_csv_offline.json"
+ },
+ "proofs": {
+  "cpu": {
+   "step from 1 mint": {
+    "assumptions": 0,
+    "cycles_total": 262144,
+    "cycles_user": 137353,
+    "execute_seconds": 0.029249041,
+    "guest": "csv_step",
+    "image_id": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae",
+    "journal": "3ae58fcfa2fa015140f3582398521dcec91d84d157aa9ab26c4a7eeac58b4517",
+    "lift_join_seconds": 9.849516333,
+    "po2": [
+     18
+    ],
+    "receipt_bincode_bytes": 223206,
+    "resolve_seconds": [],
+    "seal_bytes": 222668,
+    "segment_proving_seconds": 20.398672875,
+    "segments": 1,
+    "total_seconds": 30.2777805,
+    "wall_s": 30.3,
+    "peak_memory_bytes": 2467596616
+   },
+   "payment step (2 assumptions)": {
+    "assumptions": 2,
+    "cycles_total": 524288,
+    "cycles_user": 260142,
+    "execute_seconds": 0.032872333,
+    "guest": "csv_step",
+    "image_id": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae",
+    "journal": "124360fb5cc026a83050dd6d7827129572f24fa7448c06ef8a32589eb4db8f6f",
+    "lift_join_seconds": 9.747283959,
+    "po2": [
+     19
+    ],
+    "receipt_bincode_bytes": 223206,
+    "resolve_seconds": [
+     9.931349792,
+     10.024119292
+    ],
+    "seal_bytes": 222668,
+    "segment_proving_seconds": 41.279423834,
+    "segments": 1,
+    "total_seconds": 71.015630291,
+    "wall_s": 71.1,
+    "peak_memory_bytes": 4943761392
+   },
+   "settlement of 16 nullifiers": {
+    "assumptions": 0,
+    "cycles_total": 2097152,
+    "cycles_user": 1734443,
+    "execute_seconds": 0.065677875,
+    "guest": "csv_settle",
+    "identity_sha256_padded_seconds": 5.527245375,
+    "image_id": "2133f742bb37f8a177527aac5033aeb3c423dd3f18f395c8961ad5adb7427f9d",
+    "journal": "d0f4af2f912664081841c9f7cf04e26f25d93a12750f7accbc699f8cb6a848f1",
+    "lift_join_seconds": 29.529966625,
+    "po2": [
+     20,
+     20
+    ],
+    "receipt_bincode_bytes": 223206,
+    "resolve_seconds": [],
+    "seal_bytes": 222668,
+    "seal_words": 55667,
+    "segment_proving_seconds": 172.261225041,
+    "segments": 2,
+    "total_seconds": 201.857769459,
+    "wall_s": 207.4,
+    "peak_memory_bytes": 9811336632
+   },
+   "rayon_threads": "10"
+  },
+  "metal": {
+   "step from 1 mint": {
+    "assumptions": 0,
+    "cycles_total": 262144,
+    "cycles_user": 137353,
+    "execute_seconds": 0.047957125,
+    "guest": "csv_step",
+    "image_id": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae",
+    "journal": "3ae58fcfa2fa015140f3582398521dcec91d84d157aa9ab26c4a7eeac58b4517",
+    "lift_join_seconds": 2.348276,
+    "po2": [
+     18
+    ],
+    "receipt_bincode_bytes": 223206,
+    "resolve_seconds": [],
+    "seal_bytes": 222668,
+    "segment_proving_seconds": 7.99206075,
+    "segments": 1,
+    "total_seconds": 10.389111834,
+    "wall_s": 11.1,
+    "peak_memory_bytes": 2582497416
+   },
+   "payment step (2 assumptions)": {
+    "assumptions": 2,
+    "cycles_total": 524288,
+    "cycles_user": 260142,
+    "execute_seconds": 0.032530791,
+    "guest": "csv_step",
+    "image_id": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae",
+    "journal": "124360fb5cc026a83050dd6d7827129572f24fa7448c06ef8a32589eb4db8f6f",
+    "lift_join_seconds": 2.331218,
+    "po2": [
+     19
+    ],
+    "receipt_bincode_bytes": 223206,
+    "resolve_seconds": [
+     2.4988465,
+     2.488600458
+    ],
+    "seal_bytes": 222668,
+    "segment_proving_seconds": 15.919361041,
+    "segments": 1,
+    "total_seconds": 23.271129333,
+    "wall_s": 23.3,
+    "peak_memory_bytes": 5114597144
+   },
+   "settlement of 16 nullifiers": {
+    "assumptions": 0,
+    "cycles_total": 2097152,
+    "cycles_user": 1734443,
+    "execute_seconds": 0.065314166,
+    "guest": "csv_settle",
+    "identity_sha256_padded_seconds": 3.791601,
+    "image_id": "2133f742bb37f8a177527aac5033aeb3c423dd3f18f395c8961ad5adb7427f9d",
+    "journal": "d0f4af2f912664081841c9f7cf04e26f25d93a12750f7accbc699f8cb6a848f1",
+    "lift_join_seconds": 7.337453667,
+    "po2": [
+     20,
+     20
+    ],
+    "receipt_bincode_bytes": 223206,
+    "resolve_seconds": [],
+    "seal_bytes": 222668,
+    "seal_words": 55667,
+    "segment_proving_seconds": 69.1558825,
+    "segments": 2,
+    "total_seconds": 76.559570833,
+    "wall_s": 80.4,
+    "peak_memory_bytes": 10039892784
+   },
+   "rayon_threads": "10"
+  }
+ },
+ "regtest_proofs": null
+}
