@@ -5,9 +5,11 @@ Research into a trustless BTC bridge built on the GSR soft-fork proposal:
 - OP_TX, OP_TWEAKADD and OP_CHECKSIGFROMSTACK;
 - reusable macros.
 
-A side system (an account ledger) settles on Bitcoin through covenant UTXOs. Every batch is proven with a STARK, and the proof is verified in Script. If the operator disappears or censors, users exit with Script-only Merkle proofs.
+A side system settles on Bitcoin through covenant UTXOs. Every batch is proven with a STARK, and the proof is verified in Script. The bridge does not know what the side system is: it checks the proof and the value arithmetic, nothing else ([docs/INTERFACE.md](docs/INTERFACE.md)). Exits are proof-only: if the operator censors a withdrawal request or disappears, anyone with a prover settles it.
 
-The answer and its evidence are in [docs/REPORT.md](docs/REPORT.md).
+The side system here is an account rollup (`bridge/ledger.py`, `bridge/zkproof/`); the bridge's own tests use a toy one (`bridge/runs/toy.py`).
+
+The research answer and its evidence are in [docs/REPORT.md](docs/REPORT.md). It was written for the design before proof-only exits (D-34, 2026-10-31), when a stopped bridge froze and users exited with Script-only Merkle proofs.
 
 ## Layout
 
@@ -15,15 +17,16 @@ The answer and its evidence are in [docs/REPORT.md](docs/REPORT.md).
 |---|---|
 | [docs/REPORT.md](docs/REPORT.md) | The answer: properties, what stays trusted, prototype runs, costs, scorecard |
 | [docs/SPEC.md](docs/SPEC.md) | Byte-level design of gsr-bridge/v1 |
+| [docs/INTERFACE.md](docs/INTERFACE.md) | What a side system must provide and follow to settle through the bridge |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Design decisions, rejected alternatives, threats addressed |
 | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Attack matrix (T-, D-, M-, L- IDs) |
 | [docs/VERIFIER_SIZE.md](docs/VERIFIER_SIZE.md) | Verifier size and varops: measured, estimated, cited |
 | [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | Open questions, ranked |
 | [docs/WG_SUMMARY.md](docs/WG_SUMMARY.md) | Two-page summary for the working group |
 | [docs/BRIEF.md](docs/BRIEF.md) | The original research brief |
-| `docs/reviews/` | Adversarial reviews (rounds 1, 2, 2b, fix verification); their regression cases are in `bridge/runs/test_offline.py` |
+| `docs/reviews/` | Adversarial reviews (rounds 1, 2, 2b, fix verification) of the design before D-34; the regression cases that still apply are in `bridge/runs/test_offline.py` and `test_rollup.py` |
 | `docs/notes/` | Research notes on Ekrem's verifiers, comparable systems and two design alternatives |
-| [bridge/](bridge/README.md) | The implementation: covenant scripts, the ledger (side system), transactions, end-to-end runs |
+| [bridge/](bridge/README.md) | The implementation: covenant scripts and transactions (the bridge), the ledger (the account rollup), end-to-end runs |
 | [bridge/zkproof/](bridge/zkproof/README.md) | The ledger transition proven with RISC Zero (Rust), and the settlement with the real verifier bound to the proof |
 | [bridge/stark_verifier/](bridge/stark_verifier/README.md) | Ekrem's STARK verifiers (RISC Zero, Stwo) ported to gsr-net Script, for measurement |
 | [wallet/](wallet/README.md) | A local web playground: Alice, Bob and the operator on a private regtest node, with the test stand-in or real RISC Zero proofs |
@@ -50,8 +53,9 @@ Requirements, all used read-only:
 - `projects/risc0-stock`, for `bridge/zkproof`.
 
 ```sh
-python3 bridge/runs/test_offline.py        # 62 consensus cases + 6 program checks, no node
-python3 bridge/runs/live_runs.py regtest    # end-to-end on a private regtest node (test stand-in verifier)
+python3 bridge/runs/test_offline.py        # the bridge on a toy side system: 23 consensus cases, no node
+python3 bridge/runs/test_rollup.py         # the account rollup through the bridge: 4 consensus cases + 6 program checks
+python3 bridge/runs/live_runs.py regtest    # the rollup end to end on a private regtest node (test stand-in verifier)
 ```
 
 The real-proof runs are in [bridge/zkproof/README.md](bridge/zkproof/README.md).

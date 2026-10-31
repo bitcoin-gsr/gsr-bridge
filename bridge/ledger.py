@@ -1,21 +1,38 @@
-"""Side system for gsr-bridge/v1, Python side: account sum-tree, L2 messages, payouts, DA replay,
-public input T and the stand-in prover.
+"""The account rollup, a side system on gsr-bridge (docs/INTERFACE.md), Python side: account sum-tree, L2
+messages, the request record, DA replay.
 
 The state-transition program itself is Rust (`bridge/zkproof/core`, the code the guest proves);
-`run_program` runs it natively. `prove()` is the stand-in for the STARK prover used by the offline suite
-and the stand-in runs: ORACLE_SK signs pi after the program accepted the batch.
+`run_program` runs it natively and returns the bridge's Transition. Importing this module builds the bridge's
+leaves for the rollup's request length, with the stand-in verifier (`transactions.prove`).
 """
 import json
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from covenants import (EMPTY_LEAF, leaf_hash, node_hash, u32, u64, ORACLE_SK, DEP_LEN, REQ_LEN)
+import covenants
+from covenants import u32, u64
 from gsrlib import sha, sign_schnorr
 
-DUST = 330                 # P2TR dust threshold; also used for P2WPKH/P2WSH payouts
+REQ_LEN = 175              # bid ‖ pk ‖ amount u64 ‖ nonce u32 ‖ dest_len u8 ‖ dest(34) ‖ l2sig(64)
+covenants.use_side_system(REQ_LEN)
+from transactions import DUST, Transition, parse_payouts  # noqa: E402
+
 ZK = Path(__file__).resolve().parent / "zkproof"
 NATIVE = ZK / "target/release/examples/ledger"
+
+
+# ---------------------------------------------------------------------------
+# Account tree
+def leaf_hash(pk, bal, nonce):
+    return sha(b"\x00" + pk + u64(bal) + u32(nonce))
+
+
+EMPTY_LEAF = leaf_hash(bytes(32), 0, 0)
+
+
+def node_hash(L, R, sL, sR):
+    return sha(b"\x01" + L + R + u64(sL) + u64(sR))
 
 
 class AccountTree:
@@ -57,9 +74,6 @@ class AccountTree:
             i //= 2
         return out
 
-    def subtree(self, lvl, i):
-        return self.get(lvl, i)
-
     def free_index(self):
         i = 0
         while i in self.leaves:
@@ -79,10 +93,6 @@ class AccountTree:
         return t
 
 
-def sibs_blob(path):
-    return b"".join(h + u64(s) for h, s in path)
-
-
 # ---------------------------------------------------------------------------
 # L2 messages
 def transfer_msg(bid, frm, to_pk, amount, nonce):
@@ -95,29 +105,10 @@ def withdraw_msg(bid, frm, amount, dest, nonce):
 
 def make_request(bid, sk, pk, amount, nonce, dest):
     body = bid + pk + u64(amount) + u32(nonce) + bytes([len(dest)]) + dest.ljust(34, b"\x00")
-    assert len(body) == 111 or True
     sig = sign_schnorr(sk, sha(b"gsr-bridge/v1/request" + body), aux=bytes(32))
     req = body + sig
     assert len(req) == REQ_LEN, len(req)
     return req
-
-
-def make_dep(bid, recipient_pk, refund_pk, R):
-    d = bid + recipient_pk + refund_pk + u32(R)
-    assert len(d) == DEP_LEN
-    return d
-
-
-# ---------------------------------------------------------------------------
-# Withdrawal payouts
-def parse_payouts(blob):
-    """S's payout outputs from their OP_TX collation `(amount u64 ‖ spk_len u8 ‖ spk)*` (SPEC §6)."""
-    outs, off = [], 0
-    while off < len(blob):
-        n = blob[off + 8]
-        outs.append((int.from_bytes(blob[off:off + 8], "little"), blob[off + 9:off + 9 + n]))
-        off += 9 + n
-    return outs
 
 
 # ---------------------------------------------------------------------------
@@ -136,29 +127,8 @@ class Batch:
 
 
 @dataclass
-class Transition:
-    old_root: bytes
-    new_root: bytes
-    old_value: int
-    new_value: int
-    seq: int
-    dep_hash: bytes
-    req_hash: bytes
-    wd_hash: bytes
-    wd_total: int
-    da: bytes
-    beneficiary: bytes
-    payouts: list                  # [(amount, spk)]: S's outputs 1..k
-    dep_blob: bytes
-    req_blob: bytes
-    request_results: list
-
-    def T_rest(self):
-        return (self.old_root + self.new_root + u64(self.old_value) + u64(self.new_value) + u32(self.seq)
-                + self.dep_hash + self.req_hash + self.wd_hash + u64(self.wd_total) + sha(self.da) + self.beneficiary)
-
-    def th(self):
-        return sha(self.T_rest())
+class LedgerTransition(Transition):
+    request_results: list = field(default_factory=list)   # "honoured" / "rejected", in request order
 
 
 def credit(tree, pk, amount):
@@ -217,21 +187,12 @@ def run_program(bid, tree, old_value, seq, batch):
     apply_leaves(t, da)
     payouts = bytes.fromhex(out["payouts"])
     num = lambda a, b: int.from_bytes(T[a:b], "little")  # noqa: E731
-    tr = Transition(T[0:32], T[32:64], num(64, 72), num(72, 80), num(80, 84), T[84:116], T[116:148], T[148:180],
+    tr = LedgerTransition(T[0:32], T[32:64], num(64, 72), num(72, 80), num(80, 84), T[84:116], T[116:148], T[148:180],
                     num(180, 188), da, T[220:252], parse_payouts(payouts), b"".join(d for _, _, d in batch.deposits),
                     b"".join(q for _, _, q in batch.requests), ["honoured" if h else "rejected" for h in out["honoured"]])
     assert tr.T_rest() == T and tr.th().hex() == out["th"] and t.root()[0] == tr.new_root
     assert tr.wd_hash == (sha(payouts) if payouts else bytes(32))
     return t, tr
-
-
-def pi_of(bid, th):
-    return sha(bid + th)
-
-
-def prove(pi):
-    """Stand-in STARK prover: sign pi with the oracle key."""
-    return sign_schnorr(ORACLE_SK, pi, aux=bytes(32))
 
 
 def leaves_blob(tree, idxs=None):

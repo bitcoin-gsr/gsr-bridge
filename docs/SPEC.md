@@ -1,7 +1,9 @@
 # SPEC: GSR trustless bridge v1 ("gsr-bridge/v1")
 
-Status: final, after three adversarial reviews
-(`docs/reviews/round1/REVIEW_ROUND1.md`, `docs/reviews/round2/REVIEW_ROUND2.md`, `docs/reviews/round2/REVIEW_ROUND2B.md`; changes listed in §11). Byte-exact for everything the prototype implements
+Status: three adversarial reviews
+(`docs/reviews/round1/REVIEW_ROUND1.md`, `docs/reviews/round2/REVIEW_ROUND2.md`, `docs/reviews/round2/REVIEW_ROUND2B.md`; changes listed in §11),
+then proof-only exits (2026-10-31, D-34): the freezes and the frozen pool were removed and `settle_forced` added; not
+reviewed since. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
 (`bridge/covenants.py` is the reference; where this text and the code differ, the
 code is authoritative and the difference is a bug in this file). Attack IDs
 (T*, L*, D*, M*, G*) refer to `THREAT_MODEL.md`; decisions (D-n) to `DECISIONS.md`.
@@ -20,7 +22,6 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
  head_n ───────────────────────────► S (settlement tx) ──► head_{n+1}
                                                        ├─► one output per withdrawal
                                                        └─► sponsor change
- head_n ──► freeze_timeout / freeze_request ──► F (frozen pool) ──► exit / split …
 ```
 
 - **head**: one UTXO holding all bridged BTC; internal key carries the state.
@@ -28,7 +29,9 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
   head + one output per withdrawal + change. Its settle leaf runs the STARK
   verifier on the proof of the transition (§5), so S weighs 309,820 WU for an empty batch
   (measured) plus 48–1,049 WU per item (D-3).
-- **F**: frozen pool after a freeze; users leave by Script-only Merkle exits.
+- **Exits** are withdrawals in a settlement. The operator settles (`settle_op`); without it anyone settles a
+  request that is `K` blocks old (`settle_forced`), or anything once `T_op` blocks pass without a settlement
+  (`settle_any`). Every settlement carries a proof; there is no other way out (D-34).
 
 ## 2. Conventions
 
@@ -42,68 +45,60 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - `form(N, d, ROOT) = 0x5120 ‖ TAPTWEAK(DATATWEAK(N, d), ROOT)`: a P2TR
   scriptPubKey whose internal key carries the 32-byte data `d` under base key `N`.
 - Base keys: `N_X = DATATWEAK(NUMS, "gsr-bridge/v1/" ‖ X)` for
-  X ∈ {head, frozen, deposit, request}; NUMS is BIP 341's
+  X ∈ {head, deposit, request}; NUMS is BIP 341's
   `H` point. Nobody knows their discrete logs (but see R-PQ).
 - **Sponsor pattern**: every covenant spend that needs a fee takes exactly one
   fee input at the *last* index and returns change at the *last* output. Its
   value never enters the covenant accounting. Deposits and requests refuse to be
   the last input, so neither can be used as a sponsor (T4).
-- **Canonical numbers**: every numeric witness item read by a leaf (`wd_total`,
-  `bal`, `nonce`, `idx`, `sL`, `sR`) must be minimally encoded and at most 8 (or 4)
-  bytes (`x == x 0 ADD`), so third parties cannot pad witnesses (review L-1).
-  `idx` must have no bits above the subtree depth (review 2b I-3), and unused
-  lineage items must be empty (§4.3, review 2b L-1).
-- **Dust floor**: the side-system program keeps every balance at 0 or ≥ 330 sat
-  (`DUST`) after every batch, and users check it at genesis: a withdrawal or request debit that would leave 0 < rest < 330 pays out the whole balance instead (to the signed destination),
-  and a transfer or new account that would create such a balance makes the batch invalid. So every non-empty
-  subtree sums to ≥ 330 and no exit or split can create a dust output (review 2b M-1).
+- **Canonical numbers**: the one numeric witness item a leaf reads, `wd_total`, must be minimally encoded and at
+  most 8 bytes (`x == x 0 ADD`), so third parties cannot pad witnesses (review L-1). Unused lineage items must be
+  empty (§4.3, review 2b L-1).
 
 ## 3. Constants per code version (embedded in leaves)
 
-`HEAD_ROOT`, `F_ROOT`, `N_*`, `P2A = 0x51024e73`; in the settle leaves, the image ID and RISC Zero's
-control constants (§5). `DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the head reads them from its
-**config** instead of embedding them (breaks the cycle; D-4).
+`HEAD_ROOT`, `N_*`; in the settle leaves, the side system's image ID and RISC Zero's control constants (§5);
+the side system's request length `REQ_LEN` (INTERFACE.md). `DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the
+head reads them from its **config** instead of embedding them (breaks the cycle; D-4). So `bridge_id` commits to
+the side system: one bridge instance runs one program.
 
 ## 4. Head
 
 ### 4.1 Config and identity
 
 ```
-config (145 B) = genesis_txid(32) ‖ genesis_vout u32 ‖ operator_pk(32)
-               ‖ T_op u32 ‖ T_freeze u32 ‖ K u32 ‖ D u8
-               ‖ DEP_ROOT(32) ‖ REQ_ROOT(32)
+config (140 B) = genesis_txid(32) ‖ genesis_vout u32 ‖ operator_pk(32)
+               ‖ T_op u32 ‖ K u32 ‖ DEP_ROOT(32) ‖ REQ_ROOT(32)
 bridge_id = H(config)
 ```
 
 `genesis_txid:genesis_vout` is the outpoint the genesis transaction spends; only
-one transaction can spend it, so `bridge_id` is unique (T2, T8). `T_op`, `T_freeze`
-and `2K` are CSV operands: block-based, `0 < T_op < T_freeze < 2^16`, `2K < 2^16`.
+one transaction can spend it, so `bridge_id` is unique (T2, T8). `T_op` and `2K` are CSV
+operands: block-based, `0 < T_op < 2^16`, `2K < 2^16`.
 
 **Genesis.** Output 0 is the head with `seq = 0`; output 1 is an OP_RETURN with
-the initial account leaves (`count u32 ‖ (index ‖ pk ‖ bal ‖ nonce)*`, the §8
-format), so DA replay starts from chain data. Users verify the genesis
-transaction once: out0 is the head form for `H(config)`, the OP_RETURN leaves
-hash to `root`, and their sum equals the head value.
+the side system's initial state (for the account rollup, its leaves in the §8 format), so DA replay starts
+from chain data. Users verify the genesis transaction once: out0 is the head form for `H(config)`, the
+OP_RETURN state hashes to `root`, and it accounts for the head value.
 
 ### 4.2 State and scriptPubKey
 
 ```
 state (68 B) = bridge_id(32) ‖ root(32) ‖ seq u32
 head spk     = form(N_head, H(state), HEAD_ROOT)
-value        = UTXO amount = Σ balances in root (program invariant, checked in T)
+value        = UTXO amount = what the side system's state holds (program invariant)
 ```
 
-`root` is the root of the account tree (§7.1). `seq` counts settlements. There
-is no time field: all head timers are relative (CSV on the head input). The head
-is spent only by settlements and freezes, so the head UTXO's age is exactly the
-time since the last settlement (review H-2: an absolute height taken from
+`root` is the side system's state root, opaque to Script (for the account rollup, the account tree, §7).
+`seq` counts settlements. There is no time field: all head timers are relative (CSV on the head input). The
+head is spent only by settlements, so the head UTXO's age is exactly the time since the last settlement (review H-2: an absolute height taken from
 nLockTime was attacker-chosen, because nLockTime is not enforced when every
 input is final and the operator's signature did not cover it).
 
 ### 4.3 Lineage (T2, L9)
 
-Every head leaf that produces a head-form output or consumes a foreign input
-(settlement, `freeze_request`) authenticates the spent head back to genesis:
+Every settle leaf (each produces a head-form output and consumes foreign inputs)
+authenticates the spent head back to genesis:
 
 1. Witness gives `P` = non-witness serialization of the transaction that created
    the spent head. Check `H256d(P)` = current input's prevout txid
@@ -128,8 +123,8 @@ HEAD_ROOT leaves (the internal key has no known discrete log). The leaves compar
 embed its own root), so the induction covers outputs of the *current* root; an
 attacker's output with a different root proves nothing about HEAD_ROOT. This is
 sufficient because every consumer of foreign value — deposit `collect` and request
-`with_head` — pins input 0 to the constant `HEAD_ROOT` form (review I-3). Leaves whose output 0 is head-form run
-this check; freezes output F-form. So a head-form `out0` of a valid transaction
+`with_head` — pins input 0 to the constant `HEAD_ROOT` form (review I-3). Every head leaf runs this check. So a
+head-form `out0` of a valid transaction
 whose input 0 is a head-form output of the same `bridge_id` descends from the
 genesis outpoint. A copy (any head-form output created another way) fails step 3
 and 4 at its first spend. All head transactions have only segwit inputs with
@@ -138,7 +133,7 @@ empty scriptSigs (the sponsor too), as step 4 requires.
 ### 4.4 Deposits (B4, T8, T9, L8, G1)
 
 ```
-dep (100 B) = bridge_id(32) ‖ recipient_pk(32) ‖ refund_pk(32) ‖ R u32
+dep (100 B) = bridge_id(32) ‖ recipient(32) ‖ refund_pk(32) ‖ R u32
 deposit spk = form(N_deposit, H(dep), DEP_ROOT)
 leaves:
   collect: [dep, head_state] -> own internal key = DATATWEAK(N_deposit, H(dep));
@@ -148,8 +143,8 @@ leaves:
   refund:  [sig, dep] -> key check; <R> CSV; refund_pk CHECKSIG
 ```
 
-Deposits commit to the bridge identity, not to a head outpoint, so they survive
-head changes. They are credited when a settlement spends them; the proof binds
+`recipient` is the side system's (the account rollup's account key). Deposits commit to the bridge
+identity, not to a head outpoint, so they survive head changes. They are credited when a settlement spends them; the proof binds
 the record `outpoint ‖ amount u64 ‖ dep`. A malformed deposit (wrong id, wrong
 encoding, below MIN_DEP, R outside [R_FLOOR, 0xffff]) can never be collected and
 is refunded after `R`.
@@ -161,34 +156,26 @@ depositor cannot refund it while the settlement is in flight (L8).
 ### 4.5 Forced requests (B1, L2, L4)
 
 ```
-req (175 B) = bridge_id(32) ‖ pk(32) ‖ amount u64 ‖ nonce u32 ‖ dest_len u8
-            ‖ dest_spk(34, zero-padded) ‖ l2sig(64)
-request spk = form(N_request, H(req), REQ_ROOT)
-leaf with_head: [req, head_state] -> key check; input 0 head-form for req's bridge_id;
+req (REQ_LEN B) = bridge_id(32) ‖ refund_pk(32) ‖ body(REQ_LEN − 64)      body: the side system's
+request spk     = form(N_request, H(req), REQ_ROOT)
+leaf with_head: [req, head_state] -> key check; |req| = REQ_LEN; input 0 head-form for req's bridge_id;
                 1 ≤ my index ≤ n_in − 2
 leaf refund:    [sig, config, req] -> key check; H(config) = req[0:32]; <2·K> CSV;
-                CHECKSIG(sig, req.pk)      (review M-1)
+                CHECKSIG(sig, refund_pk)      (review M-1)
 ```
 
-`l2sig` is the account key's BIP 340 signature over
-`H("gsr-bridge/v1/request" ‖ req[0:113])`, checked by the program, not by Script.
-The UTXO value is the request bond, credited to the settlement's beneficiary.
-Only a request whose bond is at least `REQ_MIN` can force a freeze (review M-2);
-smaller ones can still be settled. After `2K` blocks the requester can take the
-bond back with the account key (`refund`). A request consumed by `freeze_request`
-has its whole UTXO paid back to the request's own `dest_spk` in the same transaction (§4.7),
-so no bond is locked or captured by a freeze.
-The program rejects (deterministically) a request whose `dest_len > 34`, whose
-destination is not P2WPKH/P2WSH/P2TR, or whose amount is below 330 sat; the same
-rule makes a settlement with such a withdrawal invalid (review M-3), so every
-payout output of S is standard. A settlement that spends a request must process it (the record is in
-T): honour it if the signature, nonce and balance are valid, otherwise reject it
-deterministically. If the remainder would be in (0, 330) the whole balance is paid
-out (dust floor, §2). It is not rejected: anyone can credit the requester a few
-sats, and that must not turn a forced full-balance request into a rejection. If the request is still unspent `K` blocks after it confirms,
-`freeze_request` (§4.7) may spend it. The head checks the age from the request
-input's nSequence (BIP 68): transaction version ≥ 2 (BIP 68 is not enforced for
-version 1; review H-1), bit 31 and bit 22 clear and `nSequence & 0xffff ≥ K`.
+A request asks the side system for something it must do even if the operator would rather not, typically a
+withdrawal. The UTXO value is the request bond, credited to the settlement's beneficiary (D-7). A settlement that
+spends a request must process it (its record is in T): honour it, or reject it deterministically (INTERFACE.md).
+A request whose bond is at least `REQ_MIN` and that is still unspent `K` blocks after it confirmed lets anyone
+settle (`settle_forced`, §4.6, review M-2); smaller ones can still be settled. After `2K` blocks the requester
+can take the bond back with `refund_pk` (`refund`).
+
+The account rollup's request (`REQ_LEN = 175`): `body = amount u64 ‖ nonce u32 ‖ dest_len u8 ‖
+dest_spk(34, zero-padded) ‖ l2sig(64)`, where `refund_pk` is the account key and `l2sig` its BIP 340 signature
+over `H("gsr-bridge/v1/request" ‖ req[0:111])`, checked by the program. The program rejects a request whose
+`dest_len > 34`, whose destination is not P2WPKH/P2WSH/P2TR, or whose amount is below 330 sat (review M-3), and
+pays the whole balance if the remainder would be in (0, 330) (dust floor, §7).
 
 ### 4.6 Settlement (B2, B3; T1, T3, T4, D1)
 
@@ -209,10 +196,13 @@ Transaction S:
 ```
 inputs : [0] head  [1 .. d] deposits  [d+1 .. d+r] requests  [last] sponsor
 outputs: [0] head'  [1 .. k] payouts (k ≥ 0, §6)  [last] sponsor change
-settle_any: input 0 nSequence = T_op (CSV), version 2
+settle_any:    input 0 nSequence = T_op (CSV), version 2
+settle_forced: input d+1 nSequence ≥ K (BIP 68, blocks), version 2
 ```
 
-Leaf `settle_op` (operator) and `settle_any` (anyone, after `T_op`):
+Leaves `settle_op` (the operator), `settle_any` (anyone, after `T_op`) and `settle_forced` (anyone, with an old
+request). The head's taptree is `[settle_op, [settle_any, settle_forced]]`, so the operator's path has the
+shortest control block.
 
 1. State: `DATATWEAK(N_head, H(state)) = CURRENT_INTERNAL_KEY`; config from
    witness with `H(config) = state[0:32]`.
@@ -220,9 +210,12 @@ Leaf `settle_op` (operator) and `settle_any` (anyone, after `T_op`):
 3. Authorisation: `settle_op`: CSFS(op_sig, pi, operator_pk).
    `settle_any`: `<T_op> CHECKSEQUENCEVERIFY` on the head input (T_op blocks
    since the last settlement).
+   `settle_forced`: `r ≥ 1` (so input `d+1` is a request, not the sponsor); input `d+1` has amount ≥ `REQ_MIN`;
+   tx version ≥ 2 (BIP 68 is not enforced for version 1, review H-1); its nSequence has bit 31 and bit 22 clear
+   and `nSequence & 0xffff ≥ K`. BIP 68 then guarantees the request confirmed at least `K` blocks earlier.
 4. Deposits and requests: each input's prevout spk equals the form of the given
-   preimage; amounts read with OP_TX; records hashed into `dep_hash`/`req_hash`.
-   `n_in = 2 + d + r`, `d ≤ DMAX = 32`, `r ≤ RMAX = 32`. One loop iteration is
+   preimage (`|dep| = 100`, `|req| = REQ_LEN`); amounts read with OP_TX; records hashed into
+   `dep_hash`/`req_hash`. `n_in = 2 + d + r`, `d ≤ DMAX = 32`, `r ≤ RMAX = 32`. One loop iteration is
    a macro, so unused slots cost ~8 bytes each.
 5. Values: `in0 = old_value`; `out0 = new_value = old_value + Σ dep + Σ req − wd_total`.
 6. Outputs: `out0.spk = form(N_head, H(bridge_id ‖ new_root ‖ seq+1), HEAD_ROOT)`
@@ -239,29 +232,24 @@ rebuilt on top of any head with the same `old_root` and `seq` (reorgs, M2)
 without re-proving; conflicting batches from the same state cannot both land
 because `seq` and `old_root` change (L6).
 
-### 4.7 Freezes (L1, L2, L5)
+### 4.7 Exits without the operator (L1, L2; D-34)
 
-- `freeze_timeout`: `[state, config]`; `<T_freeze> CSV` on the head input;
-  inputs `[head, sponsor]`; outputs `[F(bridge_id, root, D), change]`;
-  `F.amount = head.amount`. No lineage needed: a copy only freezes its own value,
-  and no deposit or request can be its second input (they refuse the last index).
-- `freeze_request`: `[state, config, req, lineage]`; inputs `[head, request, sponsor]`;
-  request form for this `bridge_id`, request amount ≥ `REQ_MIN`, tx version ≥ 2,
-  age ≥ `K` via nSequence, `dest_len ≤ 34`; outputs `[F(bridge_id, root, D), (request amount,
-  req.dest_spk), change]`. Anyone may freeze, but the bond can only return to
-  the request's destination (round-2 review H-1: with two outputs the bond fell into the
-  freezer's change). Lineage is required, otherwise a copy could consume
-  (destroy) the request.
+There is no freeze and no frozen pool. A user who wants out posts a request (§4.5). If the operator does not
+settle it, anyone with a prover settles it once it is `K` blocks old (`settle_forced`). If the operator is gone,
+anyone settles anything `T_op` blocks after the last settlement (`settle_any`). Either way the settler rebuilds
+the state from chain data (§8), runs the program and proves the transition; one settlement pays up to `RMAX`
+requests. The operator can still settle first with its own batch, since it holds the head too; its settlement must
+then honour or reject every request it spends, and an old request it leaves out keeps `settle_forced` open.
 
-Freeze bound: with an honest-majority of miners willing to mine standard
-transactions, a live bridge freezes at most `max(T_freeze, K + δ)` blocks after
-the operator stops, where δ is the inclusion delay of the freezing transaction.
+Bound: with an honest majority of miners mining standard transactions and at least one live prover with the chain
+data, a request is paid at most `K + δ` blocks after it confirms, unless the operator keeps settling without it,
+in which case each of its settlements forces the forced settler to re-prove on the new state (accepted, D-34).
 
 ## 5. Verifier in the settlement
 
 `STARK_VERIFY` is RISC Zero's v3.0.6 succinct-receipt verifier in gsr-net Script (Ekrem's generator,
 gsr-stark-verifier `risc0-succinct/tools`, with the padded-SHA hash suite), compressed with `gsr anchor` and
-`gsr compress`. Both settle leaves end with it:
+`gsr compress`. All three settle leaves end with it:
 
 ```
 settle leaf = macro declarations (verifier, then settlement) ‖ settlement checks (§4.6 steps 1–8)
@@ -273,11 +261,11 @@ The settlement checks consume their own items and leave `jd` alone above the pro
 reads from the bottom of the stack; the verifier ends with `01`. The guest commits journal = `pi`, so `jd` is
 the journal digest in RISC Zero's ReceiptClaim. The verifier derives the claim from `jd` and the side-system
 program's image ID, so a receipt verifies only for that program and this transition. The inner control root
-is RISC Zero's stock `a54dc85a…1f56` (`bridge/zkproof/`, REPORT §1). The image ID is a constant of the code
-version (§3): a new program means new head leaves.
+is RISC Zero's stock `a54dc85a…1f56` (`bridge/zkproof/`, REPORT §1). The image ID is a constant of the bridge instance (§3): a new
+program means new head leaves, and so a new bridge.
 
-Stand-in (offline suite and the gsr-net run): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom witness
-item instead of the proof.
+Stand-in (the offline suites and `runs/live_runs.py`): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom
+witness item instead of the proof.
 
 ## 6. Withdrawal payouts (B5, T5)
 
@@ -286,53 +274,26 @@ batch order, then honoured requests), pinned by `wd_hash` (§4.6). A payout is f
 confirms. Each costs 172 WU in S (P2TR; 124 WU for P2WPKH); the batcher keeps S under the 400,000 WU standardness
 limit (about 1,800 payouts if each comes from a different account; D-33).
 
-## 7. Frozen pool and Script-only exits (B5, T6, T7, G2, G3, G5)
-
-### 7.1 Account tree (shared with the side system)
+## 7. The account rollup's tree (the side system in `bridge/ledger.py`)
 
 ```
 leaf(pk, bal, nonce) = H(00 ‖ pk(32) ‖ bal u64 ‖ nonce u32)   EMPTY = leaf(0^32, 0, 0)
 node(L, R, sL, sR)   = H(01 ‖ L ‖ R ‖ sL u64 ‖ sR u64)       sum(node) = sL + sR
 ```
 
-Depth `D` (config); account index = path bits, LSB = level 0.
-
-### 7.2 Frozen output
-
-```
-fstate (65 B) = bridge_id(32) ‖ node(32) ‖ depth u8
-F spk = form(N_frozen, H(fstate), F_ROOT),  value = sum(node)
-```
-
-### 7.3 Leaves
-
-- `exit` (the owner chooses destination and fee):
-  `[sig, dest_spk, fee, sib_0, ssum_0, …, sib_{d−1}, ssum_{d−1}, pk, bal, nonce, idx, fstate]`.
-  `CSFS(sig, H("gsr-bridge/v1/exit" ‖ bridge_id ‖ fee u64 ‖ bal u64 ‖ nonce u32 ‖ dest_spk), pk)`,
-  `|dest_spk| ≤ 42`, `bal > 0` (review L-3: no churn of the frozen outpoint).
-  Recomputes the path from `leaf(pk, bal, nonce)` and from `EMPTY`; the old root must equal
-  `fstate.node`. `n_in = 1`, `version = 2`; outputs `[F(bridge_id, new_root, depth) with value − bal]`
-  (if any) then `(bal − fee, dest_spk)`; nothing else, so exactly `fee` is the transaction fee.
-  No sponsor and no L1 coin are needed (round-2 review L-1). The signature binds the leaf's
-  `bal ‖ nonce` (so one signature cannot exit two leaves of the same pk, review 2b I-1) but not
-  the frozen outpoint, so anyone can rebuild it against the latest frozen output (G2).
-  The version is pinned so nobody can re-wrap it as a v3 (TRUC) transaction (2b I-2).
-- `split` (anyone): `[L, R, sL, sR, fstate]`, `depth ≥ 1`,
-  `node = node(L, R, sL, sR)`, `value = sL + sR`; outputs the non-empty children
-  `F(bridge_id, L, depth−1)` and `F(bridge_id, R, depth−1)` with their sums, then change.
-
-Exits and splits never need the operator, a prover, or another user. Only the owner can
-exit a leaf; a wallet can hand a pre-signed exit to a watcher, who can rebuild it against
-the latest frozen output (G2). Until 2026-10-30 a second, signature-free `exit` paid `bal` to
-`5120 ‖ pk` from a sponsor's fee; it was removed (D-32).
+Depth `D` (24 by default, 8 in the prototype), fixed by the genesis tree; account index = path bits, LSB = level 0.
+`root` in the head state is the tree root. **Dust floor** (review 2b M-1): the program keeps every balance at 0 or
+≥ 330 sat after every batch, so every balance can be withdrawn as a standard output; a withdrawal or request
+debit that would leave 0 < rest < 330 pays out the whole balance instead, and a transfer or new account that would
+create such a balance makes the batch invalid.
 
 ## 8. Data availability (B6, D1–D3)
 
-`da_blob` (in the settlement witness, hashed into T) lists every changed account
-leaf: `count u32 ‖ (index u32 ‖ pk(32) ‖ bal u64 ‖ nonce u32)*` (48 B per changed
-account). The payouts need no DA: they are S's outputs. Replaying genesis, every settlement's `da_blob`, deposit and
-request records (in S's witness) and every exit/split witness reconstructs the
-full tree at any height. Requirement: an archival node that serves witness data.
+`da_blob` is in the settlement witness and hashed into T; its format is the side system's. The account rollup
+lists every changed account leaf: `count u32 ‖ (index u32 ‖ pk(32) ‖ bal u64 ‖ nonce u32)*` (48 B per changed
+account). The payouts need no DA: they are S's outputs. Replaying genesis and every settlement's `da_blob`
+reconstructs the full tree at any height, which is what anyone needs to prove a forced settlement.
+Requirement: an archival node that serves witness data.
 
 ## 9. Blast-radius controls (B7) — optional parameters
 
@@ -350,17 +311,19 @@ full tree at any height. Requirement: an archival node that serves witness data.
 | Name | Meaning | Default | Prototype |
 |---|---|---|---|
 | T_op | blocks without settlement before `settle_any` | 144 | 3 |
-| T_freeze | blocks without settlement before `freeze_timeout` | 1,008 | 6 |
-| K | request deadline | 144 | 4 |
+| K | request age that opens `settle_forced`; the bond refund waits `2K` | 144 | 4 |
 | R | deposit refund delay (depositor's choice) | 288 | 5 |
 | R_FLOOR | minimum R accepted by `collect` | 2·T_op | 3 |
-| D | account tree depth | 24 | 8 |
 | MIN_DEP | minimum deposit | 10,000 sat | 10,000 sat |
-| REQ_MIN | minimum bond of a request that can force a freeze; must be ≥ 330 (asserted) | see REPORT §7 (request economics) | 5,000 sat |
-| DUST | balance floor in the program: every balance is 0 or ≥ DUST | 330 sat | 330 sat |
+| REQ_MIN | minimum bond of a request that can force a settlement | see REPORT §7 (request economics) | 5,000 sat |
 | DMAX, RMAX | deposits / requests per settlement | 32 / 32 | 32 / 32 |
+| REQ_LEN | request length (side system) | — | 175 (rollup), 72 (toy) |
+| D | account tree depth (rollup) | 24 | 8 |
 
 ## 11. Changes after the reviews
+
+Rows that concern `freeze_timeout`, `freeze_request`, the frozen pool, `exit` or `split` describe code removed on
+2026-10-31 (D-34).
 
 | Finding | Change |
 |---|---|

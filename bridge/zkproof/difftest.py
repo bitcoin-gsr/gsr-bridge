@@ -4,7 +4,7 @@ RISC Zero guest (executor only, no proof). Same Rust source; the guest runs it o
 sha2/k256/crypto-bigint forks.
 
 Cases:
-  * every run_program call that test_offline.py makes (recorded; its consensus runs are skipped);
+  * every run_program call that test_rollup.py makes (recorded; its consensus runs are skipped);
   * synthetic batches that reach every branch: deposits, transfers (new account, self, chained nonces),
     withdrawals (sweep, all three payout types, 17 and 70 payouts), requests (honoured, wrong nonce, other
     bridge, unknown key) and bond credit;
@@ -31,6 +31,7 @@ BRIDGE = HERE.parent
 sys.path[:0] = [str(BRIDGE), str(BRIDGE / "runs")]
 import covenants  # noqa: E402
 import ledger  # noqa: E402
+import transactions  # noqa: E402
 from gsrlib import sha  # noqa: E402
 from test_framework.key import sign_schnorr  # noqa: E402
 
@@ -43,13 +44,13 @@ encode = ledger.encode
 
 
 # ---------------------------------------------------------------------------------------------
-# recorded cases: every run_program call of test_offline.py
+# recorded cases: every run_program call of test_rollup.py
 class _Stop(Exception):
     pass
 
 
 def recorded():
-    import test_offline as to
+    import test_rollup as to
     rec = []
 
     def wrapped(bid, tree, old_value, seq, batch):
@@ -66,7 +67,7 @@ def recorded():
         pass
     finally:
         ledger.run_program = RUN_PROGRAM
-    return [(f"test_offline run_program #{k + 1}", r) for k, r in enumerate(rec)]
+    return [(f"test_rollup run_program #{k + 1}", r) for k, r in enumerate(rec)]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -99,7 +100,7 @@ class Scenario:
         self.b = ledger.Batch(beneficiary=BENEF)
 
     def deposit(self, pk, amount, tag, bid=None):
-        dep = ledger.make_dep(bid or self.bid, pk, REFUND, 5)
+        dep = transactions.make_dep(bid or self.bid, pk, REFUND, 5)
         self.b.deposits.append((sha(tag.encode()) + u32(1), amount, dep))
         if bid is None:
             ledger.credit(self.t, pk, amount)

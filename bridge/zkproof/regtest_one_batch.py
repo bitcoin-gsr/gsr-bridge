@@ -16,8 +16,10 @@ has two phases around one proving step:
       restarts the node; checks the receipt (image ID, journal = pi, padded suite, and that the verifier generated
       from it equals the one in the settle leaves); two altered settlements rejected (the receipt for another
       transition, a receipt made under the old control root 5edc9538); S1 with the receipt (operator; pays bob;
-      standard policy, mined); T_freeze blocks without a settlement; freeze_timeout; users rebuild the tree from
-      chain data (DA); signed exits for every account (alice to her L1 wallet). -> measurements/zkproof_regtest.json
+      standard policy, mined); users rebuild the tree from chain data (DA). -> measurements/zkproof_regtest.json
+
+An exit without the operator is a forced settlement, which needs a proof of its own; runs/live_runs.py exercises it
+with the stand-in. All three settle leaves end with the same verifier.
 
 DIR defaults to bridge/zkproof/build/regtest-real. Node ports 28843/28844.
 """
@@ -55,7 +57,7 @@ def image_id():
 def prepare(d):
     d.mkdir(parents=True, exist_ok=True)
     img = image_id()
-    root = covenants.use_verifier(verifier_leaf.real_verifier(img))
+    root = covenants.use_side_system(ledger.REQ_LEN, verifier_leaf.real_verifier(img))
     rt = node(d)
     rt.start()
     net = live_runs.Network(rt, rt.wallet, rt.mine)
@@ -65,10 +67,11 @@ def prepare(d):
             net.fund_wallet(w, 6, 1_000_000)
         net.mine(1)
         A, Bk, C, OPB = live_runs.l2("alice"), live_runs.l2("bob"), live_runs.l2("carol"), live_runs.l2("operator-beneficiary")
-        bridge = transactions.Bridge(8, T_op=3, T_freeze=6, K=4, operator_label="operator R")
+        bridge = transactions.Bridge(T_op=3, K=4, operator_label="operator R")
         tree0 = ledger.AccountTree(8)
         tree0.set(0, live_runs.l2("creator")[1], 10_000, 0)
-        g, gs = bridge.genesis(ws["creator"], tree0, height=net.height())
+        g, gs = bridge.genesis(ws["creator"], tree0.root()[0], tree0.total(), ledger.leaves_blob(tree0),
+                               height=net.height(), side=tree0)
         bridge.head.born = net.send("genesis (settle leaves with the real verifier)", g, gs)["height"]
         ws["creator"].coins.append(transactions.utxo_of(g, 2))
         d1, d1s, dep1 = bridge.deposit_tx(ws["alice"], A[1], 200_000, R=5)
@@ -79,7 +82,7 @@ def prepare(d):
             w.coins.append(transactions.utxo_of(t, 1))
         du1, du2 = transactions.utxo_of(d1, 0), transactions.utxo_of(d2, 0)
         batch = ledger.Batch(deposits=[(du1.outpoint36, du1.value, dep1), (du2.outpoint36, du2.value, dep2)], beneficiary=OPB[1])
-        tmp = bridge.head.tree.copy()
+        tmp = bridge.head.side.copy()
         for _, amt, dep in batch.deposits:
             ledger.credit(tmp, dep[32:64], amt)
         ia, ib = tmp.by_pk[A[1]], tmp.by_pk[Bk[1]]
@@ -87,9 +90,9 @@ def prepare(d):
         bob_dest = bytes(ws["bob"].spk)
         batch.withdrawals.append((ib, 30_000, bob_dest, 0,
                                   sign_schnorr(Bk[0], ledger.withdraw_msg(bridge.bid, ib, 30_000, bob_dest, 0), aux=bytes(32))))
-        args = (bridge.bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, batch)
+        args = (bridge.bid, bridge.head.side, bridge.head.utxo.value, bridge.head.seq, batch)
         t1, tr1 = ledger.run_program(*args)
-        pi = ledger.pi_of(bridge.bid, tr1.th())
+        pi = transactions.pi_of(bridge.bid, tr1.th())
         (d / "input.bin").write_bytes(ledger.encode(*args))
         ex = json.loads(subprocess.run([str(HOST), "exec", str(d / "input.bin")], capture_output=True, text=True,
                                        check=True).stdout.strip().splitlines()[-1])
@@ -124,11 +127,11 @@ def finish(d):
     img = st["image_id"]
     assert image_id() == img, "the guest was rebuilt since prepare: its image ID changed"
     vscript = verifier_leaf.real_verifier(img)
-    assert covenants.use_verifier(vscript) == st["head_root"]
+    assert covenants.use_side_system(ledger.REQ_LEN, vscript) == st["head_root"]
     rdir = d / "receipt"
     receipt = json.loads((rdir / "receipt.json").read_text())
     seal = (rdir / "seal.bin").read_bytes()
-    pi = ledger.pi_of(bridge.bid, tr1.th())
+    pi = transactions.pi_of(bridge.bid, tr1.th())
     assert receipt["claim"]["pre"] == img.hex() and receipt["journal"] == pi.hex(), "receipt is not for this batch"
     # the verifier generated from the real receipt must be the one in the settle leaves since genesis
     gen, vscript_r, _ = verifier_leaf.verifier(verifier_leaf.BridgeStatement(receipt))
@@ -146,40 +149,25 @@ def finish(d):
         # binding: the receipt for another transition (only the beneficiary differs), and a valid receipt made under
         # the old inner control root 5edc9538 (resolve_zk), are rejected
         other = dataclasses.replace(tr1, beneficiary=sha(b"another beneficiary"))
-        Sx, Sxs, _ = bridge.settle_tx(other, [du1, du2], [], ws["sponsor"], height=net.height(), new_tree=t1, proof=items)
+        Sx, Sxs, _ = bridge.settle_tx(other, [du1, du2], [], ws["sponsor"], height=net.height(), proof=items)
         net.send("NEG S1 with the receipt of another transition", Sx, Sxs, expect_ok=False, give_back=ws["sponsor"])
         if verifier_leaf.OLD.exists():
             r_old, seal_old, _, _ = verifier_leaf.old_receipt()
             items_old = verifier_leaf.g.build_witness(verifier_leaf.verifier(verifier_leaf.BridgeStatement(r_old))[0], r_old, seal_old)
-            Sz, Szs, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=net.height(), new_tree=t1, proof=items_old)
+            Sz, Szs, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=net.height(), proof=items_old)
             net.send("NEG S1 with a receipt made under the old control root 5edc9538", Sz, Szs, expect_ok=False,
                      give_back=ws["sponsor"])
-        S1, S1s, adv1 = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=net.height(), mode="op", new_tree=t1,
+        S1, S1s, adv1 = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=net.height(), mode="op", side=t1,
                                          proof=items)
         r = out["S1"] = net.send("S1 settlement with the RISC Zero receipt (operator; 2 deposits, 1 transfer, "
                                  "1 withdrawal paying bob 30k; no oracle)", S1, S1s, da_bytes=len(tr1.da))
         bridge.advance(S1, *adv1)
         bridge.head.born = r["height"]
         ws["sponsor"].coins.append(transactions.utxo_of(S1, len(S1.vout) - 1))
-        # the operator stops: T_freeze blocks after S1 anyone freezes
-        rt.mine(max(0, bridge.head.born + bridge.T_freeze - 1 - net.height()))
-        FZ, FZs, _ = bridge.freeze_timeout_tx(ws["watcher"], height=net.height())
-        net.send("freeze_timeout by a watcher (operator gone)", FZ, FZs)
-        rebuilt = ledger.replay_da(bridge.D, [bridge.genesis_da, tr1.da])
-        assert rebuilt.root() == bridge.head.tree.root(), "DA replay mismatch"
+        # users rebuild the tree from chain data alone (DA)
+        rebuilt = ledger.replay_da(8, [bridge.genesis_da, tr1.da])
+        assert rebuilt.root() == t1.root(), "DA replay mismatch"
         out["da_replay_root_matches"] = True
-        fz = transactions.FrozenPool(bridge.bid, rebuilt, {(bridge.D, 0): transactions.utxo_of(FZ, 0)})
-        ia = fz.tree.by_pk[A[1]]
-        for idx in sorted(fz.tree.leaves):
-            bal = fz.tree.leaves[idx][1]
-            if idx == ia:
-                E, Es, res = transactions.exit_tx(fz, idx, A[0], bytes(ws["alice"].spk), 1_000)
-                net.send(f"exit: alice exits {bal} to her L1 wallet, fee from her balance", E, Es)
-            else:
-                E, Es, res = live_runs.owner_exit(fz, idx)
-                net.send(f"exit account {idx} (bal {bal}) to its owner's address", E, Es)
-            transactions.apply_exit(fz, E, res)
-        out["exits_complete"] = not fz.utxos
         chk = OUT.parent / "zkproof_old_root_check.json"
         if chk.exists():
             out["old_root_check"] = json.loads(chk.read_text())

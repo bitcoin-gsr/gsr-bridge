@@ -18,33 +18,29 @@ def base_key(name):
     return datatweak(NUMS, TAG_PREFIX + name.encode())
 
 
-N_HEAD, N_FROZEN, N_DEP, N_REQ = (base_key(n) for n in ("head", "frozen", "deposit", "request"))
+N_HEAD, N_DEP, N_REQ = (base_key(n) for n in ("head", "deposit", "request"))
 ORACLE_SK, ORACLE_PK = key("proof-oracle (stand-in for the STARK verifier)")
 MIN_DEP = 10_000
-REQ_MIN = 5_000          # minimum bond of a request that can force a freeze (review M-2)
-assert REQ_MIN >= 330    # the returned bond output of freeze_request must not be dust (review 2b I-6)
+REQ_MIN = 5_000          # minimum bond of a request that can force a settlement (review M-2)
 R_FLOOR = 3              # minimum deposit refund delay in blocks (review M-4; production: >= 2*T_op)
 DMAX = 32                # deposits per settlement handled by the (macro) loop
 RMAX = 32                # requests per settlement
-TREE_DMAX = 32           # maximum account-tree depth handled by the exit loop
 NIN_MAX_LOG2 = 7         # grandparent parse supports up to 2^7 = 128 inputs
 MASK_UNIT = b"\xff" * 36 + b"\x00" + b"\xff" * 4
 
-CONFIG_LEN = 145
+CONFIG_LEN = 140
 STATE_LEN = 68           # bid || root || seq (review H-2: no absolute timer in the state)
 DEP_LEN = 100
-REQ_LEN = 175
-FSTATE_LEN = 65
+REQ_PREFIX = 64          # bid || refund_pk; the side system defines the rest of the request record
+REQ_LEN = None           # the side system's request length, set by use_side_system()
 
 # Offsets in config
 C_GEN = (0, 36)
 C_OPK = (36, 32)
 C_TOP = (68, 4)
-C_TFR = (72, 4)
-C_K = (76, 4)
-C_D = (80, 1)
-C_DEPROOT = (81, 32)
-C_REQROOT = (113, 32)
+C_K = (72, 4)
+C_DEPROOT = (76, 32)
+C_REQROOT = (108, 32)
 
 # OP_TX selectors
 S_IKEY = sel(cur=CUR_IKEY)
@@ -214,16 +210,6 @@ def own_key_check(b, cx, N, data_name):
     return b
 
 
-def own_key_check_raw(b, cx, N, data_name):
-    """DATATWEAK(N, data) == current internal key (data kept, not hashed)."""
-    b.pick(data_name, as_="_d")
-    b.push(N, "_N").top("_d")
-    b.call(M_DT(cx), ["_N", "_d"], ["_K"])
-    optx(b, S_IKEY, "_ik")
-    eqv(b, "_K", "_ik")
-    return b
-
-
 def head_input0_check(b, cx, hstate_name):
     """Input 0's prevout spk == form(N_head, H(hstate), HEAD_ROOT) (hstate kept)."""
     b.pick(hstate_name, as_="_hs").op(OP_SHA256, 1, ["_h"])
@@ -232,248 +218,6 @@ def head_input0_check(b, cx, hstate_name):
     optx(b, S_IN_SPK, "_in0spk", operands=(0,))
     eqv(b, "_spk", "_in0spk")
     return b
-
-
-# ---------------------------------------------------------------------------
-# Account tree (shared with ledger.py)
-def leaf_hash(pk, bal, nonce):
-    return sha(b"\x00" + pk + u64(bal) + u32(nonce))
-
-
-EMPTY_LEAF = leaf_hash(bytes(32), 0, 0)
-
-
-def node_hash(L, R, sL, sR):
-    return sha(b"\x01" + L + R + u64(sL) + u64(sR))
-
-
-# ---------------------------------------------------------------------------
-# Frozen pool (F)
-def fstate(bid, node, depth):
-    return bid + node + bytes([depth])
-
-
-EXIT_TAG = TAG_PREFIX + b"exit"
-
-
-def build_f_exit():
-    """Witness (bottom..top): sig, dest, fee, sibs, pk, bal, nonce, idx, fstate. The owner signs
-    H("gsr-bridge/v1/exit" || bridge_id || fee u64 || bal u64 || nonce u32 || dest_spk); the transaction has no other input, pays
-    bal - fee to dest and leaves exactly fee as the transaction fee (round-2 review L-1)."""
-    cx = Ctx()
-    u64m = M_U64(cx)
-    u32m = M_U32(cx)
-
-    def step(bb):
-        # in: sibs oh os nh ns idx lvl  -> out: same names, one level up
-        bb.rename("in0", "sibs").rename("in1", "oh").rename("in2", "os").rename("in3", "nh").rename("in4", "ns")
-        bb.rename("in5", "idx").rename("in6", "lvl")
-        # sibling hash and sum at 40*lvl
-        bb.pick("lvl", as_="l1").push(40, "_40").op(OP_MUL, 2, ["off"])
-        bb.pick("sibs", as_="_s").pick("off", as_="off'").push(32, "_32").op(OP_SUBSTR, 3, ["sh"])
-        bb.pick("sibs", as_="_s").top("off").push(32, "_32").op(OP_ADD, 2, ["off2"]).push(8, "_8").op(OP_SUBSTR, 3, ["ss8"])
-        # bit and next idx
-        bb.pick("idx", as_="i1").push(2, "_2").op(OP_MOD, 2, ["bit"])
-        bb.top("idx").push(2, "_2").op(OP_DIV, 2, ["idx2"])
-        # sums as u64 (old, new)
-        bb.pick("os", as_="os'")
-        bb.call(u64m, ["os'"], ["os8"])
-        bb.pick("ns", as_="ns'")
-        bb.call(u64m, ["ns'"], ["ns8"])
-
-        def parent(bb, h, s8, out):
-            # bit==0: H(01||h||sh||s8||ss8) else H(01||sh||h||ss8||s8)
-            bb.pick("bit", as_="b1")
-
-            def left(bx):
-                pass
-            bb.top("b1").op(OP_IF, 1)
-            # bit 1: current is right child
-            st_before = list(bb.s)
-            bb.push(b"\x01", "_p").pick("sh", as_="_a").op(OP_CAT, 2, ["_c"]).pick(h, as_="_b").op(OP_CAT, 2, ["_c2"])
-            bb.pick("ss8", as_="_x").op(OP_CAT, 2, ["_c3"]).pick(s8, as_="_y").op(OP_CAT, 2, ["_c4"])
-            bb.op(OP_SHA256, 1, [out])
-            bb.opc(OP_ELSE)
-            bb.s = list(st_before)
-            bb.push(b"\x01", "_p").pick(h, as_="_a").op(OP_CAT, 2, ["_c"]).pick("sh", as_="_b").op(OP_CAT, 2, ["_c2"])
-            bb.pick(s8, as_="_x").op(OP_CAT, 2, ["_c3"]).pick("ss8", as_="_y").op(OP_CAT, 2, ["_c4"])
-            bb.op(OP_SHA256, 1, [out])
-            bb.opc(OP_ENDIF)
-
-        parent(bb, "oh", "os8", "oh2")
-        parent(bb, "nh", "ns8", "nh2")
-        # new sums
-        bb.top("os").pick("ss8", as_="ss8'").push(0, "_z").op(OP_ADD, 2, ["ssn"]).op(OP_ADD, 2, ["os2"])
-        bb.top("ns").pick("ss8", as_="ss8'").push(0, "_z").op(OP_ADD, 2, ["ssn"]).op(OP_ADD, 2, ["ns2"])
-        for n in ("oh", "nh", "os8", "ns8", "sh", "ss8", "bit"):
-            bb.drop(n)
-        bb.top("lvl").op(OP_1ADD, 1, ["lvl2"])
-        # order: sibs oh os nh ns idx lvl
-        bb.top("sibs", "oh2", "os2", "nh2", "ns2", "idx2", "lvl2")
-    stepm = cx.m("STEP", 7, ["sibs", "oh", "os", "nh", "ns", "idx", "lvl"], step)
-
-    b = ScriptBuilder(["sig", "dest", "fee", "sibs", "pk", "bal", "nonce", "idx", "fstate"], cx.macros)
-    size_eq(b, "fstate", FSTATE_LEN)
-    size_eq(b, "pk", 32)
-    canon(b, "fee")
-    b.pick("dest", as_="_d").op(OP_SIZE, 1, ["_d", "_sz"]).drop("_d").push(43, "_mx").op(OP_LESSTHAN, 2, ["_ok"])
-    b.op(OP_VERIFY, 1)
-    # CSFS(sig, H(tag || bid || fee u64 || bal u64 || nonce u32 || dest), pk)
-    b.push(EXIT_TAG, "_t")
-    substr(b, "fstate", 0, 32, "_bid")
-    b.op(OP_CAT, 2, ["_m"]).pick("fee", as_="_f")
-    b.call(u64m, ["_f"], ["_f8"])
-    b.top("_m", "_f8").op(OP_CAT, 2, ["_m"])
-    b.pick("bal", as_="_bl")
-    b.call(u64m, ["_bl"], ["_b8"])
-    b.top("_m", "_b8").op(OP_CAT, 2, ["_m"])
-    b.pick("nonce", as_="_nc")
-    b.call(u32m, ["_nc"], ["_n4"])
-    b.top("_m", "_n4").op(OP_CAT, 2, ["_m"])
-    b.pick("dest", as_="_d").op(OP_CAT, 2, ["_m"]).op(OP_SHA256, 1, ["_msg"])
-    b.pick("pk", as_="_pk")
-    b.top("sig", "_msg", "_pk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
-    canon(b, "bal")
-    canon(b, "nonce", 4)
-    canon(b, "idx", 4)
-    b.pick("bal", as_="_b").op(OP_0NOTEQUAL, 1, ["_ok"]).op(OP_VERIFY, 1)   # no empty-leaf exits (review L-3)
-    own_key_check(b, cx, N_FROZEN, "fstate")
-    substr(b, "fstate", 64, 1, "depth")
-    b.pick("depth", as_="d1").push(TREE_DMAX, "_mx").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
-    # |sibs| == 40*depth
-    b.pick("sibs", as_="_s").op(OP_SIZE, 1, ["_s", "_sz"]).drop("_s")
-    b.pick("depth", as_="d2").push(40, "_40").op(OP_MUL, 2, ["_w"]).op(OP_NUMEQUALVERIFY, 2)
-    # old leaf
-    b.push(b"\x00", "_p").pick("pk", as_="pk'").op(OP_CAT, 2, ["_c"])
-    b.pick("bal", as_="bal'")
-    b.call(u64m, ["bal'"], ["bal8"])
-    b.top("_c", "bal8").op(OP_CAT, 2, ["_c2"])
-    b.pick("nonce", as_="nonce'")
-    b.call(u32m, ["nonce'"], ["n4"])
-    b.top("_c2", "n4").op(OP_CAT, 2, ["_c3"]).op(OP_SHA256, 1, ["oh"])
-    b.pick("bal", as_="os").push(0, "_z").op(OP_ADD, 2, ["os"])  # normalised
-    b.push(EMPTY_LEAF, "nh").push(0, "ns")
-    b.top("idx").push(0, "lvl")
-    b.top("sibs", "oh", "os", "nh", "ns", "idx", "lvl")
-    for i in range(TREE_DMAX):
-        b.pick("lvl", as_="l'").pick("depth", as_="d'").op(OP_LESSTHAN, 2, ["go"])
-        b.if_("go", lambda bb: bb.call(stepm, ["sibs", "oh", "os", "nh", "ns", "idx", "lvl"],
-                                       ["sibs", "oh", "os", "nh", "ns", "idx", "lvl"]))
-    # old root must equal fstate.node
-    substr(b, "fstate", 32, 32, "node")
-    eqv(b, "oh", "node")
-    b.top("idx").op(OP_NOT, 1, ["_ok"]).op(OP_VERIFY, 1)    # no index bits above depth (review 2b I-3)
-    b.drop("sibs").drop("lvl")
-    # value checks
-    optx(b, S_CUR_AMT, "value")
-    b.pick("os", as_="os'").pick("value", as_="v'").op(OP_NUMEQUALVERIFY, 2)   # root sum == UTXO value
-    b.pick("value", as_="v'").pick("bal", as_="bal'").op(OP_SUB, 2, ["rem"])  # fails if bal > value
-    check_index(b, 0, exact=0)
-    check_count(b, S_NIN, 1)                      # no sponsor: the fee comes out of bal
-    optx(b, S_VER, "_ver")
-    b.push(2, "_2").top("_ver", "_2").op(OP_NUMEQUALVERIFY, 2)   # unsigned field fixed (review 2b I-2)
-    b.top("dest").op(OP_DUP, 1, ["userspk", "_d2"]).drop("_d2")
-    b.pick("bal", as_="_b").pick("fee", as_="_f").op(OP_SUB, 2, ["pay"])   # fails if fee > bal
-    b.pick("rem", as_="rem'").op(OP_0NOTEQUAL, 1, ["hasrem"])
-
-    def with_rem(bb):
-        check_count(bb, S_NOUT, 2)
-        substr(bb, "fstate", 0, 32, "bid")
-        bb.top("bid").pick("nh", as_="nh'").op(OP_CAT, 2, ["_c"]).pick("depth", as_="d'").op(OP_CAT, 2, ["fs2"])
-        bb.top("fs2").op(OP_SHA256, 1, ["_h"]).push(N_FROZEN, "_N").top("_h")
-        optx(bb, S_ROOT, "_R")
-        bb.call(M_FORM(cx), ["_N", "_h", "_R"], ["_spk"])
-        optx(bb, S_OUT_SPK, "_o0", operands=(0,))
-        eqv(bb, "_spk", "_o0")
-        optx(bb, S_OUT_AMT, "_a0", operands=(0,))
-        bb.pick("rem", as_="rem'")
-        numeq(bb, "_a0", "rem'")
-        optx(bb, S_OUT_SPK, "_o1", operands=(1,))
-        bb.pick("userspk", as_="u'")
-        eqv(bb, "_o1", "u'")
-        optx(bb, S_OUT_AMT, "_a1", operands=(1,))
-        bb.pick("pay", as_="pay'")
-        numeq(bb, "_a1", "pay'")
-
-    def last(bb):
-        check_count(bb, S_NOUT, 1)
-        optx(bb, S_OUT_SPK, "_o0", operands=(0,))
-        bb.pick("userspk", as_="u'")
-        eqv(bb, "_o0", "u'")
-        optx(bb, S_OUT_AMT, "_a0", operands=(0,))
-        bb.pick("pay", as_="pay'")
-        numeq(bb, "_a0", "pay'")
-    b.if_("hasrem", with_rem, last)
-    b.finish()
-    return b.script()
-
-
-def build_f_split():
-    """Witness: L, R, sL, sR, fstate."""
-    cx = Ctx()
-    u64m = M_U64(cx)
-    b = ScriptBuilder(["L", "R", "sL", "sR", "fstate"], cx.macros)
-    size_eq(b, "fstate", FSTATE_LEN)
-    size_eq(b, "L", 32)
-    size_eq(b, "R", 32)
-    canon(b, "sL")
-    canon(b, "sR")
-    own_key_check(b, cx, N_FROZEN, "fstate")
-    substr(b, "fstate", 64, 1, "depth")
-    b.pick("depth", as_="d'").push(1, "_1").op(OP_GREATERTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
-    b.push(b"\x01", "_p").pick("L", as_="L'").op(OP_CAT, 2, ["_c"]).pick("R", as_="R'").op(OP_CAT, 2, ["_c"])
-    b.pick("sL", as_="sL'")
-    b.call(u64m, ["sL'"], ["sL8"])
-    b.top("_c", "sL8").op(OP_CAT, 2, ["_c"])
-    b.pick("sR", as_="sR'")
-    b.call(u64m, ["sR'"], ["sR8"])
-    b.top("_c", "sR8").op(OP_CAT, 2, ["_c"]).op(OP_SHA256, 1, ["node2"])
-    substr(b, "fstate", 32, 32, "node")
-    eqv(b, "node2", "node")
-    optx(b, S_CUR_AMT, "value")
-    b.pick("sL", as_="a").pick("sR", as_="c").op(OP_ADD, 2, ["sum"])
-    numeq(b, "sum", "value")
-    b.pick("sL", as_="a").push(0, "_z").op(OP_ADD, 2, ["a"]).op(OP_0NOTEQUAL, 1, ["nzL"])
-    b.pick("sR", as_="a").push(0, "_z").op(OP_ADD, 2, ["a"]).op(OP_0NOTEQUAL, 1, ["nzR"])
-    check_index(b, 0, exact=0)
-    check_count(b, S_NIN, 2)
-    b.pick("nzL", as_="_a").pick("nzR", as_="_b").op(OP_ADD, 2, ["_n"]).op(OP_1ADD, 1, ["_n1"])
-    check_count(b, S_NOUT, "_n1")
-    b.top("depth").op(OP_1SUB, 1, ["d2"]).push(b"\x00", "_z").op(OP_CAT, 2, ["d2"]).push(1, "_1").op(OP_LEFT, 2, ["d2"])
-    substr(b, "fstate", 0, 32, "bid")
-    b.push(0, "oi")
-    for child, s, nz in (("L", "sL", "nzL"), ("R", "sR", "nzR")):
-        def body(bb, child=child, s=s):
-            bb.pick("bid", as_="_b").pick(child, as_="_c").op(OP_CAT, 2, ["_x"]).pick("d2", as_="_d").op(OP_CAT, 2, ["_fs"])
-            bb.op(OP_SHA256, 1, ["_h"]).push(N_FROZEN, "_N").top("_h")
-            optx(bb, S_ROOT, "_R")
-            bb.call(M_FORM(cx), ["_N", "_h", "_R"], ["_spk"])
-            optx(bb, S_OUT_SPK, "_o", operands=("oi",))
-            eqv(bb, "_spk", "_o")
-            optx(bb, S_OUT_AMT, "_a", operands=("oi",))
-            bb.pick(s, as_="_s")
-            numeq(bb, "_a", "_s")
-            bb.top("oi").op(OP_1ADD, 1, ["oi"])
-        b.top("oi")
-        b.pick(nz, as_="go")
-        b.if_("go", body)
-    b.finish()
-    return b.script()
-
-
-F_EXIT = build_f_exit()
-F_SPLIT = build_f_split()
-F_LEAVES = [("exit", F_EXIT), ("split", F_SPLIT)]
-F_TREE = c2tree(N_FROZEN, F_LEAVES)
-F_ROOT = F_TREE.merkle_root
-
-
-def f_spk(bid, node, depth):
-    return form_spk(N_FROZEN, sha(fstate(bid, node, depth)), F_ROOT)
-
-
-def f_info(bid, node, depth):
-    return c2tree(datatweak(N_FROZEN, sha(fstate(bid, node, depth))), F_LEAVES)
 
 
 # ---------------------------------------------------------------------------
@@ -564,92 +308,32 @@ def head_prologue(b, cx):
     return b
 
 
-def freeze_output_checks(b, cx, n_out=2):
-    """out0 = F(bid, root, D) with value == head value; n_out as given."""
-    check_count(b, S_NOUT, n_out)
-    substr(b, "state", 32, 32, "root")
-    substr(b, "config", C_D[0], 1, "D")
-    b.pick("bid", as_="_b").top("root").op(OP_CAT, 2, ["_x"]).top("D").op(OP_CAT, 2, ["_fs"])
-    b.op(OP_SHA256, 1, ["_h"]).push(N_FROZEN, "_N").top("_h").push(F_ROOT, "_R")
-    b.call(M_FORM(cx), ["_N", "_h", "_R"], ["_spk"])
-    optx(b, S_OUT_SPK, "_o0", operands=(0,))
-    eqv(b, "_spk", "_o0")
-    optx(b, S_OUT_AMT, "_a0", operands=(0,))
-    optx(b, S_CUR_AMT, "_v")
-    numeq(b, "_a0", "_v")
-    return b
-
-
-def build_freeze_timeout():
-    cx = Ctx()
-    b = ScriptBuilder(["config", "state"], cx.macros)
-    head_prologue(b, cx)
-    # relative timer on the head input itself (review H-2): the head is spent only by settlements and freezes,
-    # so its age is the time since the last settlement. CSV also requires tx version >= 2.
-    substr(b, "config", C_TFR[0], 4, "tf")
-    b.op(OP_CHECKSEQUENCEVERIFY, 1, ["tf"]).drop("tf")
-    check_index(b, 0, exact=0)
-    check_count(b, S_NIN, 2)
-    freeze_output_checks(b, cx)
-    b.finish()
-    return b.script()
-
-
 LINEAGE_ITEMS = ["P", "g5", "gi", "gn", "go", "gr", "gstate"]
 
 
-def build_freeze_request():
-    cx = Ctx()
-    b = ScriptBuilder([*LINEAGE_ITEMS, "req", "config", "state"], cx.macros)
-    head_prologue(b, cx)
-    substr(b, "config", C_GEN[0], 36, "gen")
-    lineage(b, cx, [*LINEAGE_ITEMS, "gen", "bid"])
-    b.drop("gen")
-    check_index(b, 0, exact=0)
-    check_count(b, S_NIN, 3)
-    size_eq(b, "req", REQ_LEN)
-    substr(b, "req", 0, 32, "rb")
-    b.pick("bid", as_="bid'")
-    eqv(b, "rb", "bid'")
-    # the bond goes back to the request's own destination: req[77 : 77 + dest_len], dest_len <= 34
-    substr(b, "req", 76, 1, "_dl")
-    b.pick("_dl", as_="_dl'").push(35, "_mx").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
-    b.pick("req", as_="_r").push(77, "_o").top("_dl").op(OP_SUBSTR, 3, ["rspk_out"])
-    b.top("req").op(OP_SHA256, 1, ["rh"]).push(N_REQ, "_N").top("rh")
-    substr(b, "config", C_REQROOT[0], 32, "_R")
-    b.call(M_FORM(cx), ["_N", "rh", "_R"], ["rspk"])
-    optx(b, S_IN_SPK, "_i1", operands=(1,))
-    eqv(b, "rspk", "_i1")
-    # the request must carry at least REQ_MIN (review M-2)
-    optx(b, S_IN_AMT, "_ra", operands=(1,))
+def old_request_check(b, idx):
+    """Input idx is a request of this bridge at least K blocks old with a bond of at least REQ_MIN (settle_forced).
+    The age is input idx's nSequence (BIP 68): tx version >= 2 (BIP 68 is not enforced for version 1, review H-1),
+    bit 31 and bit 22 clear (enabled, block-based), low 16 bits >= K. Uses config; idx is consumed."""
+    optx(b, S_IN_AMT, "_ra", operands=(idx,))
     ge_verify(b, "_ra", REQ_MIN)
-    # age >= K from input 1 nSequence (BIP 68): bit 31 and bit 22 clear, low 16 bits >= K.
-    # BIP 68 is enforced only for tx version >= 2 (review H-1)
     optx(b, S_VER, "_ver")
     ge_verify(b, "_ver", 2)
-    optx(b, S_IN_SEQ, "seq", operands=(1,))
+    b.top(idx).push(S_IN_SEQ, "_sel").op(OP_TX, 2, ["seq"])
     b.pick("seq", as_="_s").push(1 << 31, "_b31").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
     b.pick("seq", as_="_s").push(1 << 22, "_d").op(OP_DIV, 2, ["_q"]).push(2, "_2").op(OP_MOD, 2, ["_bit"]).op(OP_NOT, 1, ["_ok"]).op(OP_VERIFY, 1)
     b.top("seq").push(1 << 16, "_m").op(OP_MOD, 2, ["age"])
     substr(b, "config", C_K[0], 4, "K")
     b.top("age", "K").op(OP_GREATERTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
-    # out1 returns the whole request UTXO to the request's destination (round-2 review H-1: otherwise the bond
-    # flows into the freezer's change, and anyone may freeze)
-    optx(b, S_OUT_SPK, "_o1", operands=(1,))
-    eqv(b, "rspk_out", "_o1")
-    optx(b, S_OUT_AMT, "_a1", operands=(1,))
-    optx(b, S_IN_AMT, "_bond", operands=(1,))
-    numeq(b, "_a1", "_bond")
-    freeze_output_checks(b, cx, n_out=3)
-    b.finish()
-    return b.script()
+    return b
 
 
 SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_total", "wd_hash", "new_root", *LINEAGE_ITEMS, "config", "state"]
 
 
 def build_settle(mode, vscript=None):
-    """mode 'op': operator CSFS over pi; 'any': after T_op blocks without settlement.
+    """mode 'op': operator CSFS over pi; 'any': anyone, after T_op blocks without settlement; 'forced': anyone, if
+    the first request input is at least K blocks old with a bond of at least REQ_MIN (proof-only exits, SPEC §4.6).
     vscript: the compressed RISC Zero verifier (bridge/zkproof/verifier_leaf.py). Its proof items sit below the
     settlement items, and it ends the leaf with pi's SHA-256 (the journal digest) as its one extra item on top.
     None: stand-in, CSFS(osig, pi, ORACLE_PK) with osig as the bottom witness item."""
@@ -679,6 +363,12 @@ def build_settle(mode, vscript=None):
     b.pick("nr", as_="_a").push(RMAX, "_m").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
     b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).push(2, "_2").op(OP_ADD, 2, ["_want"])
     check_count(b, S_NIN, "_want")
+    if mode == "forced":
+        # nr >= 1, so input nd + 1 is a request (the request loop checks its form); otherwise it would be the sponsor
+        b.pick("nr", as_="_r")
+        ge_verify(b, "_r", 1)
+        b.pick("nd", as_="_d").op(OP_1ADD, 1, ["ri"])
+        old_request_check(b, "ri")
     substr(b, "config", C_DEPROOT[0], 32, "deproot")
     substr(b, "config", C_REQROOT[0], 32, "reqroot")
 
@@ -802,7 +492,7 @@ def build_settle(mode, vscript=None):
         substr(b, "config", C_OPK[0], 32, "opk")
         b.pick("pi", as_="_pi")
         b.top("opsig", "_pi", "opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
-    else:
+    elif mode == "any":
         # T_op blocks since the head was created (relative, review H-2)
         substr(b, "config", C_TOP[0], 4, "top")
         b.op(OP_CHECKSEQUENCEVERIFY, 1, ["top"]).drop("top")
@@ -818,10 +508,6 @@ def build_settle(mode, vscript=None):
     b.opc(OP_FROMALTSTACK)
     b.raw(vmain)                              # leaves exactly 01
     return b.script()
-
-
-FREEZE_TIMEOUT = build_freeze_timeout()
-FREEZE_REQUEST = build_freeze_request()
 
 
 def head_state(bid, root, seq):
@@ -877,8 +563,8 @@ def build_dep_refund():
 DEP_REFUND = build_dep_refund()
 
 def build_req_refund():
-    """Witness: sig, config, req. After 2K blocks the requester (L2 key in req) takes the bond back, so bonds are
-    never locked by a freeze (review M-1). By then the request was settled or made the head freezable."""
+    """Witness: sig, config, req. After 2K blocks the requester (refund_pk = req[32:64]) takes the bond back, so a
+    bond is never locked (review M-1). By then the request was settled, or anyone could have settled it."""
     cx = Ctx()
     b = ScriptBuilder(["sig", "config", "req"], cx.macros)
     size_eq(b, "req", REQ_LEN)
@@ -895,28 +581,24 @@ def build_req_refund():
     return b.script()
 
 
-REQ_REFUND = build_req_refund()
-
-
-def use_verifier(vscript=None):
-    """Build the head leaves around a verifier (None: the stand-in), and the deposit and request leaves, which embed
-    HEAD_ROOT. The verifier is a constant of the code version (SPEC §3), like every leaf."""
-    global SETTLE_OP, SETTLE_ANY, HEAD_LEAVES, HEAD_ROOT, DEP_COLLECT, DEP_LEAVES, DEP_ROOT
-    global REQ_WITH_HEAD, REQ_LEAVES, REQ_ROOT
-    SETTLE_OP, SETTLE_ANY = build_settle("op", vscript), build_settle("any", vscript)
-    HEAD_LEAVES = [[("settle_op", SETTLE_OP), ("settle_any", SETTLE_ANY)],
-                   [("freeze_timeout", FREEZE_TIMEOUT), ("freeze_request", FREEZE_REQUEST)]]
+def use_side_system(req_len, vscript=None):
+    """Build every leaf for one side system: its request length and the verifier of its program (None: the
+    stand-in). Both are constants of the bridge instance (SPEC §3): the head leaves embed the verifier, and the
+    deposit and request leaves embed HEAD_ROOT, so the config, and with it bridge_id, commits to them."""
+    global REQ_LEN, SETTLE_OP, SETTLE_ANY, SETTLE_FORCED, HEAD_LEAVES, HEAD_ROOT, DEP_COLLECT, DEP_LEAVES, DEP_ROOT
+    global REQ_WITH_HEAD, REQ_REFUND, REQ_LEAVES, REQ_ROOT
+    assert REQ_PREFIX <= req_len
+    REQ_LEN = req_len
+    SETTLE_OP, SETTLE_ANY, SETTLE_FORCED = (build_settle(m, vscript) for m in ("op", "any", "forced"))
+    HEAD_LEAVES = [("settle_op", SETTLE_OP), [("settle_any", SETTLE_ANY), ("settle_forced", SETTLE_FORCED)]]
     HEAD_ROOT = c2tree(N_HEAD, HEAD_LEAVES).merkle_root
     DEP_COLLECT = build_with_head(N_DEP, DEP_LEN, 1, dep_min)
     DEP_LEAVES = [("collect", DEP_COLLECT), ("refund", DEP_REFUND)]
     DEP_ROOT = c2tree(N_DEP, DEP_LEAVES).merkle_root
-    REQ_WITH_HEAD = build_with_head(N_REQ, REQ_LEN, 1)
+    REQ_WITH_HEAD, REQ_REFUND = build_with_head(N_REQ, REQ_LEN, 1), build_req_refund()
     REQ_LEAVES = [("with_head", REQ_WITH_HEAD), ("refund", REQ_REFUND)]
     REQ_ROOT = c2tree(N_REQ, REQ_LEAVES).merkle_root
     return HEAD_ROOT
-
-
-use_verifier()
 
 
 def dep_spk(dep):
@@ -937,20 +619,20 @@ def req_info(req):
 
 # ---------------------------------------------------------------------------
 # Config
-def make_config(gen_txid_hex, gen_vout, operator_pk, T_op, T_freeze, K, D):
+def make_config(gen_txid_hex, gen_vout, operator_pk, T_op, K):
     # relative timers are CSV operands: block-based, below 2^16 (the request refund waits 2K)
-    assert 0 < T_op < T_freeze < 1 << 16 and 0 < K and 2 * K < 1 << 16 and D <= TREE_DMAX
-    return (bytes.fromhex(gen_txid_hex)[::-1] + u32(gen_vout) + operator_pk + u32(T_op) + u32(T_freeze) + u32(K)
-            + bytes([D]) + DEP_ROOT + REQ_ROOT)
+    assert 0 < T_op < 1 << 16 and 0 < K and 2 * K < 1 << 16
+    return bytes.fromhex(gen_txid_hex)[::-1] + u32(gen_vout) + operator_pk + u32(T_op) + u32(K) + DEP_ROOT + REQ_ROOT
 
 
 def leaf_sizes():
-    return {"settle_op": len(SETTLE_OP), "settle_any": len(SETTLE_ANY), "freeze_timeout": len(FREEZE_TIMEOUT),
-            "freeze_request": len(FREEZE_REQUEST), "dep_collect": len(DEP_COLLECT), "dep_refund": len(DEP_REFUND),
-            "req_with_head": len(REQ_WITH_HEAD), "req_refund": len(REQ_REFUND), "f_exit": len(F_EXIT),
-            "f_split": len(F_SPLIT)}
+    return {"settle_op": len(SETTLE_OP), "settle_any": len(SETTLE_ANY), "settle_forced": len(SETTLE_FORCED),
+            "dep_collect": len(DEP_COLLECT), "dep_refund": len(DEP_REFUND), "req_with_head": len(REQ_WITH_HEAD),
+            "req_refund": len(REQ_REFUND)}
 
 
 if __name__ == "__main__":
     import json
+    import sys
+    use_side_system(int(sys.argv[1]) if len(sys.argv) > 1 else REQ_PREFIX)
     print(json.dumps(leaf_sizes(), indent=1))

@@ -3,7 +3,7 @@
 base-layer payments.
 
 Measured here: guest cycles (`bridge-host exec`, executor only) vs accounts in the tree, tree depth and batch items.
-Measured elsewhere and read: settlement and exit weights (zkproof_v.json, cost_model.json), proving time per segment
+Measured elsewhere and read: settlement weights (zkproof_v.json, cost_model.json), proving time per segment
 on an Apple M4 Pro CPU (zkproof_live_regtest.json), the size of a base-layer payment (live_regtest.json: a deposit,
 1 P2TR key-path input, 2 outputs). Everything else is derived arithmetic. Writes measurements/scalability.json.
 
@@ -24,7 +24,7 @@ from gsrlib import sha  # noqa: E402
 M = BRIDGE.parent / "measurements"
 CASES = BRIDGE / "zkproof/build/cases/scalability"
 MAX_STANDARD_TX_WEIGHT, BLOCK_WEIGHT, BLOCK_S = 400_000, 4_000_000, 600
-T_OP, T_FREEZE, K, DMAX = 144, 1_008, 144, 32       # SPEC §10 defaults
+T_OP, K, DMAX, RMAX = 144, 144, 32, 32             # SPEC §10 defaults
 METAL_SPEEDUP = 2.47     # 2-segment proof, CPU 180.84 s -> Metal 73.16 s (metal branch, bridge/zkproof/METAL.md)
 FEERATES = (1, 10, 50)
 
@@ -94,7 +94,6 @@ def measure_cycles():
 def main():
     rows, cyc = measure_cycles()
     zv = json.loads((M / "zkproof_v.json").read_text())
-    cm = json.loads((M / "cost_model.json").read_text())
     am = json.loads((M / "amortization.json").read_text())["inputs"]
     live = json.loads((M / "live_regtest.json").read_text())["log"]
     proofs = json.loads((M / "zkproof_live_regtest.json").read_text())["proofs"]
@@ -104,8 +103,6 @@ def main():
     room = MAX_STANDARD_TX_WEIGHT - settle
     per_upd, per_wd, per_dep = am["S_per_transfer_new_account_WU"], am["S_per_withdrawal_WU"], am["S_per_deposit_WU"]
     payment = next(r["weight"] for r in live if r["label"].startswith("A deposit"))
-    exits = {r["D"]: r["weight"] for r in cm["exit_vs_depth"] if r["kind"] == "exit"}
-    split = next(r["weight"] for r in cm["exit_vs_depth"] if r["kind"] == "split")
 
     # ---- L1: one bridge, one settlement per block (D-3) ----
     upd = room // per_upd
@@ -139,7 +136,7 @@ def main():
                 "hours_metal": hours(cyc["per_account_in_tree_D24"] * n, "metal")}
             for n in (1_000, 16_000, 100_000, 1_000_000)}
     max_acc = {f"settle_every_{b}_blocks": {hal: int(b * BLOCK_S / seg_s[hal] * cps / cyc["per_account_in_tree_D24"])
-                                            for hal in seg_s} for b in (1, T_OP, T_FREEZE)}
+                                            for hal in seg_s} for b in (1, T_OP)}
     tx = cyc["per_transfer_existing"]
     full = (upd // 2) * tx           # a full settlement of two-party transfers, without the tree (witness guest)
     proving = {"seconds_per_segment": seg_s, "user_cycles_per_segment": cps,
@@ -151,16 +148,15 @@ def main():
                                                        "machines_metal_to_settle_every_block":
                                                            round(full / cps * seg_s["metal"] / BLOCK_S)}}
 
-    # ---- users: mass exit after a freeze (no deadline: the frozen pool does not expire) ----
-    e = exits[24]
-    users = {"exit_WU_by_D": exits, "split_WU": split, "exits_per_full_block_D24": BLOCK_WEIGHT // e,
-             "mass_exit_full_blocks_D24": {n: round(n * e / BLOCK_WEIGHT) for n in (10_000, 100_000, 1_000_000, 2 ** 24)},
-             "exit_fee_sat_D24": {f: (e + 3) // 4 * f for f in FEERATES}}
+    # ---- users: an exit without the operator is a request plus a share of a forced settlement (RMAX per settlement)
+    req_tx = next(r["weight"] for r in live if "exit request" in r["label"])
+    per_req = am["S_per_request_WU"]
+    users = {"request_tx_WU": req_tx, "requests_per_forced_settlement": RMAX,
+             "WU_per_exit_full_forced_settlement": round(req_tx + (settle + RMAX * per_req) / RMAX)}
 
     # ---- cadence: fee per settlement and per transfer ----
     vb = (settle + 3) // 4
-    cadence = {"bounds_blocks": {"at_most_one_per": 1, "settle_any_after": T_OP, "request_deadline": K,
-                                 "freeze_timeout_after": T_FREEZE},
+    cadence = {"bounds_blocks": {"at_most_one_per": 1, "settle_any_after": T_OP, "settle_forced_after": K},
                "fee_per_empty_settlement_sat": {f: vb * f for f in FEERATES},
                "fee_per_day_sat": {f"every_{b}_blocks": {f: vb * f * 144 // b for f in FEERATES} for b in (1, 6, 144)},
                "fee_per_transfer_sat_at_10_sat_vb": {n: round((settle / n + 2 * per_upd) / 4 * 10)

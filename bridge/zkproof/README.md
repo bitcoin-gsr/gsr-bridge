@@ -8,8 +8,9 @@ This folder holds the side system's state-transition program in Rust (`core/`), 
 - **From gsr-tooling** (`projects/gsr-tooling` @ 6bafd3b): `gsr anchor` and `gsr compress`, which shrink the generated verifier (`bridge/gsrlib.py::gsr_compress`).
 - **RISC Zero:** v3.0.6 with gsr-stark-verifier's `risc0-v3.0.6.patch`, checked out at `projects/risc0-stock`. The guest uses RISC Zero's sha2, k256 and crypto-bigint forks.
 
-**Status (2026-10-30)**
-- Q1 is closed on regtest, with the verifier in a separate transaction V at the time. Since D-3 the verifier runs inside the settlement; it passes consensus there on a real seal (below), and the regtest runs are to be redone.
+**Status (2026-10-31)**
+- Q1 is closed on regtest, with the verifier in a separate transaction V at the time. Since D-3 the verifier runs inside the settlement; it passes consensus there on a real seal (below).
+- Since D-34 (proof-only exits) the guest is unchanged (same image ID), but the config, and so every `bridge_id` and `pi`, changed; `regtest_one_batch.py` was rerun with a real receipt. Exits without the operator are forced settlements, each with its own proof; they use the same verifier and are exercised with the stand-in in `runs/live_runs.py`.
 - The verifier pins RISC Zero's stock inner control root `a54dc85a…1f56`. No local recursion program, such as privacy-rollup's `resolve_zk`, is under it.
 - Every regtest run proves its batches for real.
 - The guest's image ID does not depend on where the folders sit (see "Reproducible image ID").
@@ -60,7 +61,7 @@ Only the gsr-net run keeps the stand-in: a real settlement does not fit gsr-net'
 
 | | Result |
 |---|---|
-| Differential test (`difftest.py`, native run vs guest executor) | **30/30 pass**:<br>• 13 valid batches: the guest's journal equals the native pi;<br>• 12 invalid batches: both reject;<br>• 5 inputs only a dishonest prover could give: the guest rejects all of them. |
+| Differential test (`difftest.py`, native run vs guest executor) | **28/28 pass**:<br>• 13 valid batches: the guest's journal equals the native pi;<br>• 10 invalid batches: both reject;<br>• 5 inputs only a dishonest prover could give: the guest rejects all of them. |
 | Guest cycles | 672,293 for the lifecycle batch S1; 7.5 M (8 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests; 20.6 M (21 segments) for 70 withdrawals. About 0.32 M per BIP 340 verification. |
 | Image ID | `2f5b61b0269834a44b0af0962afc65a47f941c96cdc6fb0dab53ccceb9076886` (since 2026-10-30, D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
 | Old root (`verifier_leaf.py old-root` → `measurements/zkproof_old_root_check.json`) | The first run's receipt (2026-10-20, root `5edc9538`, kept in `fixtures/receipt-5edc9538/`), each verifier alone in a leaf: it passes the old verifier (control: 1,851,205,189 varops) and fails both the same verifier with only the root changed and the current one, at the output-globals check early in the verifier (`OP_VERIFY`). |
@@ -110,7 +111,6 @@ Still assumed: the same toolchain (`rust-toolchain.toml`, the RISC Zero toolchai
 | `difftest.py` | Differential test: native run against the guest (executor) → `measurements/zkproof_difftest.json` |
 | `verifier_leaf.py` | The verifier for an image (`real_verifier`); measures the settlement with it (real and twin) and runs the old-root check |
 | `regtest_one_batch.py` | Two-phase regtest run with one real receipt |
-| `regtest_all_runs.py` | `live_runs.py`'s regtest scenarios with a real proof in every settlement |
 | `fixtures/receipt-5edc9538/` | The first run's receipt (old inner root), which the verifier must reject |
 | `risc0-skip-metal.patch` | Applied to `projects/risc0-stock`: lets the build skip Metal kernels with `RISC0_SKIP_METAL=1` (CPU-only proving). It touches no recursion program. |
 
@@ -124,11 +124,10 @@ python3 verifier_leaf.py measure       # ~1 min with gsr anchor/compress cached 
 python3 verifier_leaf.py old-root      # old receipt against the old and the stock-root verifier
 python3 regtest_one_batch.py prepare   # genesis with the real verifier in the settle leaves, 2 deposits, input.bin
 /usr/bin/time -l target/release/bridge-host prove build/regtest-real/input.bin build/regtest-real/receipt 2> build/regtest-real/prove-time.txt
-python3 regtest_one_batch.py finish    # 2 altered settlements rejected → S1 with the receipt (pays bob) → freeze_timeout → DA replay → exits
-python3 regtest_all_runs.py            # live_runs's regtest scenarios, one proof per settlement (cached in build/proofs/)
+python3 regtest_one_batch.py finish    # 2 altered settlements rejected → S1 with the receipt (pays bob) → DA replay
 ```
 
-The regtest nodes are private (gsr-net binary, `-acceptnonstdtxn=0`): ports 28843/28844 for `regtest_one_batch.py`, 28943/28944 for `regtest_all_runs.py`.
+The regtest node is private (gsr-net binary, `-acceptnonstdtxn=0`), ports 28843/28844. `regtest_all_runs.py`, which replayed `live_runs.py`'s scenarios with a real proof per settlement (`measurements/zkproof_live_*.json`), was removed with the freezes it exercised (D-34; in git at a460d2c).
 
 **capnp.** The gsr and gsr-net `bitcoin-cli` and `test_bitcoin` builds link Homebrew's capnp 1.2.0, which Homebrew has replaced with 1.5.0. Neither uses IPC here, so the runs set `DYLD_LIBRARY_PATH=$PWD/build/capnp-shim`: 1.2.0-named symlinks to the 1.5.0 dylibs. The old-root control reproduces the 2026-10-20 varops exactly under the shim.
 

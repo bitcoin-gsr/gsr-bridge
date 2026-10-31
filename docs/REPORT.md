@@ -1,5 +1,10 @@
 # GSR trustless bridge: report
 
+> **Superseded in part (2026-10-31, D-34).** Exits are now proof-only: the freezes, the frozen pool and its Script
+> exits were removed, and `settle_forced` lets anyone settle a request that is `K` blocks old. The bridge no longer
+> reads the side system's state ([INTERFACE.md](INTERFACE.md)). What this file says about freezes, Script exits,
+> splits and mass exits describes the design before that change (git a460d2c); the rest stands.
+
 Date: 2026-10-13; real proofs and the stock control root added 2026-10-29/30; RISC Zero as the only verifier, gsr-tooling compression and the Rust program as the only ledger 2026-10-30. Scope: `BRIEF.md`. Companion files (in `docs/` unless a path is given):
 - `SPEC.md`: byte-level design;
 - `THREAT_MODEL.md`: attack matrix;

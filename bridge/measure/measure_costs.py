@@ -3,7 +3,6 @@
 
 1. settlement S weight/varops vs number of deposits d and requests r (stand-in verifier)
 2. DA bytes and S weight vs number of changed accounts and withdrawals
-3. exit weight vs account-tree depth D (8, 16, 24, 32) and split weight
 Writes measurements/cost_model.json.
 """
 import json
@@ -33,10 +32,10 @@ def l2(n):
 
 def settle_case(D, d, r, n_transfers=0, n_wd=0):
     ws = {n: wallet(n) for n in ("creator", "users", "sponsor")}
-    b = transactions.Bridge(D, 3, 6, 4)
+    b = transactions.Bridge(3, 4)
     t0 = ledger.AccountTree(D)
     t0.set(0, l2("creator")[1], 10_000, 0)
-    g, _ = b.genesis(ws["creator"], t0, height=100)
+    g, _ = b.genesis(ws["creator"], t0.root()[0], t0.total(), ledger.leaves_blob(t0), height=100)
     deps, dus = [], []
     for j in range(d):
         tx, _, dep = b.deposit_tx(ws["users"], l2(f"u{j}")[1], 50_000, R=10)
@@ -46,21 +45,22 @@ def settle_case(D, d, r, n_transfers=0, n_wd=0):
     # pre-fund accounts for transfers/withdrawals/requests directly in the genesis tree of a second bridge state
     reqs, rus = [], []
     batch = ledger.Batch(deposits=deps, beneficiary=l2("op")[1])
-    t1, tr = ledger.run_program(b.bid, b.head.tree, b.head.utxo.value, 0, batch)
-    S, Ss, adv = b.settle_tx(tr, dus, [], ws["sponsor"], height=101, new_tree=t1)
+    t1, tr = ledger.run_program(b.bid, t0, b.head.utxo.value, 0, batch)
+    S, Ss, adv = b.settle_tx(tr, dus, [], ws["sponsor"], height=101, side=t1)
     if r == 0 and n_transfers == 0 and n_wd == 0:
         return S, Ss, tr
     b.advance(S, *adv)
     # second settlement with r requests, transfers and withdrawals among the deposited accounts
     batch2 = ledger.Batch(beneficiary=l2("op")[1])
-    tree = b.head.tree
+    tree = b.head.side
     accts = [tree.by_pk[l2(f"u{j}")[1]] for j in range(d)]
     for j in range(r):
         i = accts[j % len(accts)]
         pk = tree.leaves[i][0]
         sk = l2(f"u{j % len(accts)}")[0]
         nonce = sum(1 for (_, _, rq) in reqs if rq[32:64] == pk)
-        tx, _, req = b.request_tx(ws["users"], sk, pk, 1_000, nonce, bytes(ws["users"].spk), bond=1_000)
+        req = ledger.make_request(b.bid, sk, pk, 1_000, nonce, bytes(ws["users"].spk))
+        tx, _ = b.request_tx(ws["users"], req, bond=1_000)
         u = transactions.utxo_of(tx, 0)
         reqs.append((u.outpoint36, u.value, req))
         rus.append(u)
@@ -81,28 +81,12 @@ def settle_case(D, d, r, n_transfers=0, n_wd=0):
         batch2.withdrawals.append((a, 1_000, dest, n, sign_schnorr(sk, ledger.withdraw_msg(b.bid, a, 1_000, dest, n), aux=bytes(32))))
         nonces[a] = n + 1
     t2, tr2 = ledger.run_program(b.bid, tree, b.head.utxo.value, b.head.seq, batch2)
-    S, Ss, _ = b.settle_tx(tr2, [], rus, ws["sponsor"], height=110, new_tree=t2)
+    S, Ss, _ = b.settle_tx(tr2, [], rus, ws["sponsor"], height=110)
     return S, Ss, tr2
 
 
-def exit_case(D, n_acc=4):
-    ws = {n: wallet(n) for n in ("creator", "sponsor")}
-    b = transactions.Bridge(D, 3, 6, 4)
-    t0 = ledger.AccountTree(D)
-    step = max(1, (2 ** D) // n_acc)
-    for k in range(n_acc):
-        t0.set(k * step, l2(f"x{k}")[1], 10_000 + k, 0)
-    g, _ = b.genesis(ws["creator"], t0, height=100)
-    FZ, FZs, _ = b.freeze_timeout_tx(ws["sponsor"], height=200)
-    fz = transactions.FrozenPool(b.bid, t0.copy(), {(D, 0): transactions.utxo_of(FZ, 0)})
-    SP, SPs = transactions.split_tx(fz, D, 0, ws["sponsor"])
-    E, Es, _ = transactions.exit_tx(fz, 0, l2("x0")[0], bytes(ws["sponsor"].spk), 1_000)
-    return [(FZ, FZs), (SP, SPs), (E, Es)]
-
-
 def main():
-    out = {"settle_vs_deposits": [], "settle_vs_requests": [], "settle_vs_transfers": [], "settle_vs_withdrawals": [],
-           "exit_vs_depth": []}
+    out = {"settle_vs_deposits": [], "settle_vs_requests": [], "settle_vs_transfers": [], "settle_vs_withdrawals": []}
     items, keys = [], []
     for d in (0, 1, 2, 4, 8, 16, 32):
         S, Ss, tr = settle_case(8, max(d, 0), 0)
@@ -120,10 +104,6 @@ def main():
         S, Ss, tr = settle_case(10, 4, 0, n_wd=n)
         items.append((S, Ss))
         keys.append(("settle_vs_withdrawals", {"withdrawals": n, "da_bytes": len(tr.da)}))
-    for D in (8, 16, 20, 24, 32):
-        for (tx, sp), kind in zip(exit_case(D), ("freeze_timeout", "split", "exit")):
-            items.append((tx, sp))
-            keys.append(("exit_vs_depth", {"D": D, "kind": kind}))
     res = measure_txs(items)
     for (tx, sp), (k, meta), r in zip(items, keys, res):
         row = {**meta, "weight": tx.get_weight(), "vsize": tx.get_vsize(), "n_in": len(tx.vin), "n_out": len(tx.vout),

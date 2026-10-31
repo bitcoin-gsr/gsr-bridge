@@ -4,7 +4,7 @@ measurements).
 
 Inputs: measurements/zkproof_v.json (an empty settlement with the RISC Zero verifier and with the stand-in),
 measurements/measure_verifier_tx.json (only the compressed Stwo verifier, for comparison),
-measurements/cost_model.json (settlement S per item, exits).
+measurements/cost_model.json (settlement S per item).
 Output: measurements/amortization.json and a printed table. Everything here is derived arithmetic on measured
 weights; fee rates are inputs.
 """
@@ -43,7 +43,6 @@ def main():
     per_req, _ = fit(cm["settle_vs_requests"], "r")
     per_tx, _ = fit(cm["settle_vs_transfers"], "transfers_to_new_accounts")
     per_wd, _ = fit(cm["settle_vs_withdrawals"], "withdrawals")
-    exits = {r["D"]: r for r in cm["exit_vs_depth"] if r["kind"] == "exit"}
     out = {"inputs": {"S_base_WU": round(s_base), "S_per_deposit_WU": round(per_dep), "S_per_request_WU": round(per_req),
                       "S_per_transfer_new_account_WU": round(per_tx), "S_per_withdrawal_WU": round(per_wd),
                       "verifier_WU": vs},
@@ -62,18 +61,10 @@ def main():
                          "transfers_per_settlement": n, "WU_per_transfer": round(fixed / n + per_tx, 1)})
     out["capacity_per_settlement"] = cap
     out["per_transfer"] = rows
-    fee_rows = []
-    for D in (20, 24, 32):
-        e = exits[D]
-        for f in (1, 10, 100, 500):
-            fee_rows.append({"D": D, "exit_weight": e["weight"], "feerate_sat_vb": f, "min_exitable_sat": e["vsize"] * f})
-    out["min_exitable_balance"] = fee_rows
     (M / "amortization.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out["inputs"]))
     print(json.dumps(cap))
     for r in rows:
-        print(r)
-    for r in fee_rows:
         print(r)
 
 

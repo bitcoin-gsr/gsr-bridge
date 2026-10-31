@@ -1,17 +1,82 @@
-"""Transaction builders for gsr-bridge/v1 and a Bridge object that tracks the head.
+"""Transaction builders for gsr-bridge/v1, the Bridge object that tracks the head, and the side-system interface
+(docs/INTERFACE.md): the deposit record, the transition the program proves (T_rest, pi) and the stand-in prover.
 
 All builders return (tx, spent_outputs). They work offline (the vector runner
 validates scripts against the given spent outputs) and live (broadcast).
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import covenants
 from covenants import u32, u64
 from gsrlib import (CTransaction, CTxIn, CTxInWitness, CTxOut, COutPoint, LEAF_VERSION_0XC2, TaprootSignatureHash,
                     keypath_sign, leaf_witness, num, p2tr_key_spk, sha, sign_schnorr, taproot_construct)
-import ledger
 
 NONFINAL = 0xfffffffe
+DUST = 330                 # every payout is at least this (P2TR dust threshold; also used for P2WPKH/P2WSH)
+
+
+# ---------------------------------------------------------------------------
+# Side-system interface (docs/INTERFACE.md)
+def make_dep(bid, recipient, refund_pk, R):
+    """Deposit record. recipient is the side system's 32 bytes (an account key, a note commitment, ...)."""
+    d = bid + recipient + refund_pk + u32(R)
+    assert len(d) == covenants.DEP_LEN
+    return d
+
+
+def record(outpoint36, amount, item):
+    """One deposit or request as the settlement hashes it into dep_hash or req_hash."""
+    return outpoint36 + u64(amount) + item
+
+
+def payouts_blob(payouts):
+    """S's payout outputs as OP_TX collates them: (amount u64 ‖ spk_len u8 ‖ spk)*."""
+    return b"".join(u64(a) + bytes([len(s)]) + s for a, s in payouts)
+
+
+def parse_payouts(blob):
+    outs, off = [], 0
+    while off < len(blob):
+        n = blob[off + 8]
+        outs.append((int.from_bytes(blob[off:off + 8], "little"), blob[off + 9:off + 9 + n]))
+        off += 9 + n
+    return outs
+
+
+@dataclass
+class Transition:
+    """What the program proves about one settlement (SPEC §4.6), and the witness data that goes with it."""
+    old_root: bytes
+    new_root: bytes
+    old_value: int
+    new_value: int
+    seq: int
+    dep_hash: bytes
+    req_hash: bytes
+    wd_hash: bytes
+    wd_total: int
+    da: bytes
+    beneficiary: bytes
+    payouts: list                  # [(amount, spk)]: S's outputs 1..k
+    dep_blob: bytes
+    req_blob: bytes
+
+    def T_rest(self):
+        return (self.old_root + self.new_root + u64(self.old_value) + u64(self.new_value) + u32(self.seq)
+                + self.dep_hash + self.req_hash + self.wd_hash + u64(self.wd_total) + sha(self.da) + self.beneficiary)
+
+    def th(self):
+        return sha(self.T_rest())
+
+
+def pi_of(bid, th):
+    """The proof's journal."""
+    return sha(bid + th)
+
+
+def prove(pi):
+    """Stand-in STARK prover: sign pi with the oracle key."""
+    return sign_schnorr(covenants.ORACLE_SK, pi, aux=bytes(32))
 
 
 @dataclass
@@ -107,39 +172,36 @@ class Head:
     P: object          # tx that created this head
     G: object          # tx that created the head P spent (None if P is genesis)
     gstate: bytes      # state of the head G created (b"" if base case)
-    tree: object
     seq: int
     born: int          # height the builder was given when the head was created (informational; timers are relative)
+    side: object = None  # the side system's state behind this head's root (opaque to the bridge)
 
 
 class Bridge:
-    def __init__(self, D, T_op, T_freeze, K, operator_label="operator"):
-        self.D, self.T_op, self.T_freeze, self.K = D, T_op, T_freeze, K
+    def __init__(self, T_op, K, operator_label="operator"):
+        self.T_op, self.K = T_op, K
         self.op_sk, self.op_pk = covenants.key(operator_label)
         self.config = None
         self.bid = None
         self.head = None
-        self.history = []          # DA blobs
-        self.frozen = None
 
     # ------------------------------------------------------------------
-    def genesis(self, creator, tree, height=0, feerate=1.0):
-        """creator: Wallet whose first coin is the genesis outpoint. Head value = tree.total().
-        T_op and T_freeze are relative to the head's confirmation (CSV), so they count from genesis."""
-        assert all(v[1] == 0 or v[1] >= ledger.DUST for v in tree.leaves.values()), "dust leaf in genesis"
-        gen = creator.take(tree.total() + 5000)
-        self.config = covenants.make_config(gen.txid, gen.vout, self.op_pk, self.T_op, self.T_freeze, self.K, self.D)
+    def genesis(self, creator, root, value, da, height=0, feerate=1.0, side=None):
+        """creator: Wallet whose first coin of at least value + 5000 is the genesis outpoint. The head holds value;
+        da, the side system's initial state, is published in an OP_RETURN, so the whole history is on chain.
+        T_op is relative to the head's confirmation (CSV), so it counts from genesis."""
+        gen = creator.take(value + 5000)
+        self.config = covenants.make_config(gen.txid, gen.vout, self.op_pk, self.T_op, self.K)
         self.bid = sha(self.config)
-        st = covenants.head_state(self.bid, tree.root()[0], 0)
+        st = covenants.head_state(self.bid, root, 0)
         info = covenants.head_info(st)
-        # the initial leaves are published in the genesis transaction (OP_RETURN), so the whole history is on chain
-        self.genesis_da = ledger.leaves_blob(tree)
-        opret = bytes([0x6a]) + (bytes([0x4c, len(self.genesis_da)]) if len(self.genesis_da) < 256 else
-                                 bytes([0x4d]) + len(self.genesis_da).to_bytes(2, "little")) + self.genesis_da
-        tx = mk([(gen, 0xffffffff)], [(tree.total(), info.scriptPubKey), (0, opret), (0, creator.spk)])
+        self.genesis_da = da
+        opret = bytes([0x6a]) + (bytes([0x4c, len(da)]) if len(da) < 256 else
+                                 bytes([0x4d]) + len(da).to_bytes(2, "little")) + da
+        tx = mk([(gen, 0xffffffff)], [(value, info.scriptPubKey), (0, opret), (0, creator.spk)])
         spent = [gen.txout()]
         finalize(tx, spent, creator, 0, feerate, lambda t: None)
-        self.head = Head(st, utxo_of(tx, 0), tx, None, b"", tree, 0, height)
+        self.head = Head(st, utxo_of(tx, 0), tx, None, b"", 0, height, side)
         return tx, spent
 
     def head_info(self):
@@ -152,21 +214,22 @@ class Bridge:
         return [nowit(h.P), *gp_pieces(h.G), h.gstate]
 
     # ------------------------------------------------------------------
-    def deposit_tx(self, user, recipient_pk, amount, R, feerate=1.0, bid=None):
-        dep = ledger.make_dep(bid or self.bid, recipient_pk, user.pk, R)
+    def deposit_tx(self, user, recipient, amount, R, feerate=1.0, bid=None):
+        dep = make_dep(bid or self.bid, recipient, user.pk, R)
         coin = user.take(amount + 2000)
         tx = mk([(coin, 0xffffffff)], [(amount, covenants.dep_spk(dep)), (0, user.spk)])
         spent = [coin.txout()]
         finalize(tx, spent, user, 0, feerate, lambda t: None)
         return tx, spent, dep
 
-    def request_tx(self, user, l2_sk, l2_pk, amount, nonce, dest, bond, feerate=1.0):
-        req = ledger.make_request(self.bid, l2_sk, l2_pk, amount, nonce, dest)
+    def request_tx(self, user, req, bond, feerate=1.0):
+        """req: the side system's request record, bid ‖ refund_pk ‖ body (covenants.REQ_LEN bytes)."""
+        assert len(req) == covenants.REQ_LEN and req[:32] == self.bid
         coin = user.take(bond + 2000)
         tx = mk([(coin, 0xffffffff)], [(bond, covenants.req_spk(req)), (0, user.spk)])
         spent = [coin.txout()]
         finalize(tx, spent, user, 0, feerate, lambda t: None)
-        return tx, spent, req
+        return tx, spent
 
     def refund_tx(self, dep_utxo, dep, refund_wallet, R, feerate=1.0):
         info = covenants.dep_info(dep)
@@ -176,15 +239,15 @@ class Bridge:
         tx.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "refund", sig, dep)
         return tx, spent
 
-    def req_refund_tx(self, req_utxo, req, l2_sk, dest_spk, age=None, feerate=1.0):
-        """Requester takes the bond back after 2K blocks (signed with the L2 key in req)."""
+    def req_refund_tx(self, req_utxo, req, refund_sk, dest_spk, age=None, feerate=1.0):
+        """The requester takes the bond back after 2K blocks (signed with the refund key in req)."""
         info = covenants.req_info(req)
         age = 2 * self.K if age is None else age
         tx = mk([(req_utxo, age)], [(0, dest_spk)])
         spent = [req_utxo.txout()]
 
         def wit(t):
-            sig = sign_schnorr(l2_sk, script_sighash(t, spent, 0, info, "refund"), aux=bytes(32))
+            sig = sign_schnorr(refund_sk, script_sighash(t, spent, 0, info, "refund"), aux=bytes(32))
             t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "refund", sig, self.config, req)
         wit(tx)
         tx.vout[0].nValue = req_utxo.value - max(int(tx.get_vsize() * feerate) + 1, 200)
@@ -194,13 +257,13 @@ class Bridge:
     # ------------------------------------------------------------------
     def proof_items(self, tr):
         """Witness items of STARK_VERIFY for this transition. Stand-in: the oracle's signature over pi."""
-        return [ledger.prove(ledger.pi_of(self.bid, tr.th()))]
+        return [prove(pi_of(self.bid, tr.th()))]
 
     # ------------------------------------------------------------------
-    def settle_tx(self, tr, dep_utxos, req_utxos, sponsor_wallet, height, mode="op", feerate=1.0, new_tree=None,
-                  head_nseq=None, proof=None):
-        """settle_any spends the head with nSequence = T_op (CSV, relative to the head's confirmation).
-        proof: the verifier's witness items (default: self.proof_items(tr))."""
+    def settle_tx(self, tr, dep_utxos, req_utxos, sponsor_wallet, height, mode="op", feerate=1.0, side=None,
+                  head_nseq=None, req_age=None, proof=None, version=2):
+        """mode op (operator), any (anyone, head input nSequence = T_op) or forced (anyone, the first request input's
+        nSequence = req_age, default K). proof: the verifier's witness items (default: self.proof_items(tr))."""
         h = self.head
         proof = self.proof_items(tr) if proof is None else proof
         sponsor = sponsor_wallet.take(20_000)
@@ -211,14 +274,17 @@ class Bridge:
         outs += tr.payouts
         outs.append((0, sponsor_wallet.spk))
         head_seq = head_nseq if head_nseq is not None else self.T_op if mode == "any" else NONFINAL
+        req_seqs = [NONFINAL] * len(req_utxos)
+        if mode == "forced" and req_utxos:
+            req_seqs[0] = self.K if req_age is None else req_age
         ins = [(h.utxo, head_seq)] + [(u, NONFINAL) for u in dep_utxos] + \
-              [(u, NONFINAL) for u in req_utxos] + [(sponsor, NONFINAL)]
-        tx = mk(ins, outs, locktime=height)
+              list(zip(req_utxos, req_seqs)) + [(sponsor, NONFINAL)]
+        tx = mk(ins, outs, locktime=height, version=version)
         spent = [u.txout() for u, _ in ins]
         info = self.head_info()
-        th = tr.th()
-        pi = ledger.pi_of(self.bid, th)
+        pi = pi_of(self.bid, tr.th())
         hstate = h.state
+        DL, RL = covenants.DEP_LEN, covenants.REQ_LEN
 
         def wit(t):
             items = [tr.da, tr.req_blob, tr.dep_blob, tr.beneficiary, num(tr.wd_total), tr.wd_hash, tr.new_root,
@@ -227,128 +293,15 @@ class Bridge:
                 items = [sign_schnorr(self.op_sk, pi, aux=bytes(32))] + items
             t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "settle_" + mode, *proof, *items)
             for j, u in enumerate(dep_utxos):
-                dep = tr.dep_blob[100 * j:100 * (j + 1)]
+                dep = tr.dep_blob[DL * j:DL * (j + 1)]
                 t.wit.vtxinwit[1 + j].scriptWitness.stack = leaf_witness(covenants.dep_info(dep), "collect", hstate, dep)
             for j, u in enumerate(req_utxos):
-                req = tr.req_blob[175 * j:175 * (j + 1)]
+                req = tr.req_blob[RL * j:RL * (j + 1)]
                 t.wit.vtxinwit[1 + len(dep_utxos) + j].scriptWitness.stack = leaf_witness(covenants.req_info(req), "with_head",
                                                                                          hstate, req)
         finalize(tx, spent, sponsor_wallet, len(ins) - 1, feerate, wit)
-        return tx, spent, (new_state, new_tree, height)
+        return tx, spent, (new_state, side, height)
 
-    def advance(self, S, new_state, new_tree, height):
+    def advance(self, S, new_state, side, height):
         h = self.head
-        self.head = Head(new_state, utxo_of(S, 0), S, h.P, h.state, new_tree, h.seq + 1, height)
-
-    # ------------------------------------------------------------------
-    def freeze_timeout_tx(self, sponsor_wallet, height, feerate=1.0, head_nseq=None):
-        """Head input nSequence = T_freeze (CSV: T_freeze blocks since the last settlement)."""
-        h = self.head
-        sponsor = sponsor_wallet.take(5_000)
-        fst = covenants.fstate(self.bid, h.tree.root()[0], self.D)
-        f = covenants.f_spk(self.bid, h.tree.root()[0], self.D)
-        hs = self.T_freeze if head_nseq is None else head_nseq
-        tx = mk([(h.utxo, hs), (sponsor, NONFINAL)], [(h.utxo.value, f), (0, sponsor_wallet.spk)], locktime=height)
-        spent = [h.utxo.txout(), sponsor.txout()]
-        info = self.head_info()
-
-        def wit(t):
-            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "freeze_timeout", self.config, h.state)
-        finalize(tx, spent, sponsor_wallet, 1, feerate, wit)
-        return tx, spent, fst
-
-    def freeze_request_tx(self, req_utxo, req, sponsor_wallet, age, feerate=1.0, version=2):
-        h = self.head
-        sponsor = sponsor_wallet.take(5_000)
-        fst = covenants.fstate(self.bid, h.tree.root()[0], self.D)
-        f = covenants.f_spk(self.bid, h.tree.root()[0], self.D)
-        # out1 returns the request UTXO to the request's destination (round-2 review H-1)
-        tx = mk([(h.utxo, 0xffffffff), (req_utxo, age), (sponsor, 0xffffffff)],
-                [(h.utxo.value, f), (req_utxo.value, req[77:77 + req[76]]), (0, sponsor_wallet.spk)],
-                version=version)
-        spent = [h.utxo.txout(), req_utxo.txout(), sponsor.txout()]
-        info = self.head_info()
-        rinfo = covenants.req_info(req)
-
-        def wit(t):
-            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "freeze_request", *self.lineage_items(), req,
-                                                                 self.config, h.state)
-            t.wit.vtxinwit[1].scriptWitness.stack = leaf_witness(rinfo, "with_head", h.state, req)
-        finalize(tx, spent, sponsor_wallet, 2, feerate, wit)
-        return tx, spent, fst
-
-
-# ---------------------------------------------------------------------------
-# Frozen pool
-@dataclass
-class FrozenPool:
-    bid: bytes
-    tree: object                  # full account tree at freeze (updated by exits)
-    utxos: dict = field(default_factory=dict)   # (lvl, i) -> Utxo of a frozen output covering subtree (lvl, i)
-
-    def find(self, idx):
-        for (lvl, i), u in self.utxos.items():
-            if idx >> lvl == i:
-                return lvl, i, u
-        raise KeyError(idx)
-
-
-def exit_tx(fz, idx, l2_sk, dest_spk, fee):
-    """Exit signed by the owner, without a sponsor: pays bal - fee to dest_spk; the fee is bal's (SPEC §7.3)."""
-    lvl, i, u = fz.find(idx)
-    t = fz.tree
-    pk, bal, nonce = t.leaves[idx]
-    node = t.subtree(lvl, i)[0]
-    fst = covenants.fstate(fz.bid, node, lvl)
-    info = covenants.f_info(fz.bid, node, lvl)
-    path = t.path(idx)[:lvl]
-    local = idx - (i << lvl)
-    t2 = t.copy()
-    t2.set(idx, bytes(32), 0, 0)
-    t2.leaves.pop(idx)
-    new_node = t2.subtree(lvl, i)[0]
-    rem = u.value - bal
-    outs = ([(rem, covenants.f_spk(fz.bid, new_node, lvl))] if rem else []) + [(bal - fee, dest_spk)]
-    tx = mk([(u, 0xffffffff)], outs)
-    spent = [u.txout()]
-    msg = sha(covenants.EXIT_TAG + fz.bid + u64(fee) + u64(bal) + u32(nonce) + bytes(dest_spk))
-    sig = sign_schnorr(l2_sk, msg, aux=bytes(32))
-    tx.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "exit", sig, bytes(dest_spk), num(fee),
-                                                          ledger.sibs_blob(path), pk, num(bal), num(nonce), num(local), fst)
-    return tx, spent, (lvl, i, t2, rem)
-
-
-def apply_exit(fz, tx, res):
-    lvl, i, t2, rem = res
-    fz.tree = t2
-    del fz.utxos[(lvl, i)]
-    if rem:
-        fz.utxos[(lvl, i)] = utxo_of(tx, 0)
-
-
-def split_tx(fz, lvl, i, sponsor_wallet, feerate=1.0):
-    u = fz.utxos[(lvl, i)]
-    t = fz.tree
-    node = t.subtree(lvl, i)[0]
-    (L, sL), (R, sR) = t.subtree(lvl - 1, 2 * i), t.subtree(lvl - 1, 2 * i + 1)
-    fst = covenants.fstate(fz.bid, node, lvl)
-    info = covenants.f_info(fz.bid, node, lvl)
-    sponsor = sponsor_wallet.take(5_000)
-    outs = [(s_, covenants.f_spk(fz.bid, h_, lvl - 1)) for h_, s_ in ((L, sL), (R, sR)) if s_]
-    tx = mk([(u, 0xffffffff), (sponsor, 0xffffffff)], [*outs, (0, sponsor_wallet.spk)])
-    spent = [u.txout(), sponsor.txout()]
-
-    def wit(tt):
-        tt.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "split", L, R, num(sL), num(sR), fst)
-    finalize(tx, spent, sponsor_wallet, 1, feerate, wit)
-    return tx, spent
-
-
-def apply_split(fz, lvl, i, tx):
-    del fz.utxos[(lvl, i)]
-    o = 0
-    for c in (2 * i, 2 * i + 1):
-        if fz.tree.subtree(lvl - 1, c)[1]:
-            fz.utxos[(lvl - 1, c)] = utxo_of(tx, o)
-            o += 1
-
+        self.head = Head(new_state, utxo_of(S, 0), S, h.P, h.state, h.seq + 1, height, side)

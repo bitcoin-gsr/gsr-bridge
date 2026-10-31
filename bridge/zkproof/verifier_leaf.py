@@ -125,16 +125,16 @@ def real_verifier(img):
 def base_settlement(vscript, items):
     """S1 of a fresh bridge, an empty batch, through the leaf built around vscript (None: the stand-in) with these
     proof items (None: the stand-in's). Returns (tx, spent outputs, settle_op leaf)."""
-    covenants.use_verifier(vscript)
+    covenants.use_side_system(ledger.REQ_LEN, vscript)
     w = transactions.Wallet("zk measure")
     for k in range(3):
         w.coins.append(transactions.Utxo(sha(b"zk measure %d" % k).hex(), 0, 5_000_000, bytes(w.spk)))
-    b = transactions.Bridge(8, 3, 6, 4)
+    b = transactions.Bridge(3, 4)
     t0 = ledger.AccountTree(8)
     t0.set(0, covenants.key("zk measure creator")[1], 10_000, 0)
-    b.genesis(w, t0, height=100)
-    t1, tr = ledger.run_program(b.bid, b.head.tree, b.head.utxo.value, 0, ledger.Batch(beneficiary=covenants.key("zk op")[1]))
-    S, spent, _ = b.settle_tx(tr, [], [], w, height=101, new_tree=t1, proof=items)
+    b.genesis(w, t0.root()[0], t0.total(), ledger.leaves_blob(t0), height=100)
+    t1, tr = ledger.run_program(b.bid, t0, b.head.utxo.value, 0, ledger.Batch(beneficiary=covenants.key("zk op")[1]))
+    S, spent, _ = b.settle_tx(tr, [], [], w, height=101, proof=items)
     return S, spent, covenants.SETTLE_OP
 
 
@@ -195,7 +195,7 @@ def measure():
             out[f"{name}_settle"] = row
             print(name, json.dumps(row), flush=True)
     finally:
-        covenants.use_verifier()
+        covenants.use_side_system(ledger.REQ_LEN)
     (BRIDGE.parent / "measurements/zkproof_v.json").write_text(json.dumps(out, indent=1) + "\n")
     return out
 

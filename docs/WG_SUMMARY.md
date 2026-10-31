@@ -1,5 +1,10 @@
 # Working-group summary: trustless BTC bridge with GSR
 
+> **Superseded in part (2026-10-31, D-34).** Exits are now proof-only: the freezes, the frozen pool and its Script
+> exits were removed, and `settle_forced` lets anyone settle a request that is `K` blocks old. The bridge no longer
+> reads the side system's state ([INTERFACE.md](INTERFACE.md)). What this file says about freezes, Script exits,
+> splits and mass exits describes the design before that change (git a460d2c); the rest stands.
+
 Two TODOs, two answers. Details: `REPORT.md`, `SPEC.md`, `VERIFIER_SIZE.md`.
 Labels: measured (here, on gsr-net consensus/policy), estimated, cited.
 

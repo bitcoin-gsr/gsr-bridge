@@ -53,7 +53,7 @@ Rejected: proof-free folding into the head (Weikeng): every fold spends the head
 and makes in-flight proofs stale unless a lock or prefix-extension is added;
 per-deposit proofs (cost). Malformed deposits are uncollectable and refund.
 
-## D-6 Global freeze, Script-only exits (B5; L1, L2, P2)
+## D-6 Global freeze, Script-only exits (B5; L1, L2, P2) — superseded by D-34
 Any overdue request (bond ≥ `REQ_MIN`) or `T_freeze` blocks without settlement lets
 anyone move the head into a frozen pool; users exit with Merkle-sum proofs, no prover.
 Rejected: per-user escape from a live system (Script cannot see whether later
@@ -93,7 +93,7 @@ paid from covenant value (breaks `value = Σ balances`).
 could exit for an offline user and anyone could rebuild an exit against the newest frozen
 output. Removed on 2026-10-30 (D-32).
 
-## D-13 Merkle-sum account tree with a split leaf (B5; M7)
+## D-13 Merkle-sum account tree with a split leaf (B5; M7) — superseded by D-34
 Sums make splitting a frozen output into child subtrees checkable in Script, so
 mass exit is parallel across subtrees instead of one 404 kWU cluster per block.
 
@@ -144,7 +144,7 @@ so anyone could set it to 0 (instant freeze) or ≥ 2^32 − T (timers disabled 
 Signing the locktime with `pi` would also work but needs CLTV in `settle_op` and a
 non-final input; CSV needs neither.
 
-## D-19 freeze_request checks version and bond (round 2; review H-1, M-2; L2, L4)
+## D-19 freeze_request checks version and bond (round 2; review H-1, M-2; L2, L4) — superseded by D-34
 BIP 68 applies only to version ≥ 2 transactions, so the leaf requires
 `TX_VERSION ≥ 2`; the request input's amount must be at least `REQ_MIN`. Junk
 requests below `REQ_MIN` can still be settled (their bond goes to the beneficiary)
@@ -181,7 +181,7 @@ anchored read; varops use rises from 45% to 60% of the budget.
 Superseded: our own greedy compressor (`bridge/stark_verifier/compress.py`, in git at 068d104): 101,393 B and
 331,795 WU for RISC Zero, 269,701 WU for Stwo (then the chosen verifier).
 
-## D-24 freeze_request returns the bond to the requester (round 2; review-2 H-1; L10, P1)
+## D-24 freeze_request returns the bond to the requester (round 2; review-2 H-1; L10, P1) — superseded by D-34
 Outputs `[F, (request amount, req.dest_spk), change]` (until 2026-10-30 `0x5120 ‖ req.pk`,
 D-32). Anyone can still freeze for a censored user, but the bond can only go back to the
 request's own destination. Demonstrated
@@ -189,7 +189,7 @@ before the fix: a third party netted the full request UTXO through its change.
 Rejected: folding the bond into F (breaks `F.value = sum(node)`); requiring the
 requester's signature to freeze (a watcher could no longer act for an offline user).
 
-## D-25 Owner-signed exit (round 2; review-2 L-1; G5, P2)
+## D-25 Owner-signed exit (round 2; review-2 L-1; G5, P2) — superseded by D-34
 Fee drawn from `bal`, one input, owner CSFS over `(bridge_id, fee, dest)` (extended
 by D-29). A user with no L1 coin can exit. Named `exit_owner` until it became the only
 exit (D-32); at depth 24 it is 2,753 WU (measured).
@@ -220,7 +220,7 @@ When the spent head was created by genesis, the six grandparent items must be em
 and pin S1 or a genesis-head `freeze_request` at a ~100× lower feerate. +37 WU on
 every settlement (measured: S base 4,418 → 4,455 WU).
 
-## D-29 The exit binds the leaf and the version (round 2b; I-1, I-2, I-3)
+## D-29 The exit binds the leaf and the version (round 2b; I-1, I-2, I-3) — superseded by D-34
 Message `H(tag ‖ bridge_id ‖ fee u64 ‖ bal u64 ‖ nonce u32 ‖ dest)`: one signature
 can no longer exit two leaves of the same pk; it still survives splits and other
 users' exits, so watchers can rebuild it (G2). `TX_VERSION == 2` stops a v3 (TRUC)
@@ -236,7 +236,7 @@ and sums its payouts in the transaction that pays them (D-26, D-33), so nothing 
 `5120 ‖ pk` outputs (sponsored `exit`, returned bond) needed the untweaked L2 key and a
 `rawtr(KEY)` wallet descriptor (I-5); no output pays a raw key any more.
 
-## D-32 One exit leaf (2026-10-30; G2, G4, G5, P2)
+## D-32 One exit leaf (2026-10-30; G2, G4, G5, P2) — superseded by D-34
 The frozen pool keeps two leaves: the owner-signed `exit` (formerly `exit_owner`) and
 `split`. The signature-free `exit` is removed, and `freeze_request` returns the bond to the
 request's signed `dest_spk` instead of `0x5120 ‖ req.pk`.
@@ -260,3 +260,24 @@ under it. In a fee spike every payout is paid at S's feerate.
 Alternative considered: a CTV-like withdrawal tree, which commits all payouts in one S output and delivers them in
 later transactions. It defers most of the cost of a burst but uses more block space in total;
 `docs/notes/withdrawal-tree.md` has the design and its measured costs.
+
+## D-34 Proof-only exits; the bridge knows nothing of the side system (2026-10-31; L1–L4, P2)
+The freezes, the frozen pool and its `exit` and `split` leaves are removed. A new head leaf, `settle_forced`,
+lets anyone settle as soon as the settlement spends a request that is at least `K` blocks old with a bond of at
+least `REQ_MIN` (the age check `freeze_request` had: BIP 68 on the request input, tx version ≥ 2). With
+`settle_any` after `T_op`, that covers both former freeze triggers: a censoring and a vanished operator. The
+config loses `T_freeze` and `D` (145 → 140 B); `REQ_LEN` becomes a parameter of the bridge instance
+(`covenants.use_side_system`), and the request record fixes only `bridge_id ‖ refund_pk`.
+Why: the frozen pool was the one place where Script read the side system's state (an account tree, its depth,
+its leaf format). Without it the bridge checks a proof and value arithmetic only, so any side system with a RISC
+Zero guest settles through the same leaves (`docs/INTERFACE.md`; the bridge's suite runs on a toy side system).
+It also removes six leaves' worth of review surface (D-6, D-13, D-19, D-24, D-25, D-29, D-32) and the
+all-or-nothing freeze: one censored user no longer halts everyone (L2); their request is simply settled.
+Lost: exiting without the operator now needs a prover and the chain's data. A forced settlement costs one
+≈ 310 kWU settlement shared by up to `RMAX` = 32 requests, instead of ≈ 2.6 kWU per Script exit (depth 20); mass exit
+throughput is 32 requests per settlement, one settlement per block per bridge. A live operator that wants to
+censor can only keep settling without the request, which spends the head and makes the forced settler re-prove
+each time; the request stays open and costs the operator a settlement per block. The safety of user funds now
+rests on STARK soundness for exits too (T19, T20), not only for settlements.
+Rejected: keeping freezes as a fallback (it keeps the side-system coupling the change removes); making
+`settle_op` refuse to run while an old request is open (Script sees a request only when the settlement spends it).
