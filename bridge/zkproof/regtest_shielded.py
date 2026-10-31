@@ -11,7 +11,8 @@ standard policy):
   genesis; deposits minted to alice and bob (S1); alice pays carol, bob burns to his L1 address (S2, the burn's step
   verified in the settlement guest); the operator stops settling: carol forces her nullifier for a payment to dave,
   alice forces a burn certified by V, and a third party settles both after T_op (S3, settle_any); T_freeze blocks
-  without a settlement, freeze_timeout; dave burns the coin from carol and a rescuer pays him from F (rescue).
+  without a settlement, freeze_timeout; dave burns the coin from carol, bob burns his state and a coin from alice
+  (a step that resolves two receipts), and a rescuer pays both from F (rescue).
   Users rebuild the module root from the mined transactions alone (the settlements' witnesses and inputs).
 
   RAYON_NUM_THREADS=10 python3 bridge/zkproof/regtest_shielded.py
@@ -187,7 +188,10 @@ def main():
         tq, tqs, _ = bridge.request_raw_tx(ws["carol"], rq_c, 6_000)
         net.send("request: carol forces her nullifier (407 B record)", tq, tqs)
         ws["carol"].coins.append(transactions.utxo_of(tq, 1))
-        nfAB, (coinAB,), _, rAB = W["alice"].pay(s2, [(S.burn_address(bid, alice_dest), 40_000)], 0)
+        # alice's burn step also pays bob 10k, which he spends with his state in the rescue (a two-receipt step)
+        nfAB, (coinAB, coinAb), _, rAB = W["alice"].pay(s2, [(S.burn_address(bid, alice_dest), 40_000),
+                                                             (W["bob"].address(), 10_000)], 0)
+        W["bob"].receive(coinAb, rAB)
         rq_an = S.nullify_request(bid, ws["alice"].pk, *nfAB)
         ta, tas, _ = bridge.request_raw_tx(ws["alice"], rq_an, 6_000)
         net.send("request: alice forces her burn step's nullifier", ta, tas)
@@ -213,21 +217,26 @@ def main():
         S3 = settle(tr3, [], ru, [], "any", s3, "S3 settlement (settle_any after T_op by a watcher; 2 forced nullifiers, "
                     "alice's forced burn paid 40k; real proof)", wallet="watcher")
         assert S3.vout[1].nValue == 40_000 and bytes(S3.vout[1].scriptPubKey) == alice_dest
-        assert W["dave"].final(s3, coinCD)
+        assert W["dave"].final(s3, coinCD) and W["bob"].final(s3, coinAb)
 
-        # ---- no settlement for T_freeze blocks: freeze, then a rescue pays dave's burn from F
+        # ---- no settlement for T_freeze blocks: freeze, then a rescue pays dave's and bob's burns from F
         net.mine(bridge.T_freeze)
         FZ, FZs, _ = bridge.freeze_timeout_tx(ws["sponsor"], height=net.height())
         net.send("freeze_timeout (F holds the module root)", FZ, FZs)
         fz = transactions.FrozenPool(bid, bridge.head.tree.copy(), {(0, 0): transactions.utxo_of(FZ, 0)})
         nfD, (coinD,), _, rD = W["dave"].pay(fz.tree, [(S.burn_address(bid, dave_dest), 20_000)], 0)
-        rb = S.Batch(nullifiers=[nfD], burns=[S.BurnIn(20_000, 0, coinD.partial, dave_dest, coinD.path)],
+        nfBo, (coinBo,), _, rBo = W["bob"].pay(fz.tree, [(S.burn_address(bid, bob_dest), 25_000)], 0)
+        assert len(W["bob"].stats[-1]["resolve_seconds"]) == 2, "bob's burn spends his state and alice's coin"
+        rb = S.Batch(nullifiers=[nfD, nfBo], burns=[S.BurnIn(20_000, 0, coinD.partial, dave_dest, coinD.path),
+                                                   S.BurnIn(25_000, 0, coinBo.partial, bob_dest, coinBo.path)],
                      beneficiary=sha(b"rescuer's address"))
         fs1, rtr = S.run_program(bid, fz.tree, fz.utxos[(0, 0)].value, covenants.RESCUE_SEQ, rb)
-        receipt, seal = prove_settle(rtr.raw, [rD], "rescue: dave's burn")
+        receipt, seal = prove_settle(rtr.raw, [rD, rBo], "rescue: dave's and bob's burns")
         X, Xs = transactions.rescue_tx(fz, rtr, ws["sponsor"], proof=items(receipt, seal, v_settle))
-        net.send("rescue: dave's 20k burn paid from F, F' keeps the rest (real proof)", X, Xs, da_bytes=len(rtr.da))
-        assert X.vout[1].nValue == 20_000 and bytes(X.vout[1].scriptPubKey) == dave_dest
+        net.send("rescue: dave's 20k and bob's 25k burns paid from F, F' keeps the rest (real proof)", X, Xs,
+                 da_bytes=len(rtr.da))
+        assert sorted((o.nValue, bytes(o.scriptPubKey)) for o in X.vout[1:3]) == sorted([(20_000, dave_dest),
+                                                                                       (25_000, bob_dest)])
         transactions.apply_rescue(fz, X, fs1)
         mined.append((X.txid_hex, True))
 

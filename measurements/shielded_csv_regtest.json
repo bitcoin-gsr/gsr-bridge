@@ -1,0 +1,437 @@
+{
+ "module": "shielded-csv",
+ "image_ids": {
+  "csv_settle": "2133f742bb37f8a177527aac5033aeb3c423dd3f18f395c8961ad5adb7427f9d",
+  "csv_step": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae"
+ },
+ "aggregation_image_id": "9862e642cac941f0d9923100122f3217cf5e76b05bf761cc982918007df6d55d",
+ "verifier_bytes": {
+  "settle": 77140,
+  "aggregate": 77140
+ },
+ "transactions": [
+  {
+   "label": "genesis (empty module root; settle and rescue leaves with the real verifier)",
+   "txid": "c5754a109eb7f2dda435af7ee94621d94a5e5ef1608b24686f42afcc9141902e",
+   "weight": 928,
+   "vsize": 232,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 112
+  },
+  {
+   "label": "deposit alice 200k (recipient: her address)",
+   "txid": "f425ae4270cea8b89415ac0d349313ea001c802804b4ec81886392c53f89ea54",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest"
+  },
+  {
+   "label": "deposit bob 150k",
+   "txid": "561068c8265359401ba2366c8eacdca0bc3ef7b7a7e22546907a30e9c9b32e2f",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 113
+  },
+  {
+   "label": "S1 settlement (operator; 2 deposits minted; real proof)",
+   "txid": "3d67c757e1012496f90a66aa0a12b83eb45795add9a7781d0470a68d6fd9462c",
+   "weight": 311604,
+   "vsize": 77901,
+   "varops": 1879218563,
+   "varops_budget": 3112240000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "da_bytes": 2,
+   "height": 114
+  },
+  {
+   "label": "S2 settlement (operator; 2 nullifiers, bob's burn paid 30k; real proof)",
+   "txid": "49106736afa568a8e22ddee322a99b3d487e5f1ea61eee7472f249c6e80a4f17",
+   "weight": 310706,
+   "vsize": 77677,
+   "varops": 1874403247,
+   "varops_budget": 3104260000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "da_bytes": 104,
+   "height": 115
+  },
+  {
+   "label": "request: carol forces her nullifier (407 B record)",
+   "txid": "836093298e59597e52c44c6bb19db95b48ef1c51b4bf3094b686c5eda94a0652",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 116
+  },
+  {
+   "label": "request: alice forces her burn step's nullifier",
+   "txid": "e2fa10c66e95140b0d57fff3277657d260aceeb2096cceeef31f92807ebb898f",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 117
+  },
+  {
+   "label": "G_v: alice funds her verifier key",
+   "txid": "de267227b3c8123fd9e61e11ec929ef987e74554c3d1529c8ef4b9a88a8c90d2",
+   "weight": 616,
+   "vsize": 154,
+   "varops": 0,
+   "varops_budget": 0,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 118
+  },
+  {
+   "label": "V: certifies alice's burn step (real aggregation proof); its change is the forced burn request",
+   "txid": "b9b6b96458333f31e32208168373e67f4387acea1662f6f95ed7b3db66cb49ca",
+   "weight": 307577,
+   "vsize": 76895,
+   "varops": 1853412709,
+   "varops_budget": 3075270000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 119
+  },
+  {
+   "label": "S3 settlement (settle_any after T_op by a watcher; 2 forced nullifiers, alice's forced burn paid 40k; real proof)",
+   "txid": "e388f3da7cbda7e901e66bfb94041b692bc5be53bd8be6c54c387f24e547bddd",
+   "weight": 314696,
+   "vsize": 78674,
+   "varops": 1883095735,
+   "varops_budget": 3142660000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "da_bytes": 104,
+   "height": 123
+  },
+  {
+   "label": "freeze_timeout (F holds the module root)",
+   "txid": "fa8a0b548dc9eee3191518258ae4fe672e1b34733148633314f4c7d0a4ccc1f2",
+   "weight": 1432,
+   "vsize": 358,
+   "varops": 1690450,
+   "varops_budget": 11520000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "height": 130
+  },
+  {
+   "label": "rescue: dave's 20k and bob's 25k burns paid from F, F' keeps the rest (real proof)",
+   "txid": "994e870635fcb6f2bb6acc6c3100ee6eedc483900b696335c349b2a195b9b711",
+   "weight": 308531,
+   "vsize": 77133,
+   "varops": 1852984367,
+   "varops_budget": 3082510000,
+   "consensus_error": null,
+   "accepted": true,
+   "reject": null,
+   "network": "regtest",
+   "da_bytes": 110,
+   "height": 131
+  }
+ ],
+ "settlement_proofs": [
+  {
+   "label": "S1 settlement (operator; 2 deposits minted; real proof)",
+   "dir": "settle-3913e4a3b744085a",
+   "assumptions": 0,
+   "cycles_total": 262144,
+   "cycles_user": 114932,
+   "execute_seconds": 0.050546334,
+   "guest": "csv_settle",
+   "identity_sha256_padded_seconds": 5.581299416,
+   "image_id": "2133f742bb37f8a177527aac5033aeb3c423dd3f18f395c8961ad5adb7427f9d",
+   "journal": "1e747b7b88ce0e65892ab99f698d56f3828c6b5ec2688be560096a1eca1ed67e",
+   "lift_join_seconds": 9.775550625,
+   "po2": [
+    18
+   ],
+   "receipt_bincode_bytes": 223206,
+   "resolve_seconds": [],
+   "seal_bytes": 222668,
+   "seal_words": 55667,
+   "segment_proving_seconds": 20.391144292,
+   "segments": 1,
+   "total_seconds": 30.217867875,
+   "wall_seconds": 35.84342098236084,
+   "peak_memory_bytes": 2454440216
+  },
+  {
+   "label": "S2 settlement (operator; 2 nullifiers, bob's burn paid 30k; real proof)",
+   "dir": "settle-597527ffde57359a",
+   "assumptions": 1,
+   "cycles_total": 1048576,
+   "cycles_user": 692488,
+   "execute_seconds": 0.048458667,
+   "guest": "csv_settle",
+   "identity_sha256_padded_seconds": 5.518545958,
+   "image_id": "2133f742bb37f8a177527aac5033aeb3c423dd3f18f395c8961ad5adb7427f9d",
+   "journal": "29561a0ef1002a4e6e59d9f6f3e5c30841c6234015396a9903f62733d5c4f394",
+   "lift_join_seconds": 9.845434417,
+   "po2": [
+    20
+   ],
+   "receipt_bincode_bytes": 223206,
+   "resolve_seconds": [
+    9.941824375
+   ],
+   "seal_bytes": 222668,
+   "seal_words": 55667,
+   "segment_proving_seconds": 86.470134458,
+   "segments": 1,
+   "total_seconds": 106.306503625,
+   "wall_seconds": 111.89104509353638,
+   "peak_memory_bytes": 9795493496
+  },
+  {
+   "label": "aggregation over alice's burn step (V's proof)",
+   "dir": "agg-7b9b5a34fe46adea",
+   "aggregate_succinct_seconds": 24.739683042,
+   "claims": 1,
+   "cycles_user": 10670,
+   "identity_sha256_padded_seconds": 5.538208291,
+   "image_id": "9862e642cac941f0d9923100122f3217cf5e76b05bf761cc982918007df6d55d",
+   "seal_words": 55667,
+   "segments": 1,
+   "wall_seconds": 30.29837703704834,
+   "peak_memory_bytes": 1090684656
+  },
+  {
+   "label": "S3 settlement (settle_any after T_op by a watcher; 2 forced nullifiers, alice's forced burn paid 40k; real proof)",
+   "dir": "settle-ffa5c023ce393469",
+   "assumptions": 0,
+   "cycles_total": 2097152,
+   "cycles_user": 1689132,
+   "execute_seconds": 0.073520292,
+   "guest": "csv_settle",
+   "identity_sha256_padded_seconds": 5.551117958,
+   "image_id": "2133f742bb37f8a177527aac5033aeb3c423dd3f18f395c8961ad5adb7427f9d",
+   "journal": "68da3e2d0fbd695bea6ba1654f636dd5535e10a6a6ce096f5d8dfccc19aecf3a",
+   "lift_join_seconds": 29.723576292,
+   "po2": [
+    20,
+    20
+   ],
+   "receipt_bincode_bytes": 223206,
+   "resolve_seconds": [],
+   "seal_bytes": 222668,
+   "seal_words": 55667,
+   "segment_proving_seconds": 173.07506875,
+   "segments": 2,
+   "total_seconds": 202.87281075,
+   "wall_seconds": 208.4895260334015,
+   "peak_memory_bytes": 9901186608
+  },
+  {
+   "label": "rescue: dave's and bob's burns",
+   "dir": "settle-88d40952d359972d",
+   "assumptions": 2,
+   "cycles_total": 1048576,
+   "cycles_user": 730554,
+   "execute_seconds": 0.049599958,
+   "guest": "csv_settle",
+   "identity_sha256_padded_seconds": 5.568505334,
+   "image_id": "2133f742bb37f8a177527aac5033aeb3c423dd3f18f395c8961ad5adb7427f9d",
+   "journal": "4286731bb7abcf6368c76cf9a6e777605d484a96bfc67943ea7473fae798e0a0",
+   "lift_join_seconds": 9.905601292,
+   "po2": [
+    20
+   ],
+   "receipt_bincode_bytes": 223206,
+   "resolve_seconds": [
+    9.892215542,
+    9.919980792
+   ],
+   "seal_bytes": 222668,
+   "seal_words": 55667,
+   "segment_proving_seconds": 86.242035791,
+   "segments": 1,
+   "total_seconds": 116.010174833,
+   "wall_seconds": 121.62927198410034,
+   "peak_memory_bytes": 9793298064
+  }
+ ],
+ "step_proofs": [
+  {
+   "label": "alice",
+   "assumptions": 0,
+   "cycles_total": 262144,
+   "cycles_user": 137353,
+   "execute_seconds": 0.032040542,
+   "guest": "csv_step",
+   "image_id": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae",
+   "journal": "9b1374b53b302fc84b512e2b4f26098327bded811fe266b47ec39eb089e7352d",
+   "lift_join_seconds": 9.75195975,
+   "po2": [
+    18
+   ],
+   "receipt_bincode_bytes": 223206,
+   "resolve_seconds": [],
+   "seal_bytes": 222668,
+   "segment_proving_seconds": 20.434584792,
+   "segments": 1,
+   "total_seconds": 30.21900325,
+   "peak_memory_bytes": 2456766792
+  },
+  {
+   "label": "alice",
+   "assumptions": 1,
+   "cycles_total": 262144,
+   "cycles_user": 128424,
+   "execute_seconds": 0.0300095,
+   "guest": "csv_step",
+   "image_id": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae",
+   "journal": "6aeeeacb8d6afb1c92ffa5d3fc0d59a9b27659bf2b238427e020b47e5b8f550c",
+   "lift_join_seconds": 9.771385625,
+   "po2": [
+    18
+   ],
+   "receipt_bincode_bytes": 223206,
+   "resolve_seconds": [
+    10.010661917
+   ],
+   "seal_bytes": 222668,
+   "segment_proving_seconds": 20.325346834,
+   "segments": 1,
+   "total_seconds": 40.137839917,
+   "peak_memory_bytes": 2455374176
+  },
+  {
+   "label": "bob",
+   "assumptions": 0,
+   "cycles_total": 262144,
+   "cycles_user": 137404,
+   "execute_seconds": 0.031200625,
+   "guest": "csv_step",
+   "image_id": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae",
+   "journal": "9d7e6482bd323a9942c94422cb99db13e4402a59f5a34a968a1c731de8c852a3",
+   "lift_join_seconds": 9.851004917000001,
+   "po2": [
+    18
+   ],
+   "receipt_bincode_bytes": 223206,
+   "resolve_seconds": [],
+   "seal_bytes": 222668,
+   "segment_proving_seconds": 20.37385725,
+   "segments": 1,
+   "total_seconds": 30.256485417,
+   "peak_memory_bytes": 2467940632
+  },
+  {
+   "label": "bob",
+   "assumptions": 2,
+   "cycles_total": 524288,
+   "cycles_user": 259312,
+   "execute_seconds": 0.033176833,
+   "guest": "csv_step",
+   "image_id": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae",
+   "journal": "546ce4511e0b3204f245735a162463a5fd528a3f5183ea9803338c694db36b33",
+   "lift_join_seconds": 9.791040458,
+   "po2": [
+    19
+   ],
+   "receipt_bincode_bytes": 223206,
+   "resolve_seconds": [
+    9.890879459,
+    9.927378208
+   ],
+   "seal_bytes": 222668,
+   "segment_proving_seconds": 40.978335458,
+   "segments": 1,
+   "total_seconds": 70.621378083,
+   "peak_memory_bytes": 4928229432
+  },
+  {
+   "label": "carol",
+   "assumptions": 1,
+   "cycles_total": 262144,
+   "cycles_user": 181460,
+   "execute_seconds": 0.031157416,
+   "guest": "csv_step",
+   "image_id": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae",
+   "journal": "53740a9d8d93ceb072b7466303eb4461612b46b889d7435d92613cef31e0cce5",
+   "lift_join_seconds": 9.848426,
+   "po2": [
+    18
+   ],
+   "receipt_bincode_bytes": 223206,
+   "resolve_seconds": [
+    9.912318583
+   ],
+   "seal_bytes": 222668,
+   "segment_proving_seconds": 20.338317917,
+   "segments": 1,
+   "total_seconds": 40.13068575,
+   "peak_memory_bytes": 2471922016
+  },
+  {
+   "label": "dave",
+   "assumptions": 1,
+   "cycles_total": 262144,
+   "cycles_user": 181511,
+   "execute_seconds": 0.030895791,
+   "guest": "csv_step",
+   "image_id": "333c7be51b2a0d3055066a0a9a214c003cc61a8b049f46e19de9658b1d9d08ae",
+   "journal": "9d21e2580670445dca5400db72193b0dce362521e3a3534487b306d92ca96177",
+   "lift_join_seconds": 9.839027416,
+   "po2": [
+    18
+   ],
+   "receipt_bincode_bytes": 223206,
+   "resolve_seconds": [
+    9.905250542
+   ],
+   "seal_bytes": 222668,
+   "segment_proving_seconds": 20.334695583,
+   "segments": 1,
+   "total_seconds": 40.110350542,
+   "peak_memory_bytes": 2464909592
+  }
+ ],
+ "replay_ok": true,
+ "network": "regtest",
+ "prover": {
+  "machine": "Apple M4 Pro, CPU",
+  "rayon_threads": "10"
+ }
+}

@@ -84,15 +84,19 @@ fn prove(settle: bool, path: &str, out: &Path, receipts: &[String]) -> Result<()
         let jd = r.claim.as_value()?.output.as_value()?.as_ref().context("no output")?.journal.digest();
         have.push((jd, r));
     }
-    let mut needed = Vec::new();
     for (image, j) in &cl {
         ensure!(*image == step_id(), "an assumption under another image");
         let jd = j.to_vec().digest();
-        let r = have.iter().find(|(hj, _)| *hj == jd).with_context(|| format!("no receipt with journal {}", hex::encode(j)))?;
-        needed.push(r.1.clone());
+        ensure!(have.iter().any(|(hj, _)| *hj == jd), "no receipt with journal {}", hex::encode(j));
     }
     let t = Instant::now();
     let session = session(settle, &input, &cl)?;
+    // resolve takes the head of the claim's assumption list, which is the session's order (not the guest's call order)
+    let mut needed = Vec::new();
+    for (a, _) in &session.assumptions {
+        let r = have.iter().find(|(_, r)| r.claim.digest() == a.claim).context("no receipt for an assumption")?;
+        needed.push(r.1.clone());
+    }
     let execute_s = t.elapsed().as_secs_f64();
     let journal = session.journal.as_ref().context("no journal")?.bytes.clone();
     let ctx = VerifierContext::default();

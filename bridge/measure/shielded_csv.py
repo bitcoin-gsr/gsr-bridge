@@ -7,8 +7,8 @@
   the fixed cost and the cost of each.
 * On-chain bytes: DA per payment and per burn, the request record, the genesis blob; payments per 4 MWU block.
 * With --prove NAME=BINARY (repeatable, e.g. cpu=zkproof/target/release/csv-host and metal=<csv-host built against
-  branch metal's prover>): the wall time and peak memory of three proofs, a step from a mint, a payment step that
-  verifies that step's receipt, and a settlement of 16 nullifiers.
+  branch metal's prover>): the wall time and peak memory of a step from a mint, a payment step (a state and a
+  received coin, so two receipts to resolve) and a settlement of 16 nullifiers.
 * The proofs of the regtest lifecycle (measurements/shielded_csv_regtest.json), when it has run.
 
   RAYON_NUM_THREADS=10 python3 bridge/measure/shielded_csv.py [--prove NAME=BINARY]...
@@ -163,10 +163,12 @@ def proofs(r, hosts):
     for name, host in hosts:
         d = TMP / name
         a = prove(host, "step", r.inputs["new account from 1 mint; 1 coin out and a fee"], d / "a")
+        a2 = prove(host, "step", r.inputs["new account from 1 mint; 1 coin out"], d / "a2")
+        # bob's payment spends his state (from a2) and alice's coin (from a)
         b = prove(host, "step", r.inputs["state and 1 received coin (a payment); 1 coin out and a fee"], d / "b",
-                  [d / "a/receipt.bin"])
+                  [d / "a/receipt.bin", d / "a2/receipt.bin"])
         s = prove(host, "settle", r.inputs["16 nullifiers"], d / "s")
-        out[name] = {"step from 1 mint": a, "payment step (1 assumption)": b, "settlement of 16 nullifiers": s,
+        out[name] = {"step from 1 mint": a, "payment step (2 assumptions)": b, "settlement of 16 nullifiers": s,
                      "rayon_threads": os.environ.get("RAYON_NUM_THREADS", "all")}
         for k, v in list(out[name].items())[:3]:
             print(f"{name:6} {k:30} {v['wall_s']:>7} s  {v['peak_memory_bytes'] / 2**30:5.1f} GiB", flush=True)
