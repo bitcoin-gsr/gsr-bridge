@@ -6,6 +6,7 @@ license = "MIT"
 
 [dependencies]
 bridge-core = { path = "../core" }
+csv-core = { path = "../csv" }
 bridge-methods = { path = "../methods" }
 risc0-zkvm = { path = "../../../../risc0-stock/risc0/zkvm", features = ["prove", "unstable"] }
 anyhow = "1.0"
@@ -18,6 +19,10 @@ serde_json = "1.0"
 [[bin]]
 name = "csv-spike"
 path = "src/bin/csv_spike.rs"
+
+[[bin]]
+name = "csv-host"
+path = "src/bin/csv_host.rs"
 
 [[bin]]
 name = "bridge-host"
