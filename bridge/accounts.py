@@ -487,6 +487,12 @@ def leaves_blob(tree, idxs=None):
     return out
 
 
+def genesis_blob(tree):
+    """The genesis DA: every initial leaf (none below dust)."""
+    assert all(v[1] == 0 or v[1] >= DUST for v in tree.leaves.values()), "dust leaf in genesis"
+    return leaves_blob(tree)
+
+
 def apply_leaves(t, da):
     """Apply a DA blob to t: per changed leaf, ascending, varint(index delta) ‖ varint(nonce delta << 1 | new) ‖
     key if new ‖ varint(balance). A leaf that is not new keeps its key."""

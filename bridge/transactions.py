@@ -165,14 +165,13 @@ class Bridge:
     def genesis(self, creator, tree, height=0, feerate=1.0):
         """creator: Wallet whose first coin is the genesis outpoint. Head value = tree.total().
         T_op and T_freeze are relative to the head's confirmation (CSV), so they count from genesis."""
-        assert all(v[1] == 0 or v[1] >= peg.DUST for v in tree.leaves.values()), "dust leaf in genesis"
         gen = creator.take(tree.total() + 5000)
         self.config = covenants.make_config(gen.txid, gen.vout, self.op_pk, self.T_op, self.T_freeze, self.K, self.D)
         self.bid = sha(self.config)
         st = covenants.head_state(self.bid, tree.root()[0], 0)
         info = covenants.head_info(st)
         # the initial leaves are published in the genesis transaction (OP_RETURN), so the whole history is on chain
-        self.genesis_da = accounts.leaves_blob(tree)
+        self.genesis_da = covenants.MODULE.genesis_blob(tree)
         opret = bytes([0x6a]) + (bytes([0x4c, len(self.genesis_da)]) if len(self.genesis_da) < 256 else
                                  bytes([0x4d]) + len(self.genesis_da).to_bytes(2, "little")) + self.genesis_da
         tx = mk([(gen, 0xffffffff)], [(tree.total(), info.scriptPubKey), (0, opret), (0, creator.spk)])
@@ -204,7 +203,10 @@ class Bridge:
         t = self.head.tree
         if idx is None:
             idx = t.by_pk[l2_pk] if l2_pk in t.by_pk and t.by_pk[l2_pk] in t.leaves else 0xffffffff
-        req = peg.make_request(self.bid, l2_sk, l2_pk, amount, nonce, dest, idx)
+        return self.request_raw_tx(user, peg.make_request(self.bid, l2_sk, l2_pk, amount, nonce, dest, idx), bond, feerate)
+
+    def request_raw_tx(self, user, req, bond, feerate=1.0):
+        """A request UTXO for a record the module built (REQ_LEN bytes)."""
         coin = user.take(bond + 2000)
         tx = mk([(coin, 0xffffffff)], [(bond, covenants.req_spk(req)), (0, user.spk)])
         spent = [coin.txout()]
@@ -299,8 +301,8 @@ class Bridge:
         """Head input nSequence = T_freeze (CSV: T_freeze blocks since the last settlement)."""
         h = self.head
         sponsor = sponsor_wallet.take(5_000)
-        fst = accounts.fstate(self.bid, h.tree.root()[0], self.D)
-        f = accounts.f_spk(self.bid, h.tree.root()[0], self.D)
+        fst = covenants.MODULE.fstate(self.bid, h.tree.root()[0], self.D)
+        f = covenants.MODULE.f_spk(self.bid, h.tree.root()[0], self.D)
         hs = self.T_freeze if head_nseq is None else head_nseq
         tx = mk([(h.utxo, hs), (sponsor, NONFINAL)], [(h.utxo.value, f), (0, sponsor_wallet.spk)], locktime=height)
         spent = [h.utxo.txout(), sponsor.txout()]
@@ -314,8 +316,8 @@ class Bridge:
     def freeze_request_tx(self, req_utxo, req, sponsor_wallet, age, feerate=1.0, version=2):
         h = self.head
         sponsor = sponsor_wallet.take(5_000)
-        fst = accounts.fstate(self.bid, h.tree.root()[0], self.D)
-        f = accounts.f_spk(self.bid, h.tree.root()[0], self.D)
+        fst = covenants.MODULE.fstate(self.bid, h.tree.root()[0], self.D)
+        f = covenants.MODULE.f_spk(self.bid, h.tree.root()[0], self.D)
         # out1 returns the request UTXO to the request's destination (round-2 review H-1)
         tx = mk([(h.utxo, 0xffffffff), (req_utxo, age), (sponsor, 0xffffffff)],
                 [(h.utxo.value, f), (req_utxo.value, req[77:77 + req[76]]), (0, sponsor_wallet.spk)],
@@ -333,7 +335,7 @@ class Bridge:
 
 
 # ---------------------------------------------------------------------------
-# Frozen pool: transactions of the account-rollup module (its F leaves are in accounts.py)
+# Frozen pool: `rescue` (the framework's, any module) and the account-rollup module's exit and split (accounts.py)
 @dataclass
 class FrozenPool:
     bid: bytes
@@ -400,7 +402,7 @@ def split_tx(fz, lvl, i, sponsor_wallet, feerate=1.0):
 
 def rescue_tx(fz, tr, sponsor_wallet, feerate=1.0, proof=None, cert=None, config=None):
     """Rescue (Q11, SPEC §7.4): a batch settled on the whole-tree frozen output by anyone with a proof. tr: the
-    program run on fz.tree with seq = 0xffffffff (ledger.run_program(bid, fz.tree, F's value, RESCUE_SEQ, batch)).
+    program run on fz.tree with seq = 0xffffffff (the module's run_program(bid, fz.tree, F's value, RESCUE_SEQ, batch)).
     Outputs: F' with the remaining value (if any), the payouts, the sponsor's change. proof: the verifier's items
     (default: the stand-in, the oracle's signature over pi).
     cert: (V, G_v, vout, prover_pk) to rescue with a certificate of the shared verifier instead (`rescue_shared`,
@@ -408,11 +410,11 @@ def rescue_tx(fz, tr, sponsor_wallet, feerate=1.0, proof=None, cert=None, config
     D = fz.tree.D
     u = fz.utxos[(D, 0)]
     node = fz.tree.root()[0]
-    fst = accounts.fstate(fz.bid, node, D)
-    info = accounts.f_info(fz.bid, node, D)
+    fst = covenants.MODULE.fstate(fz.bid, node, D)
+    info = covenants.MODULE.f_info(fz.bid, node, D)
     proof = [] if cert else [peg.prove(peg.pi_of(fz.bid, tr.th()))] if proof is None else proof
     sponsor = sponsor_wallet.take(20_000)
-    outs = ([(tr.new_value, accounts.f_spk(fz.bid, tr.new_root, D))] if tr.new_value else []) + tr.payouts
+    outs = ([(tr.new_value, covenants.MODULE.f_spk(fz.bid, tr.new_root, D))] if tr.new_value else []) + tr.payouts
     ins = [(u, NONFINAL)] + ([(utxo_of(cert[0], cert[2]), NONFINAL)] if cert else []) + [(sponsor, NONFINAL)]
     tx = mk(ins, [*outs, (0, sponsor_wallet.spk)])
     spent = [x.txout() for x, _ in ins]

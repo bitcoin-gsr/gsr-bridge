@@ -1,7 +1,8 @@
 """gsr-bridge/v1 framework covenants (reference for SPEC.md): config and head, lineage, deposits, forced requests,
 the settlement leaves (verifier bound to pi), the freezes and the frozen pool's `rescue` leaf. They know the side
 system only through MODULE: its frozen-output root F_ROOT (set_framework_leaves adds `rescue` to its leaves), fstate's
-length and the module byte of the config (C_D). The account rollup (accounts.py) is the module of this code version.
+length, the request length and the module byte of the config (C_D). The account rollup (accounts.py) is the default
+module; use_module switches to another (notes.py).
 
 Script helpers are in covlib.py; every leaf is Tapleaf 0xc2 on gsr-net (OP_TX = 0xbf).
 """
@@ -774,6 +775,15 @@ def use_verifier(vscript=None, image_id=bytes(32)):
 
 
 use_verifier()
+
+
+def use_module(module):
+    """Switch the side system (one per code version; the tests and measurements build each): its request length,
+    fstate and frozen-pool leaves. Every leaf is rebuilt around the current verifier."""
+    global MODULE, REQ_LEN, REQ_REFUND
+    MODULE, REQ_LEN = module, module.REQ_LEN
+    REQ_REFUND = build_req_refund()
+    return use_verifier(*_VERIFIER)
 
 
 def dep_spk(dep):

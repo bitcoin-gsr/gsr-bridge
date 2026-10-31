@@ -24,6 +24,30 @@ own. Numbers are estimates unless marked *measured*.
   the frozen pool, which pay signed withdrawals out of the side system's state. It costs the verifier once per
   batch and 175 WU per exit (*measured* with the stand-in), against 2,753 WU per Script exit.
 
+## Module interface
+
+`covenants.use_module(module)` switches the side system and rebuilds every leaf around the current verifier
+(`use_verifier(vscript, image_id)`, with the module guest's image). The account rollup (`accounts.py`) is the default.
+A module provides:
+
+| Name | What the framework does with it |
+|---|---|
+| `REQ_LEN` | Length of a forced request record. The settle leaves, `with_head`, `freeze_request` and `refund` check it |
+| `FSTATE_LEN`, `fstate(bid, root, D)` | The frozen output's state. The freezes build exactly `bid ‖ root ‖ module byte` (65 B); `rescue` reads the root at `[32:64]` and carries `[64:]` into F' |
+| `f_spk`, `f_info`, `F_ROOT`, `set_framework_leaves(extra)` | F's scriptPubKey and leaves; the framework adds `rescue` and `rescue_shared` |
+| `genesis_blob(tree)` | The genesis DA, published in the genesis transaction |
+| `TREE_DMAX` | Upper bound of the config's module byte (`C_D`) |
+
+Fixed by the framework, whatever the module:
+- **Config** (177 B, `bid = H(config)`): genesis outpoint ‖ operator key ‖ T_op ‖ T_freeze ‖ K ‖ module byte ‖
+  `DEP_ROOT` ‖ `REQ_ROOT` ‖ `CERT_ROOT`. **Head state**: `bid ‖ root(32) ‖ seq u32`; the root is opaque to Script.
+- **Deposit record** (100 B): `bid ‖ recipient(32, the module's) ‖ refund_pk ‖ R u32`.
+- **Request record**: `req[0:32] = bid`; `req[32:64]` is the refund key (`refund` after 2K); `req[76]` is
+  `dest_len ≤ 34` and `req[77:77 + dest_len]` the destination that `freeze_request` returns the bond to. The rest is
+  the module's. The program must honour or deterministically reject every request a settlement spends.
+- **The guest's journal** is `pi = H(bid ‖ H(T_rest))` (SPEC §4.6); a rescue has `seq = ffffffff` and empty
+  deposit and request hashes. Payouts must be standard and at least 330 sat.
+
 ## Side systems
 
 | Module | On-chain WU per payment | What users carry | Exit after a freeze |
