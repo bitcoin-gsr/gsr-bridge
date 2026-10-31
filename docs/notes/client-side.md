@@ -66,10 +66,10 @@ Fixed by the framework, whatever the module:
 - **The fixed cost matters for small batches.** At about 11 WU per payment the verifier (306,639 WU) is 77% of a
   400 kWU settlement, but 8% of a block-sized one; 400 kWU is policy, and a 3.68 MB-DA settlement passes consensus
   (*measured*). Q13–Q15 address the fixed cost.
-- **Proving is the limit.** A transfer is 54k cycles (468k before the batch signature check, 296k before the
-  level-by-level tree root and the lift_x hints), 2.1 s on an M4 Pro with Metal, so a block-sized settlement
-  (≈ 329,000 transfers) every block needs about 1,140 of them (*measured* cycles, derived machines). Point
-  additions of the batch check are now the largest part (≈ 33%), then copies (23%) and the tree (13%).
+- **Proving is the limit.** A transfer is 32k cycles (54k before the copy-free MSM, 468k before the batch signature
+  check), 1.2 s on an M4 Pro with Metal, so a block-sized settlement (≈ 329,000 transfers) every block needs about
+  670 of them (*measured* cycles, derived machines). Point additions of the batch check are the largest part (35%,
+  RISC Zero's accelerated add), then SHA-256 compressions (13%), copies and paging (11% each).
 
 ## Build order
 

@@ -190,7 +190,8 @@ and the refresh commit with this section. Branch `privacy` (from `scale`): the n
 **Open, in order of value.**
 1. The lifecycle with real proofs of the current guest, rescues included (section 10 ran them with the stand-in).
 2. Notes v2: user-proven join-splits, so the operator sees no openings.
-3. A prover-side cut: GLV for the signature MSM, or a cheaper hash in the guest.
+3. A prover-side cut: GLV for the signature MSM, or a cheaper hash in the guest. Section 11 removed the copies
+   instead (−41%) and estimates GLV as a wash.
 4. The Intmax2-style module's balance-proof spec.
 5. Rebuilding `scalability.py` on the Q12 guest.
 
@@ -212,3 +213,54 @@ rescues before its Script exits (`measurements/live_regtest.json`, `A_rescue`):
 - **Real proofs.** `zkproof/regtest_all_runs.py` turns the rescues off (`live_runs.RESCUE = False`): the stand-in
   proofs would not pass its real verifier leaves. Rescuing with real proofs needs the rescue batch proven and, for
   `rescue_shared`, an aggregation receipt; that is item 1 above.
+
+## 11. After the run: guest cycles, second pass
+
+Asked for after the run: cut the proving cost per transfer, which bounds every module. Same method as section 1:
+profile, remove the top item, measure on the same inputs (`bridge/measure/guest_cycles.py`, stage `copy-free`).
+
+| Per transfer | m = 16 | m = 256 | m = 1,024 |
+|---|---:|---:|---:|
+| Before (`hints`, `afa39808`) | 108,163 | 61,384 | 54,166 |
+| After (`copy-free`, `39e4ff42`) | 59,170 | 35,109 | 31,894 |
+
+−41% at 1,024 transfers. The empty batch went from 49,218 to 35,918 cycles.
+
+- **The batch check's MSM without point copies** (54,166 → 43,510).
+  - memcpy was 25% of the guest at 1,024 transfers, mostly 68-byte copies around RISC Zero's affine additions.
+  - An addition now writes into the other of two slots (`Acc`). A bucket's first point stays an index into the point
+    table, so no point is copied.
+  - Signed digits halve the buckets, using a table of negated points. The G term takes the negated scalar, so no R or
+    P is negated.
+  - Lifted points go straight into RISC Zero's representation. The curve equation is checked with the accelerated
+    field multiplication instead of a k256 encoding round trip.
+- **The tree** (→ 35,825).
+  - Leaf and node hashes call the SHA-256 compression function on a word-aligned buffer, with the padding written in
+    place. This skips the digest wrapper and the copy RISC Zero's accelerator makes of unaligned blocks.
+  - The witness fixes the set of touched leaves, so a sorted vector with binary search replaces the `BTreeMap`.
+  - Each tree level is written over the one below it, and parsing reserves its vectors.
+- **The signature hashes and term order** (→ 31,894).
+  - The BIP 340 challenge starts from the tag's midstate. It, the transfer message and the batch coefficients use the
+    aligned compression too.
+  - The terms are ordered by scalar length with a counting sort, so the upper windows skip the 128-bit R terms. A
+    comparison sort cost 4% by itself.
+- **Checks.**
+  - The difftest passes 62/62: on every valid batch the guest's journal is byte-equal to the native pi, and the guest
+    rejects every invalid, dishonest or wrong-hint input.
+  - The journals of the measurement batches are unchanged, so every digest is the same.
+  - `test_offline` reports ALL OK.
+  - A new unit test (`cargo test -p bridge-core`) checks the signed-digit MSM against k256 for 11 sizes, which give
+    windows of 2 to 9 bits. Its scalars include n − 1 (a carry through every window), digits of exactly 2^(c−1), zero
+    and 128-bit values.
+- **Not done** (estimates):
+  - GLV would save about 10% of the point additions at 1,024 transfers, but decomposing each key's scalar in the guest
+    costs about as much.
+  - Negating points on the fly would halve the point table, but costs more than the paging it saves.
+- **What is left** (profile at 1,024 transfers):
+  - point additions 35%: RISC Zero's accelerated add at about 185 cycles, ≈ 58 per transfer;
+  - SHA-256 compressions 13%: ≈ 40 per transfer, mostly the old and new root;
+  - copies 11%;
+  - paging 11%.
+- **Derived:**
+  - 1.2 Metal-seconds per transfer on an M4 Pro instead of 2.1, so one machine proves ≈ 70,000 transfers a day.
+  - A block-filling settlement every block needs ≈ 670 M4 Pros instead of ≈ 1,140.

@@ -18,17 +18,19 @@ gsr consensus code (3.68 MB of data, 154M of a 36.8B varops budget; 3.99 MWU wit
 
 | Per block, one settlement | Data WU per transfer | Transfers | TPS | M4 Pros to prove it (Metal) |
 |---|---:|---:|---:|---:|
-| Transfers between existing accounts | 11.2 | ≈ 329,000 | ≈ 549 | ≈ 1,140 |
-| Transfers to a new account | 43.1 | ≈ 85,400 | ≈ 142 | ≈ 350 |
+| Transfers between existing accounts | 11.2 | ≈ 329,000 | ≈ 549 | ≈ 670 |
+| Transfers to a new account | 43.1 | ≈ 85,400 | ≈ 142 | ≈ 210 |
 | Before Q5 (48 B per changed account) | 98 | ≈ 37,600 | ≈ 63 | |
 | Bitcoin L1 payments | 616 | 6,493 | 10.8 | |
 
-- **Measured:** 5.6 B of on-chain data per changed existing account and 37 B per new one, at 1 WU per byte; 54k guest
-  cycles per transfer in a batch of 1,024 (468k before the batch signature check, 296k before the level-by-level
-  tree root and the lift_x hints), independent of the number of accounts (Q12). See
+- **Measured:**
+  - On-chain data: 5.6 B per changed existing account and 37 B per new one, at 1 WU per byte.
+  - Guest cycles per transfer in a batch of 1,024: 32k, independent of the number of accounts (Q12). Before, they were
+    54k without the copy-free MSM, 296k without the level-by-level tree root and the lift_x hints, and 468k without
+    the batch signature check. See
   `measurements/compact_rollup.json` and `measurements/guest_cycles.json`.
-- **Derived:** transfers per block, TPS and machines. Proving is the bound: about 2.1 s per transfer on an M4 Pro with
-  Metal, so one machine proves about 41,500 transfers a day.
+- **Derived:** transfers per block, TPS and machines. Proving is the bound: about 1.2 s per transfer on an M4 Pro with
+  Metal, so one machine proves about 70,500 transfers a day.
 - **Under the 400 kWU policy limit:** 8,066 transfers per block (13 TPS).
 - **Exits scale with a prover.** After a freeze, anyone with a proof can settle a batch of signed withdrawals on the
   frozen pool (`rescue`, SPEC §7.4): 175 WU per exit, so 1M accounts leave in ≈ 48 blocks. Without a prover each

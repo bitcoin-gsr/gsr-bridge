@@ -60,9 +60,9 @@ Only the gsr-net run keeps the stand-in: a real settlement does not fit gsr-net'
 
 | | Result |
 |---|---|
-| Differential test (`difftest.py`, native run vs guest executor) | **55/55 pass** (branch `scale`):<br>• 35 recorded and synthetic batches: for a valid one the guest's journal equals the native pi; an invalid one both reject, with the same reason (6 of them against the batch signature check: one bad signature among 12, two swapped, s = n, r = 0, r = p, a bad withdrawal signature);<br>• 10 witnesses only a dishonest prover could give: both reject;<br>• 8 sets of lift_x hints for a valid batch: the honest ones and a surplus one pass; odd y for R or P, y off the curve, two swapped, one missing or none make the guest reject;<br>• 2 witnesses both accept but that change `old_root`, so the settle leaf refuses them. |
-| Guest cycles | 2.5 M (3 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests (7.5 M before the batch signature check); 3.1 M (4 segments) for 70 withdrawals (20.6 M). A transfer between distinct accounts of a 16,000-account tree: 108k in a batch of 16, 54k in a batch of 1,024 (459k and 468k before the batch check; `measure/guest_cycles.py` has every stage). A request's signature is still checked alone, ≈ 0.28 M. |
-| Image ID | `afa398087f61f5f4641858eddd130de194ecdca597742ce85d6af3e583dd2e04` on branch `scale` (level-by-level tree root, lift_x hints, in-place MSM); before it, `c4124b5e…af0d` (batch signature check), `55377c4d…0063` (Q5: diff-encoded DA) and `d61af668…768b` (Q12: the input is the touched part of the tree). On `main`: `2f5b61b0…6886` (D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
+| Differential test (`difftest.py`, native run vs guest executor) | **62/62 pass** (branch `scale`):<br>• 42 recorded and synthetic batches: for a valid one the guest's journal equals the native pi; an invalid one both reject, with the same reason (6 of them against the batch signature check: one bad signature among 12, two swapped, s = n, r = 0, r = p, a bad withdrawal signature);<br>• 10 witnesses only a dishonest prover could give: both reject;<br>• 8 sets of lift_x hints for a valid batch: the honest ones and a surplus one pass; odd y for R or P, y off the curve, two swapped, one missing or none make the guest reject;<br>• 2 witnesses both accept but that change `old_root`, so the settle leaf refuses them. |
+| Guest cycles | 1.75 M (2 segments) for 12 deposits, 5 transfers, 17 withdrawals and 5 requests (7.5 M before the batch signature check); 1.77 M (2 segments) for 70 withdrawals (20.6 M). A transfer between distinct accounts of a 16,000-account tree: 59k in a batch of 16, 32k in a batch of 1,024 (459k and 468k before the batch check; `measure/guest_cycles.py` has every stage). A request's signature is still checked alone, ≈ 0.28 M. |
+| Image ID | `39e4ff42f8a5a72c14003a7a983eab5317da97e9a2470f28af3e5f39d5e00df5` on branch `scale` (MSM without point copies, hashes on the compression function); before it, `afa39808…2e04` (level-by-level tree root, lift_x hints, in-place MSM), `c4124b5e…af0d` (batch signature check), `55377c4d…0063` (Q5: diff-encoded DA) and `d61af668…768b` (Q12: the input is the touched part of the tree). On `main`: `2f5b61b0…6886` (D-3: one batch per proof, journal = pi). The proofs above were made under `812d9580…0401`; in between, `54b76fb4…a84a` (D-33); before, `1c456dc1…924b` |
 | Old root (`verifier_leaf.py old-root` → `measurements/zkproof_old_root_check.json`) | The first run's receipt (2026-10-20, root `5edc9538`, kept in `fixtures/receipt-5edc9538/`), each verifier alone in a leaf: it passes the old verifier (control: 1,851,205,189 varops) and fails both the same verifier with only the root changed and the current one, at the output-globals check early in the verifier (`OP_VERIFY`). |
 
 ## How the proof is bound to the settlement
@@ -173,8 +173,16 @@ itself.
 point the batch check lifts (each signature's R, each key's P at first use) as a second input frame. The guest checks
 y < p, y even and y² = x³ + 7 instead of taking a square root. x has exactly one such y, so a wrong hint can only make
 the guest reject. With the level-by-level tree root (`AccountTree::root` hashes the touched part once) and in-place
-point additions, a transfer costs 54k cycles in a batch of 1,024 instead of 296k
+point additions, a transfer cost 54k cycles in a batch of 1,024 instead of 296k
 (`docs/notes/decisions-autonomous-run.md`, section 1).
+
+**No copies.** Section 11 of the same note brings it to 32k.
+- The MSM's additions alternate between two slots, and a bucket's first point stays an index, so no 68-byte point is
+  copied.
+- Digits are signed, and the G term carries the negated scalar.
+- The tree and signature hashes call the SHA-256 compression function on word-aligned buffers.
+- The touched leaves are a sorted vector.
+- `cargo test -p bridge-core` checks the MSM against k256.
 
 ## What remains
 

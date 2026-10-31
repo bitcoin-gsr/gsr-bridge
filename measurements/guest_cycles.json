@@ -4,19 +4,22 @@
   "before-batch",
   "batch-check",
   "lazy-root",
-  "hints"
+  "hints",
+  "copy-free"
  ],
  "image_ids": {
   "before-batch": "55377c4d9056f7489a2eaadc96d2db0af270f5edd48b8852cc748f0f93330063",
   "batch-check": "c4124b5e400ea080f8ab74cfa5f08f32b1ca3de69e459e510c1046f6364eaf0d",
   "lazy-root": "51c86a9f73f3345776901d1685176ba1960350e144a38e8fe6ed5468f597afe8",
-  "hints": "afa398087f61f5f4641858eddd130de194ecdca597742ce85d6af3e583dd2e04"
+  "hints": "afa398087f61f5f4641858eddd130de194ecdca597742ce85d6af3e583dd2e04",
+  "copy-free": "39e4ff42f8a5a72c14003a7a983eab5317da97e9a2470f28af3e5f39d5e00df5"
  },
  "empty_batch": {
   "before-batch": 52949,
   "batch-check": 51302,
   "lazy-root": 49060,
-  "hints": 49218
+  "hints": 49218,
+  "copy-free": 35918
  },
  "by_batch_size": [
   {
@@ -36,6 +39,10 @@
    "hints": {
     "cycles": 1779832,
     "per_transfer": 108163
+   },
+   "copy-free": {
+    "cycles": 982645,
+    "per_transfer": 59170
    }
   },
   {
@@ -55,6 +62,10 @@
    "hints": {
     "cycles": 4856042,
     "per_transfer": 75107
+   },
+   "copy-free": {
+    "cycles": 2803185,
+    "per_transfer": 43239
    }
   },
   {
@@ -74,6 +85,10 @@
    "hints": {
     "cycles": 15763561,
     "per_transfer": 61384
+   },
+   "copy-free": {
+    "cycles": 9023915,
+    "per_transfer": 35109
    }
   },
   {
@@ -93,6 +108,10 @@
    "hints": {
     "cycles": 55515685,
     "per_transfer": 54166
+   },
+   "copy-free": {
+    "cycles": 32695224,
+    "per_transfer": 31894
    }
   }
  ],
@@ -146,6 +165,59 @@
    "<alloc::collections::btree::map::BTreeMap<u32, bridge_core::Leaf>>": {
     "flat": 261227,
     "cum": 447652
+   }
+  }
+ },
+ "profile_copy-free_256_transfers": {
+  "total_cycles": 9800624,
+  "top": {
+   "<bridge_core::ec::Pt>": {
+    "flat": 3478953,
+    "cum": 3730739
+   },
+   "bridge_core": {
+    "flat": 1795250,
+    "cum": 7105329
+   },
+   "sha2::sha256": {
+    "flat": 1178779,
+    "cum": 1199373
+   },
+   "memcpy": {
+    "flat": 835677,
+    "cum": 988560
+   },
+   "[PageIn]": {
+    "flat": 545336,
+    "cum": 545336
+   },
+   "<bridge_core::AccountTree>": {
+    "flat": 398268,
+    "cum": 1616868
+   },
+   "bridge_transition": {
+    "flat": 285477,
+    "cum": 9783700
+   },
+   "[PageOut]": {
+    "flat": 231401,
+    "cum": 231401
+   },
+   "memcmp": {
+    "flat": 190405,
+    "cum": 199339
+   },
+   "<bridge_core::Lift>": {
+    "flat": 182272,
+    "cum": 353570
+   },
+   "risc0_bigint2::field": {
+    "flat": 147456,
+    "cum": 152451
+   },
+   "compiler_builtins::mem": {
+    "flat": 131489,
+    "cum": 173881
    }
   }
  }

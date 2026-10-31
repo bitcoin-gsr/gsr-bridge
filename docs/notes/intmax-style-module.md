@@ -10,7 +10,7 @@ Numbers are estimates unless marked *measured*.
 | | Compact rollup (built) | Intmax2 style |
 |---|---|---|
 | On chain per payment | 5.6 B per changed account, so 11.2 B per transfer (*measured*) | ≈ 3 B per sender (an ID gap), whatever the number of recipients, plus 32 B per block |
-| Operator's proof per payment | 54k cycles: one signature in the batch check, two tree updates (*measured*) | ≈ 25k cycles: one signature in the batch check, no balance tree |
+| Operator's proof per payment | 32k cycles: one signature in the batch check, two tree updates (*measured*) | ≈ 25k cycles: one signature in the batch check, no balance tree |
 | Users | hold keys | hold their balance proof and every incoming payment's data; prove each update |
 | State reconstructible from the chain | yes (DA replay) | no: only the senders and roots are public |
 | Exit after a freeze | Script exit or `rescue` | `rescue` only, with the user's own balance proof |
@@ -50,7 +50,8 @@ Numbers are estimates unless marked *measured*.
 - A block-filling settlement with the verifier shared (Q13, ≈ 16 kWU) carries ≈ (4 MWU − 26 kWU) / 3 WU ≈ 1.3M
   senders per block; each sender may pay many recipients.
 - Operator proving at ≈ 25k cycles per sender is ≈ 1 Metal-second per sender (the guest's measured 0.92M cycles per
-  35.4 s segment), about half of the compact rollup's 2.1 s per transfer.
+  35.4 s segment), against the compact rollup's 1.2 s per transfer. The estimate predates the copy-free MSM, which
+  would lower it too.
 - Each recipient proves one balance-proof update per incoming payment: a recursion step plus a few Merkle paths,
   seconds to tens of seconds on a laptop with RISC Zero (not measured here), and a zero-knowledge receipt if the
   proof leaves the device.

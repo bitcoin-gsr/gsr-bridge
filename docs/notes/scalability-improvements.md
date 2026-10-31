@@ -8,9 +8,9 @@ What branch `scale` changed against `main`, the simple showcase bridge, and what
 
 | | `main` | `scale` | Label |
 |---|---|---|---|
-| Guest cost per account in the tree | 54,300 cycles; an empty batch at 1M accounts ≈ 579 Metal-hours | 0; an empty batch is 51k cycles at 1k, 16k or 100k accounts | measured |
-| Transfer to a new account (16k accounts) | 4.2M cycles | 64.6k cycles | measured |
-| Transfer between distinct accounts, batch of 1,024 | 468k cycles | 54k cycles | measured, same inputs |
+| Guest cost per account in the tree | 54,300 cycles; an empty batch at 1M accounts ≈ 579 Metal-hours | 0; an empty batch is 36k cycles at 1k, 16k or 100k accounts | measured |
+| Transfer to a new account (16k accounts) | 4.2M cycles | 38.2k cycles | measured |
+| Transfer between distinct accounts, batch of 1,024 | 468k cycles | 32k cycles | measured, same inputs |
 | On-chain data per changed account | 48 B | 5.6 B existing, 37 B new | measured |
 | Transfers per 400 kWU settlement | 920 | 8,066 | derived |
 | Transfers per block, one settlement filling the block | ≈ 37,600 (data only; the whole-tree guest could not prove them) | ≈ 329,000 (≈ 549 TPS, 12 WU per transfer all-in) | derived |
@@ -56,29 +56,35 @@ A base-layer payment is 616 WU; L1 carries 6,493 per block (10.8 TPS).
     spam costs ≈ 3.7 BTC of bonds instead of 0.46. One V also covers consecutive settlements of one bridge (Q14).
 13. **Rescue with a certificate** (`rescue_shared`, SPEC §7.4). A lone leaver rescues with a share of V instead of
     a whole verifier: ≈ 13 kWU instead of ≈ 308 kWU; one V covers successive rescues of one pool.
+14. **Guest cycles, second pass** (`docs/notes/decisions-autonomous-run.md`, section 11). The batch check's MSM copies
+    no points (two slots per sum, signed digits). The tree and signature hashes call the SHA-256 compression function
+    on aligned buffers, and the touched leaves are a sorted vector. 54k → 32k cycles per transfer.
 
 ## Provers scale with the load
 
-A transfer costs 2.1 s on an M4 Pro with Metal, so one machine proves about 41,500 transfers a day (derived). The
+A transfer costs 1.2 s on an M4 Pro with Metal, so one machine proves about 70,500 transfers a day (derived). The
 number of provers follows the sustained transfer rate, not the number of accounts or the block size:
 
 | Sustained load | M4 Pros (Metal) |
 |---|---:|
-| 100,000 transfers a day | ≈ 3 |
+| 100,000 transfers a day | ≈ 2 |
 | 1 TPS (86,400 a day) | ≈ 2 |
-| About today's L1 volume, 500,000 a day (estimated volume) | ≈ 12 |
-| L1 parity, 10.8 TPS | ≈ 23 |
-| 100 TPS | ≈ 210 |
-| One bridge filling every block, 549 TPS | ≈ 1,140 |
+| About today's L1 volume, 500,000 a day (estimated volume) | ≈ 7 |
+| L1 parity, 10.8 TPS | ≈ 13 |
+| 100 TPS | ≈ 122 |
+| One bridge filling every block, 549 TPS | ≈ 670 |
 
 - **Cadence does not change the compute.** A daily settlement spreads the same proving over the day; it smooths
   peaks, it does not save machines.
-- **Hardware cost per transfer** is about $0.00003 (estimated: a $1,400 Mac mini over three years), small next to
+- **Hardware cost per transfer** is about $0.00002 (estimated: a $1,400 Mac mini over three years), small next to
   an L1 fee. The machine count is a question of scale of operation, not of cost per payment.
-- **The number can still fall.** In the guest, point additions of the batch check are 33% of the cycles and copies
-  23% (profile at 256 transfers); GLV and a copy-free point addition might give another 1.3× (estimated). NVIDIA
-  GPUs with RISC Zero's CUDA prover, or a proving market, are several times faster per machine (estimated, not
-  measured).
+- **The number can still fall, but less in the guest.**
+  - The copy-free MSM gave 1.7× (54k → 32k), more than the 1.3× estimated here before.
+  - At 1,024 transfers, RISC Zero's accelerated point additions are 35% of the cycles, SHA-256 compressions 13%, and
+    copies and paging 11% each.
+  - GLV would roughly break even in the guest (estimated).
+  - NVIDIA GPUs with RISC Zero's CUDA prover, or a proving market, are several times faster per machine (estimated,
+    not measured).
 
 ## Not scaled yet
 
@@ -94,6 +100,6 @@ number of provers follows the sustained transfer rate, not the number of account
   rejects, and its cycles-against-accounts fits describe the old whole-tree guest. Current cycles are in
   `guest_cycles.json` and `compact_rollup.json`; only its proving seconds per segment are still read.
 
-**Tests on `scale`:** offline suite 89 consensus cases (62 on `main`) and 6 program checks, difftest 55/55, regtest
+**Tests on `scale`:** offline suite 89 consensus cases (62 on `main`) and 6 program checks, difftest 62/62, MSM unit test against k256, regtest
 lifecycle with DA replay from chain data, including `rescue`, `rescue_shared` and a stale rescue rejected after a
 Script exit.
