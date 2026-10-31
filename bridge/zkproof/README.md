@@ -10,12 +10,12 @@ This folder holds the side system's state-transition program in Rust (`core/`), 
 
 **Status (2026-10-31)**
 - Q1 is closed on regtest, with the verifier in a separate transaction V at the time. Since D-3 the verifier runs inside the settlement; it passes consensus there on a real seal (below).
-- Since D-34 (proof-only exits) the guest is unchanged (same image ID), but the config, and so every `bridge_id` and `pi`, changed; `regtest_one_batch.py` was rerun with a real receipt. Exits without the operator are forced settlements, each with its own proof; they use the same verifier and are exercised with the stand-in in `runs/live_runs.py`.
+- Since D-34 (proof-only exits) the guest is unchanged (same image ID), but the config, and so every `bridge_id` and `pi`, changed; `regtest_one_batch.py` was rerun with a real receipt, now verified inside the settlement (below). Exits without the operator are forced settlements, each with its own proof; they use the same verifier and are exercised with the stand-in in `runs/live_runs.py`.
 - The verifier pins RISC Zero's stock inner control root `a54dc85a…1f56`. No local recursion program, such as privacy-rollup's `resolve_zk`, is under it.
 - Every regtest run proves its batches for real.
 - The guest's image ID does not depend on where the folders sit (see "Reproducible image ID").
 
-## Results (measured 2026-10-30, Apple M4 Pro, CPU only)
+## Results (measured 2026-10-30/31, Apple M4 Pro, CPU only)
 
 **The settlement with the real verifier** (`verifier_leaf.py measure` → `measurements/zkproof_v.json`)
 
@@ -25,21 +25,23 @@ This folder holds the side system's state-transition program in Rust (`core/`), 
 | The same with the twin leaf, on a real seal | 309,855 WU. Consensus pass: 1,857,019,530 of 3,095,750,000 varops (60.0%); unrolled script 3,391,127 B (85% of 4 MB) |
 | The same with the stand-in | 3,215 WU, so the verifier adds 306,605 WU |
 
-**Earlier runs, with the verifier in a separate transaction V** (before D-3; to be redone with the verifier in the settlement)
-
-*One batch, full lifecycle* (`regtest_one_batch.py`, → `measurements/zkproof_regtest.json`)
+**One batch with a real receipt, verifier in the settlement** (`regtest_one_batch.py`, 2026-10-31, after D-34 →
+`measurements/zkproof_regtest.json`)
 
 | | Result |
 |---|---|
-| Proof | 676,851 cycles, 1 segment, **89.0 s** wall: segment 74.9 s, lift/join 8.7 s, `identity_sha256_padded` 5.4 s. Peak memory 9.8 GB. Verified natively. |
-| Receipt | Seal 222,668 B. Claim `728a44bf…9a03`. Inner control root `a54dc85a…1f56`, as predicted: the leaf regenerated from the receipt equals the one committed at genesis. |
-| V (m = 1) | **307,575 WU**. 1,853,289,947 of 3,075,250,000 varops (60.3%). Mined at height 114 under standard policy. |
-| Altered V | **All 3 rejected**, by mempool and consensus (`OP_VERIFY`): the receipt with another `th`; the receipt as `verify2`; a receipt made under the old root `5edc9538…5b01`. |
-| Lifecycle | S1 (h 115) → `freeze_timeout` after T_freeze → users rebuild the tree from DA → 4 exits (h 122–125): alice's owner-signed exit, and 3 signature-free exits by a watcher (that leaf was removed on 2026-10-30, D-32; to be rerun). |
+| Proof | 675,449 cycles, 1 segment, **93.6 s** wall: segment 79.0 s, lift/join 9.1 s, `identity_sha256_padded` 5.4 s. Peak memory 9.8 GB. Verified natively. |
+| Receipt | Claim `3171e5a6…0b94`. Inner control root `a54dc85a…1f56`, as predicted: the leaf regenerated from the receipt equals the one committed at genesis. |
+| S1 (operator; 2 deposits, 1 transfer, 1 withdrawal paying bob 30k) | **311,605 WU**. 1,862,699,987 of 3,112,250,000 varops (59.9%). Mined at height 114 under standard policy. |
+| Altered S1 | **Both rejected**, by mempool and consensus (`OP_VERIFY`): the receipt of another transition (only the beneficiary differs), and a receipt made under the old root `5edc9538…5b01`. |
+| DA | The tree rebuilt from the genesis OP_RETURN and S1's DA blob has S1's root. |
+
+**Earlier runs, with the verifier in a separate transaction V and the freezes** (before D-3 and D-34; the code
+they ran is in git at a460d2c)
 
 *All scenarios with real proofs* (`regtest_all_runs.py` → `measurements/zkproof_live_*.json`)
 
-These are `live_runs.py`'s fallback, censorship-forced freeze, reorg and mass-exit scenarios, with a real proof in every V:
+These were `live_runs.py`'s fallback, censorship-forced freeze, reorg and mass-exit scenarios, with a real proof in every V:
 - 7 proofs, 23–180 s each (542 s of proving in a 577 s run). All 7 V weigh 307,575 WU, used 1.853B of 3.075B varops, and were mined.
 - Every attack transaction was rejected, as in the stand-in run. Every other transaction has the same weight.
 - The covenant copy's V, which carries a valid proof of the fake transition, is mined; its settlement is rejected by the lineage check.
@@ -55,7 +57,6 @@ These are `live_runs.py`'s fallback, censorship-forced freeze, reorg and mass-ex
 | R batch 1 | 677,807 (1) | 88.7 s | 9.8 GB |
 | M batch 1 (64-account tree) | 1,595,862 (2) | 180.2 s | 9.8 GB |
 
-Only the gsr-net run keeps the stand-in: a real settlement does not fit gsr-net's 3,200 WU blocks.
 
 **Other checks**
 
