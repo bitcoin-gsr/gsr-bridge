@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "methods", "host"]
+members = ["core", "csv", "methods", "host"]
 
 [profile.release]
 opt-level = 3

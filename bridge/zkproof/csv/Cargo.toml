@@ -1,0 +1,12 @@
+[package]
+name = "csv-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+bridge-core = { path = "../core" }
+# the same versions and features as bridge-core's, so the account guest builds unchanged ("compress" exposes
+# the compression function, which the zkVM's sha2 fork has anyway)
+k256 = { version = "=0.13.3", default-features = false, features = ["arithmetic", "ecdsa"] }
+sha2 = { version = "0.10", default-features = false, features = ["compress"] }

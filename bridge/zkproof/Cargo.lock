@@ -752,6 +752,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "csv-core"
+version = "0.1.0"
+dependencies = [
+ "bridge-core",
+ "k256",
+ "sha2",
+]
+
+[[package]]
 name = "darling"
 version = "0.20.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
