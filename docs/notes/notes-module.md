@@ -64,16 +64,20 @@ cycles per join-split = (256 − 1 join-splits) / 255.
 
   What is left: the signature MSM (the account module's code, ≈ 25%), copies (≈ 25%), SHA-256 (13%).
 - **Lifecycle on gsr-net's consensus code** (`bridge/runs/test_notes.py`, `measurements/notes_lifecycle.json`, stand-in
-  verifier). 17 transactions pass or fail as expected; 19 program checks pass; the guest agrees with the native
-  program on all 19 inputs.
+  verifier). 20 transactions pass or fail as expected; 20 program checks pass, among them the guest agreeing with
+  the native program on all 20 inputs.
   - Covered: genesis; deposits; a settlement with two join-splits and a withdrawal; settle_any with three forced
     requests (one honoured, two rejected); a 2-in-2-out settlement; freeze_request and the request refund at
-    239 B; freeze_timeout; two rescues.
+    239 B; freeze_timeout; two rescues; a lone leaver's `rescue_shared` with a certificate of a shared V.
   - Refused: double spends (one batch, across batches, in a rescue); unsigned and wrongly signed spends; inflation;
     a forged note; a second nullifier key; dust withdrawals; three inputs; a mismatched deposit commitment; a
     dishonest operator's low leaf and request `aux`.
-- **Stand-in weights:** S1 (2 deposits, 2 join-splits, 1 withdrawal) 5,231 WU; S3 (one 2-in-2-out) 4,055 WU; rescue
-  with two withdrawals 1,990 WU. The leaves are the account module's sizes (settle_op 1,871 B, rescue 527 B).
+- **Stand-in weights:**
+  - S1 (2 deposits, 2 join-splits, 1 withdrawal): 5,231 WU.
+  - S3 (one 2-in-2-out): 4,055 WU.
+  - A rescue with two withdrawals: 2,022 WU.
+  - A lone `rescue_shared`: 3,238 WU, plus a share of V (≈ 9.9 kWU at 32 claims, so ≈ 13 kWU in all, *derived*).
+  - The leaves are the account module's sizes (settle_op 1,871 B, rescue 527 B, rescue_shared 912 B).
 
 ## Decisions
 
@@ -89,12 +93,12 @@ cycles per join-split = (256 − 1 join-splits) / 255.
   cannot make a recipient's note unspendable ("faerie gold").
 - **Exits after a freeze: `rescue` only, no Script note exit.** The state replays from the DA, so anyone can prove
   a rescue for users who bring their openings and signatures (175 WU per exit with the account module's numbers;
-  a rescue of two withdrawals here is 1,990 WU with the stand-in).
+  a rescue of two withdrawals here is 2,022 WU with the stand-in).
   - A Script exit would need cm membership, nullifier non-membership and an insertion: three depth-32 paths, about
     6 kWU each.
   - A Script exit would also update the frozen root, so exits would run one after another.
-  - Gap: a lone user pays the real verifier's ≈ 310 kWU. A `rescue_shared` leaf (rescue settled with a Q13
-    certificate) would cut that to a share of V; not built.
+  - A lone user does not pay the whole verifier (≈ 308 kWU). `rescue_shared` (framework, built on `scale` for this
+    module) settles the rescue with a certificate of a shared V: ≈ 13 kWU (*derived*).
 - **Signatures, not a revealed spend secret.** The operator sees the openings, so a spend must be bound to its
   outputs by the owner's signature, otherwise the operator could redirect it.
 - **Forced requests reveal `nk`.** Anyone can then compute the nullifiers of that address's other notes and see

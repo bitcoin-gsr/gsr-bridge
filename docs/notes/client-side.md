@@ -54,7 +54,7 @@ Fixed by the framework, whatever the module:
 |---|---:|---|---|
 | Account rollup (*measured*) | 2 × 49; 0 for repeat payments | Keys | Script exit, 2,753 WU, parallel |
 | Compact rollup (*measured*) | 2 × 5.6, or 5.6 + 37 to a new account; 0 for repeats | Keys | Same as accounts |
-| Notes (*measured*, branch `privacy`) | 80 (1-in-2-out), 96 (2-in-2-out) | Note openings; sender delivers | `rescue` only (Script exit not built) |
+| Notes (*measured*, branch `privacy`) | 80 (1-in-2-out), 96 (2-in-2-out) | Note openings; sender delivers | `rescue` or `rescue_shared` (Script exit not built) |
 | Shielded CSV | 64 per transaction (batched; can pay many) | State, recursive proof (tens to hundreds of kB), nullifier index | `rescue` only |
 | Intmax2 style | ≈ 4 per sender, plus 32 B per block | Balance proof; signs the root after its inclusion proof | `rescue` only |
 

@@ -132,36 +132,63 @@
    "expect": "pass",
    "got": "pass",
    "ok": true,
-   "weight": 1990,
+   "weight": 2022,
    "varops": 2364786,
-   "budget": 17100000
+   "budget": 17420000
   },
   {
    "case": "NEG rescue payout cut by 1,000 sat",
    "expect": "EQUALVERIFY",
    "got": "EQUALVERIFY",
    "ok": true,
-   "weight": 1990,
+   "weight": 2022,
    "varops": null,
-   "budget": 17100000
+   "budget": 17420000
   },
   {
    "case": "NEG rescue with a head settlement's proof (seq != ffffffff)",
    "expect": "SCHNORR_SIG",
    "got": "SCHNORR_SIG",
    "ok": true,
-   "weight": 1990,
+   "weight": 2022,
    "varops": null,
-   "budget": 17100000
+   "budget": 17420000
   },
   {
    "case": "rescue 2 on F' (alice's 10k)",
    "expect": "pass",
    "got": "pass",
    "ok": true,
-   "weight": 1769,
+   "weight": 1801,
    "varops": 2357526,
-   "budget": 14890000
+   "budget": 15210000
+  },
+  {
+   "case": "V certifies bob's rescue and another bridge's claim",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 1434,
+   "varops": 3743574,
+   "budget": 13840000
+  },
+  {
+   "case": "rescue_shared: bob's 5k note alone, with V's certificate",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 3238,
+   "varops": 5990297,
+   "budget": 29080000
+  },
+  {
+   "case": "NEG rescue_shared with another claim's certificate",
+   "expect": "EQUALVERIFY",
+   "got": "EQUALVERIFY",
+   "ok": true,
+   "weight": 3238,
+   "varops": null,
+   "budget": 29080000
   }
  ],
  "program_checks": [
@@ -263,7 +290,7 @@
    "value": 12330
   },
   {
-   "check": "guest (image 422a7c8a) agrees with the native program on all 19 inputs",
+   "check": "guest (image 422a7c8a) agrees with the native program on all 20 inputs",
    "ok": true
   }
  ],
@@ -274,12 +301,12 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 768433,
+   "cycles_user": 764498,
    "error": null
   },
   {
    "input": "notes01.bin",
-   "bytes": 1355,
+   "bytes": 1391,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -297,7 +324,7 @@
   },
   {
    "input": "notes03.bin",
-   "bytes": 879,
+   "bytes": 915,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -306,7 +333,7 @@
   },
   {
    "input": "notes04.bin",
-   "bytes": 879,
+   "bytes": 915,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -315,7 +342,7 @@
   },
   {
    "input": "notes05.bin",
-   "bytes": 879,
+   "bytes": 915,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -324,7 +351,7 @@
   },
   {
    "input": "notes06.bin",
-   "bytes": 915,
+   "bytes": 879,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -342,7 +369,7 @@
   },
   {
    "input": "notes08.bin",
-   "bytes": 913,
+   "bytes": 949,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -351,7 +378,7 @@
   },
   {
    "input": "notes09.bin",
-   "bytes": 1448,
+   "bytes": 1484,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -369,7 +396,7 @@
   },
   {
    "input": "notes11.bin",
-   "bytes": 915,
+   "bytes": 951,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
@@ -382,7 +409,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 1071474,
+   "cycles_user": 1065792,
    "error": null
   },
   {
@@ -396,48 +423,57 @@
   },
   {
    "input": "notes14.bin",
-   "bytes": 1377,
+   "bytes": 1414,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 719623,
+   "cycles_user": 718938,
    "error": null
   },
   {
    "input": "notes15.bin",
-   "bytes": 1435,
+   "bytes": 1399,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 750961,
+   "cycles_user": 753649,
    "error": null
   },
   {
    "input": "notes16.bin",
-   "bytes": 1435,
+   "bytes": 1399,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 750961,
+   "cycles_user": 753649,
    "error": null
   },
   {
    "input": "notes17.bin",
-   "bytes": 883,
+   "bytes": 809,
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 667593,
+   "cycles_user": 661983,
    "error": null
   },
   {
    "input": "notes18.bin",
-   "bytes": 810,
+   "bytes": 884,
    "native_ok": false,
    "guest_ok": false,
    "same": true,
    "cycles_user": null,
    "error": "nullifier present or wrong low leaf"
+  },
+  {
+   "input": "notes19.bin",
+   "bytes": 920,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 665585,
+   "error": null
   }
  ],
  "all_ok": true

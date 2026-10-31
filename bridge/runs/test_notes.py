@@ -3,7 +3,8 @@
 
 A lifecycle with the framework's covenants switched to the notes module (covenants.use_module): genesis, deposits
 into notes, join-splits with a withdrawal, forced requests (honoured and rejected), a 2-in-2-out join-split, a
-freeze, two rescues on the frozen pool, freeze_request and the request refund at REQ_LEN 239. Every spend is checked
+freeze, two rescues on the frozen pool and a lone one with a shared verifier's certificate (`rescue_shared`),
+freeze_request and the request refund at REQ_LEN 239. Every spend is checked
 with gsr-net's consensus code (the vector runner), with the stand-in verifier. Then the program's refusals (double
 spends, bad signatures, inflation, forged notes, a dishonest operator's witness), the DA replay, and every program
 input run again in the guest (`bridge-host notes-exec`, executor only) against the native result.
@@ -23,6 +24,7 @@ import covenants  # noqa: E402
 import notes  # noqa: E402
 import transactions  # noqa: E402
 from gsrlib import HERE, measure_txs, sha  # noqa: E402
+import peg  # noqa: E402
 from peg import DUST, BatchRejected  # noqa: E402
 from transactions import Utxo, utxo_of  # noqa: E402
 
@@ -251,6 +253,18 @@ def main():
     transactions.apply_rescue(fz, X2, fs2)
     check("after the rescues F' holds the anchor, bob's 5k and the 7k bond note",
           fz.utxos[(D, 0)].value == notes.ANCHOR + 5_000 + 7_000, value=fz.utxos[(D, 0)].value)
+    # a lone leaver: bob's 5k change note by rescue_shared, with a certificate of a shared V (Q13)
+    rb3 = notes.Batch(joinsplits=[notes.joinsplit(bid, [nb3], [], wd=5_000, dest=bob_dest)])
+    fs3, rtr3 = notes.run_program(bid, fz.tree, fz.utxos[(D, 0)].value, seq, rb3)
+    pv = transactions.Prover("notes rescue prover")
+    gv, _ = pv.funding_tx(ws["creator"], 50_000)
+    V, Vs = pv.verifier_tx(gv, [(covenants.claim(peg.pi_of(bid, rtr3.th())), covenants.CERT_ROOT),
+                                (sha(b"another bridge's claim"), covenants.CERT_ROOT)], ws["creator"].spk)
+    add("V certifies bob's rescue and another bridge's claim", V, Vs)
+    X3, X3s = transactions.rescue_tx(fz, rtr3, ws["sponsor"], cert=(V, gv, 0, pv.pk), config=bridge.config)
+    add("rescue_shared: bob's 5k note alone, with V's certificate", X3, X3s)
+    X3w, X3ws = transactions.rescue_tx(fz, rtr3, ws["sponsor"], cert=(V, gv, 1, pv.pk), config=bridge.config)
+    add("NEG rescue_shared with another claim's certificate", X3w, X3ws, "EQUALVERIFY")
 
     # ---- consensus
     res = measure_txs([(tx, sp) for _, tx, sp, _ in cases])

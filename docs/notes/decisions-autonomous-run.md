@@ -196,12 +196,12 @@ Branch `privacy` from `scale` (2d53982). Full write-up: `docs/notes/notes-module
   - The rest is the shared signature MSM and copies. Stopped there, as in section 1.
 - **Exits: `rescue` only.** The state replays from the DA (tested), so any prover can rescue users who bring their
   openings. A Script note exit (three depth-32 paths, ≈ 6 kWU, serialized) was not worth building.
-  - Gap: a lone user's rescue pays the whole verifier. A `rescue_shared` leaf with a Q13 certificate would fix it;
-    this is noted as a follow-up.
+  - A lone user's rescue would pay the whole verifier. This gap led to `rescue_shared` (section 7, built on
+    `scale`); here a lone note leaves for 3,238 WU plus a share of V.
 - **Tests and measurements:**
-  - 17 consensus cases and 19 program checks: double spends, forged notes, bad signatures, inflation, a dishonest
-    operator's witness, DA replay, rescues.
-  - The guest matches the native program on all 19 inputs.
+  - 20 consensus cases and 20 program checks: double spends, forged notes, bad signatures, inflation, a dishonest
+    operator's witness, DA replay, rescues, a lone rescue_shared.
+  - The guest matches the native program on all 20 inputs.
   - 80 WU and 85k cycles per 1-in-2-out; 96 WU and 126k per 2-in-2-out.
   - *Derived:* ≈ 41,000–50,000 join-splits per block with a shared verifier, and 270–332 M4 Pros to prove a block
     of them every 10 minutes.
