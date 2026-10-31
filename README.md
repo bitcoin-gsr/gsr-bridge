@@ -40,6 +40,13 @@ gsr consensus code (3.68 MB of data, 154M of a 36.8B varops budget; 3.99 MWU wit
 What `scale` changed against `main`, step by step, and how many provers each load needs:
 `docs/notes/scalability-improvements.md`.
 
+## Privacy (branch `privacy`)
+
+A second module on the same peg: a shielded pool of notes (join-splits, indexed nullifier tree). The chain sees
+16-byte nullifiers and note commitments only; the operator still sees openings (v1). A 2-in-2-out join-split is
+96 WU and 126k guest cycles, so ≈ 41,000 per block with a shared verifier (*derived*); forced requests, freezes
+and `rescue` work as for accounts. See `docs/notes/notes-module.md`.
+
 ## Layout
 
 | Path | What it is |

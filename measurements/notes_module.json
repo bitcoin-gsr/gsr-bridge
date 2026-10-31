@@ -1,0 +1,97 @@
+{
+ "label": "DA bytes and guest cycles measured (bridge-host notes-exec, executor); the rest derived",
+ "image_id": "422a7c8a13da5c28a380d457b464ff4627151e6b4fbca9f09acae6773ee85df7",
+ "variant": "aligned-compress",
+ "state": {
+  "commitments": 4096,
+  "nullifiers": 2049
+ },
+ "empty_batch": {
+  "da_bytes": 2,
+  "input_bytes": 730,
+  "cycles_user": 136807,
+  "segments": 1
+ },
+ "shapes": {
+  "1-in-2-out": {
+   "by_size": [
+    {
+     "da_bytes": 82,
+     "input_bytes": 1573,
+     "cycles_user": 707922,
+     "segments": 1,
+     "joinsplits": 1
+    },
+    {
+     "da_bytes": 1282,
+     "input_bytes": 14736,
+     "cycles_user": 2457731,
+     "segments": 3,
+     "joinsplits": 16
+    },
+    {
+     "da_bytes": 5123,
+     "input_bytes": 51947,
+     "cycles_user": 6926763,
+     "segments": 8,
+     "joinsplits": 64
+    },
+    {
+     "da_bytes": 20484,
+     "input_bytes": 187967,
+     "cycles_user": 22365723,
+     "segments": 25,
+     "joinsplits": 256
+    }
+   ],
+   "WU_per_joinsplit": 80.0,
+   "cycles_per_joinsplit": 84933,
+   "metal_seconds_per_joinsplit": 3.26,
+   "joinsplits_per_block": {
+    "verifier_alone": 45997,
+    "verifier_shared_32": 49673
+   },
+   "m4_pros_for_a_block_of_joinsplits_every_10_min": 270
+  },
+  "2-in-2-out": {
+   "by_size": [
+    {
+     "da_bytes": 98,
+     "input_bytes": 2264,
+     "cycles_user": 781977,
+     "segments": 1,
+     "joinsplits": 1
+    },
+    {
+     "da_bytes": 1538,
+     "input_bytes": 22426,
+     "cycles_user": 3322857,
+     "segments": 4,
+     "joinsplits": 16
+    },
+    {
+     "da_bytes": 6148,
+     "input_bytes": 78828,
+     "cycles_user": 9931797,
+     "segments": 11,
+     "joinsplits": 64
+    },
+    {
+     "da_bytes": 24580,
+     "input_bytes": 278295,
+     "cycles_user": 32785683,
+     "segments": 36,
+     "joinsplits": 256
+    }
+   ],
+   "WU_per_joinsplit": 96.0,
+   "cycles_per_joinsplit": 125505,
+   "metal_seconds_per_joinsplit": 4.82,
+   "joinsplits_per_block": {
+    "verifier_alone": 38332,
+    "verifier_shared_32": 41395
+   },
+   "m4_pros_for_a_block_of_joinsplits_every_10_min": 332
+  }
+ }
+}

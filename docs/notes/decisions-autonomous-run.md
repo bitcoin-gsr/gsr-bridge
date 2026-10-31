@@ -139,7 +139,7 @@ The plan had two items: batched exits (Q11) and a `rescue` option after a freeze
   reconstructible from the chain, and forced withdrawals would need a 220 kB receipt on chain. Its soundness rests
   on the completeness of each sender's history in its balance proof; that needs a spec and a review, and a quick
   prototype would likely be unsound. Decision: document the design and its costs, build nothing.
-- **Notes: the second module, on a new branch `privacy`** (its section 8). Ekrem's privacy-rollup (gsr-stark-verifier,
+- **Notes: the second module, on a new branch `privacy`** (section 8). Ekrem's privacy-rollup (gsr-stark-verifier,
   branch `sha256-notes`) already has the trees, the join-split and the encrypted notes, but no peg: no forced
   requests, no freeze, no exit. Plugging notes into the framework gives them all three.
 
@@ -165,6 +165,48 @@ leaver paid the whole verifier, 308,492 WU for one exit.
   rescue_shared]]]`: `rescue` costs one more 32-byte control-block step (+32 WU), and exit and split are unchanged.
 - **Tests:** 7 new cases (3 pass, 4 negative): the wrong certificate, a foreign config, a certificate without F,
   and a fake F's split. Offline: all OK.
+
+## 8. Privacy: a notes module (branch `privacy`)
+Branch `privacy` from `scale` (2d53982). Full write-up: `docs/notes/notes-module.md`.
+
+- **What was built.** A shielded pool of notes as the second module of the peg:
+  - `core/src/notes.rs` and its guest `notes_transition`;
+  - `bridge/notes.py`, a lifecycle test and a measurement.
+  - Join-splits are 1–2 in and ≤ 2 out, with an optional withdrawal. There is an append-only commitment tree and an
+    indexed nullifier tree, both depth 32, and Schnorr spend signatures in the batch check, with hints.
+  - Forced requests open one note each. Bonds become a note. The DA is nullifiers and commitments.
+- **Scope: private to the chain, not to the operator (v1).** Hiding the openings from the operator needs
+  user-side proofs and composition per join-split; that is designed in the note (v2), not built. v1 already gives
+  what the chain-level question needs: the operator still cannot steal or censor (signatures, forced requests,
+  freeze, rescue), and observers learn only deposit and withdrawal amounts.
+- **Framework change: the request length is the module's.** `covenants.use_module` rebuilds every leaf for a
+  module; `transactions.py` reads fstate/F from `covenants.MODULE`, and `request_raw_tx` posts a module's record.
+  The account module's leaves and tests are unchanged: offline 88/88 and difftest ALL OK on this branch.
+  - The account transition's image ID is `14e7b5b5…` on this branch (`afa39808…` on scale) only because the
+    crate gained the notes module and the sha2 `compress` feature; its cycles moved by 0.3%.
+- **The note request keeps the framework's prefix.** freeze_request and the request refund read bid, pk, dest at
+  fixed offsets, so the note's position, rho and nk come after the signature (239 B). This costs nothing in Script.
+- **No genesis notes; a 330-sat anchor.** Commitments bind the bridge ID, which is only known after genesis.
+- **16-byte nullifiers, 32-byte commitments.** Blocking someone's note means finding a second preimage of its
+  nullifier (2^128). A 16-byte commitment would be open to a 2^64 collision search, which is inflation. −16 B per
+  input.
+- **Guest cycles** (2-in-2-out at 256, measured on identical inputs): 198,691 → 142,815 → 125,505.
+  - First, tag midstates, one shared empty-subtree table and the 16-byte nullifiers.
+  - Then one aligned `compress256` call per hash: the zkVM's sha2 copies unaligned blocks to the heap.
+  - The rest is the shared signature MSM and copies. Stopped there, as in section 1.
+- **Exits: `rescue` only.** The state replays from the DA (tested), so any prover can rescue users who bring their
+  openings. A Script note exit (three depth-32 paths, ≈ 6 kWU, serialized) was not worth building.
+  - Gap: a lone user's rescue pays the whole verifier. A `rescue_shared` leaf with a Q13 certificate would fix it;
+    this is noted as a follow-up.
+- **Tests and measurements:**
+  - 17 consensus cases and 19 program checks: double spends, forged notes, bad signatures, inflation, a dishonest
+    operator's witness, DA replay, rescues.
+  - The guest matches the native program on all 19 inputs.
+  - 80 WU and 85k cycles per 1-in-2-out; 96 WU and 126k per 2-in-2-out.
+  - *Derived:* ≈ 41,000–50,000 join-splits per block with a shared verifier, and 270–332 M4 Pros to prove a block
+    of them every 10 minutes.
+- **Result.** Privacy costs ≈ 7–9× the bytes and ≈ 2× the cycles of the compact rollup per payment. The peg did not
+  have to change to carry it.
 
 ## 9. Summary of the run
 Local commits only, nothing pushed. Branch `scale`: cd09afb, d0d9a5c, 5ec62ce, dce70bd, a60f829, 2d53982, 7263607

@@ -54,7 +54,7 @@ Fixed by the framework, whatever the module:
 |---|---:|---|---|
 | Account rollup (*measured*) | 2 × 49; 0 for repeat payments | Keys | Script exit, 2,753 WU, parallel |
 | Compact rollup (*measured*) | 2 × 5.6, or 5.6 + 37 to a new account; 0 for repeats | Keys | Same as accounts |
-| Notes (join-split, nullifiers) | 16–32 | Notes and paths, ≈ 0.5 kB each; sender delivers | Script `note_exit` (≈ 6 kWU, ≈ 60 per block), or `rescue` |
+| Notes (*measured*, branch `privacy`) | 80 (1-in-2-out), 96 (2-in-2-out) | Note openings; sender delivers | `rescue` only (Script exit not built) |
 | Shielded CSV | 64 per transaction (batched; can pay many) | State, recursive proof (tens to hundreds of kB), nullifier index | `rescue` only |
 | Intmax2 style | ≈ 4 per sender, plus 32 B per block | Balance proof; signs the root after its inclusion proof | `rescue` only |
 
@@ -83,11 +83,8 @@ Fixed by the framework, whatever the module:
    (`measurements/zkproof_shared_v.json`).
 4. **`rescue`** (done, SPEC §7.4, `measurements/rescue.json`): 175 WU per exit after a freeze.
 5. **A second module.** The Intmax2 style is designed, not built (`docs/notes/intmax-style-module.md`). Notes
-   go on branch `privacy`.
-   - Notes would follow Ekrem's `sha256-notes` branch: join-split 148k cycles, 26 s on the CPU (*measured*
-     there).
-   - 16-byte nullifiers.
-   - Senders sign each settlement's output root after receiving their paths.
+   are built on branch `privacy` (`docs/notes/notes-module.md`): 16-byte nullifiers, 85k–126k cycles per
+   join-split, 80–96 WU; the framework only gained a per-module request length.
 
 **Q15**, verifier size, is measured separately: `docs/notes/verifier-size-levers.md`.
 

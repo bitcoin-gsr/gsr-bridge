@@ -5,6 +5,8 @@
 //!   user/total cycles and segments, or the guest's rejection. The lift_x hints are computed natively
 //!   (`bridge_core::hints`) unless a file gives them (the difftest's wrong hints).
 //! * `hints`: prints the hints as hex.
+//! * `notes-id`, `notes-exec <input.bin> [hints.bin]`, `notes-hints <input.bin>`: the same for the notes module's
+//!   guest (branch `privacy`).
 //! * `agg-id`, `agg-exec <claims.bin>`, `agg-prove <out-dir> <input.bin>...`: the Q13 aggregation guest
 //!   (`methods/guest/src/bin/aggregate.rs`). `agg-exec` runs it on records image_id ‖ pi, each an unresolved
 //!   assumption. `agg-prove` proves each settlement input (succinct), proves the aggregation with those receipts as
@@ -16,7 +18,9 @@
 use std::{fs, path::Path, time::Instant};
 
 use anyhow::{bail, ensure, Context, Result};
-use bridge_methods::{AGGREGATE_ELF, AGGREGATE_ID, BRIDGE_TRANSITION_ELF, BRIDGE_TRANSITION_ID};
+use bridge_methods::{
+    AGGREGATE_ELF, AGGREGATE_ID, BRIDGE_TRANSITION_ELF, BRIDGE_TRANSITION_ID, NOTES_TRANSITION_ELF, NOTES_TRANSITION_ID,
+};
 use risc0_zkvm::{
     get_prover_server, recursion,
     sha::{Digest, Digestible},
@@ -34,6 +38,10 @@ fn env(input: &[u8], hints: &[u8]) -> Result<ExecutorEnv<'static>> {
 
 fn hints(input: &[u8]) -> Vec<u8> {
     bridge_core::hints(input).concat()
+}
+
+fn notes_hints(input: &[u8]) -> Vec<u8> {
+    bridge_core::notes::hints(input).concat()
 }
 
 fn receipt_json(
@@ -209,12 +217,22 @@ fn main() -> Result<()> {
         Some("exec") if a.len() == 4 => println!("{}", exec(&fs::read(&a[2])?, &fs::read(&a[3])?)?),
         Some("hints") if a.len() == 3 => println!("{}", hex::encode(hints(&fs::read(&a[2])?))),
         Some("prove") if a.len() == 4 => prove(&fs::read(&a[2])?, Path::new(&a[3]))?,
+        Some("notes-id") => println!("{}", hex::encode(Digest::from(NOTES_TRANSITION_ID))),
+        Some("notes-exec") if a.len() == 3 => {
+            let input = fs::read(&a[2])?;
+            println!("{}", run_exec(env(&input, &notes_hints(&input))?, NOTES_TRANSITION_ELF)?)
+        }
+        Some("notes-exec") if a.len() == 4 => {
+            println!("{}", run_exec(env(&fs::read(&a[2])?, &fs::read(&a[3])?)?, NOTES_TRANSITION_ELF)?)
+        }
+        Some("notes-hints") if a.len() == 3 => println!("{}", hex::encode(notes_hints(&fs::read(&a[2])?))),
         Some("agg-id") => println!("{}", hex::encode(Digest::from(AGGREGATE_ID))),
         Some("agg-exec") if a.len() == 3 => println!("{}", agg_exec(&fs::read(&a[2])?)?),
         Some("agg-prove") if a.len() >= 4 => agg_prove(Path::new(&a[2]), &a[3..])?,
         _ => bail!(
             "usage: bridge-host id | exec <input.bin> [hints.bin] | hints <input.bin> | prove <input.bin> <out-dir> | \
-             agg-id | agg-exec <claims.bin> | agg-prove <out-dir> <input.bin>..."
+             notes-id | notes-exec <input.bin> [hints.bin] | notes-hints <input.bin> | agg-id | agg-exec <claims.bin> | \
+             agg-prove <out-dir> <input.bin>..."
         ),
     }
     Ok(())

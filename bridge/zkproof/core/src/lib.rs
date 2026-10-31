@@ -6,6 +6,8 @@
 //! number of accounts. Rejections are `BatchRejected`s.
 use std::collections::BTreeMap;
 
+pub mod notes;
+
 use k256::elliptic_curve::{
     group::Group,
     ops::{LinearCombination, Reduce},
@@ -23,9 +25,9 @@ pub const REQ_LEN: usize = 179;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BatchRejected(pub &'static str);
 
-type R<T> = Result<T, BatchRejected>;
+pub(crate) type R<T> = Result<T, BatchRejected>;
 
-fn ensure(c: bool, why: &'static str) -> R<()> {
+pub(crate) fn ensure(c: bool, why: &'static str) -> R<()> {
     if c {
         Ok(())
     } else {
@@ -467,16 +469,16 @@ mod ec {
 // ---------------------------------------------------------------------------------------------
 // Account sum tree (SPEC §7.1)
 
-fn u32b(n: u32) -> [u8; 4] {
+pub(crate) fn u32b(n: u32) -> [u8; 4] {
     n.to_le_bytes()
 }
 
-fn u64b(n: u64) -> [u8; 8] {
+pub(crate) fn u64b(n: u64) -> [u8; 8] {
     n.to_le_bytes()
 }
 
 /// Unsigned LEB128: 7 bits per byte, low group first, high bit set on every byte but the last.
-fn varint(out: &mut Vec<u8>, mut n: u64) {
+pub(crate) fn varint(out: &mut Vec<u8>, mut n: u64) {
     while n >= 0x80 {
         out.push(n as u8 | 0x80);
         n >>= 7;
@@ -670,7 +672,7 @@ pub fn withdraw_msg(bid: &[u8; 32], frm: u32, amount: u64, dest: &[u8], nonce: u
 // Withdrawal payouts (SPEC §6)
 
 /// The payout outputs as OP_TX COLLATE serializes them: (amount u64 ‖ spk_len u8 ‖ spk)*.
-fn collate(outs: &[(u64, Vec<u8>)]) -> R<Vec<u8>> {
+pub(crate) fn collate(outs: &[(u64, Vec<u8>)]) -> R<Vec<u8>> {
     let mut b = Vec::new();
     for (a, spk) in outs {
         ensure(spk.len() < 0xfd, "long scriptPubKey")?;
@@ -897,32 +899,32 @@ pub fn run_program_with(b: &BridgeBatch, lift: &mut Lift) -> R<Transition> {
 //   beneficiary[32] u32 benef_to
 // and nothing after it.
 
-struct Cur<'a>(&'a [u8]);
+pub(crate) struct Cur<'a>(pub(crate) &'a [u8]);
 
 impl<'a> Cur<'a> {
-    fn take(&mut self, n: usize) -> R<&'a [u8]> {
+    pub(crate) fn take(&mut self, n: usize) -> R<&'a [u8]> {
         ensure(self.0.len() >= n, "truncated input")?;
         let (a, b) = self.0.split_at(n);
         self.0 = b;
         Ok(a)
     }
-    fn arr<const N: usize>(&mut self) -> R<[u8; N]> {
+    pub(crate) fn arr<const N: usize>(&mut self) -> R<[u8; N]> {
         Ok(self.take(N)?.try_into().unwrap())
     }
-    fn u8(&mut self) -> R<u8> {
+    pub(crate) fn u8(&mut self) -> R<u8> {
         Ok(self.take(1)?[0])
     }
-    fn u32(&mut self) -> R<u32> {
+    pub(crate) fn u32(&mut self) -> R<u32> {
         Ok(u32::from_le_bytes(self.arr()?))
     }
-    fn u64(&mut self) -> R<u64> {
+    pub(crate) fn u64(&mut self) -> R<u64> {
         Ok(u64::from_le_bytes(self.arr()?))
     }
-    fn bytes(&mut self) -> R<Vec<u8>> {
+    pub(crate) fn bytes(&mut self) -> R<Vec<u8>> {
         let n = self.u32()? as usize;
         Ok(self.take(n)?.to_vec())
     }
-    fn list<T>(&mut self, f: impl Fn(&mut Self) -> R<T>) -> R<Vec<T>> {
+    pub(crate) fn list<T>(&mut self, f: impl Fn(&mut Self) -> R<T>) -> R<Vec<T>> {
         let n = self.u32()? as usize;
         // every item takes at least one byte, so the rest of the input bounds the allocation
         let mut v = Vec::with_capacity(n.min(self.0.len()));

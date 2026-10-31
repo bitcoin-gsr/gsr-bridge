@@ -1,0 +1,444 @@
+{
+ "module": "notes",
+ "image_id": "422a7c8a13da5c28a380d457b464ff4627151e6b4fbca9f09acae6773ee85df7",
+ "leaf_sizes": {
+  "settle_op": 1871,
+  "settle_any": 1865,
+  "freeze_request": 777,
+  "req_with_head": 222,
+  "req_refund": 92,
+  "f_rescue": 527
+ },
+ "cases": [
+  {
+   "case": "genesis (key path, 330-sat anchor, empty trees)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 672,
+   "varops": 0,
+   "budget": 0
+  },
+  {
+   "case": "deposit (alice, commitment in the record)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 616,
+   "varops": 0,
+   "budget": 0
+  },
+  {
+   "case": "S1 settlement (operator; 2 deposits, 2 join-splits, 1 withdrawal)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 5231,
+   "varops": 28579539,
+   "budget": 48510000
+  },
+  {
+   "case": "NEG S1 withdrawal cut by 1,000 sat",
+   "expect": "EQUALVERIFY",
+   "got": "EQUALVERIFY",
+   "ok": true,
+   "weight": 5231,
+   "varops": null,
+   "budget": 48510000
+  },
+  {
+   "case": "request (carol, 239 B record)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 616,
+   "varops": 0,
+   "budget": 0
+  },
+  {
+   "case": "NEG settle_any before T_op",
+   "expect": "UNSATISFIED_LOCKTIME",
+   "got": "UNSATISFIED_LOCKTIME",
+   "ok": true,
+   "weight": 6957,
+   "varops": null,
+   "budget": 65270000
+  },
+  {
+   "case": "S2 settlement (settle_any; 3 forced requests, 1 honoured; bond note)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 6957,
+   "varops": 32313803,
+   "budget": 65270000
+  },
+  {
+   "case": "S3 settlement (one 2-in-2-out join-split)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 4055,
+   "varops": 23737495,
+   "budget": 37750000
+  },
+  {
+   "case": "NEG freeze_request before K blocks",
+   "expect": "VERIFY",
+   "got": "VERIFY",
+   "ok": true,
+   "weight": 3710,
+   "varops": null,
+   "budget": 33800000
+  },
+  {
+   "case": "freeze_request after K blocks (239 B request)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 3710,
+   "varops": 5946793,
+   "budget": 33800000
+  },
+  {
+   "case": "request refund after 2K blocks (the note's key)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 1021,
+   "varops": 1090400,
+   "budget": 9710000
+  },
+  {
+   "case": "NEG request refund signed by someone else",
+   "expect": "SCHNORR_SIG",
+   "got": "SCHNORR_SIG",
+   "ok": true,
+   "weight": 1021,
+   "varops": null,
+   "budget": 9710000
+  },
+  {
+   "case": "freeze_timeout (F = notes state root)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 1432,
+   "varops": 1690450,
+   "budget": 11520000
+  },
+  {
+   "case": "rescue 1 (2 withdrawals, 1 change note; F' keeps the rest)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 1990,
+   "varops": 2364786,
+   "budget": 17100000
+  },
+  {
+   "case": "NEG rescue payout cut by 1,000 sat",
+   "expect": "EQUALVERIFY",
+   "got": "EQUALVERIFY",
+   "ok": true,
+   "weight": 1990,
+   "varops": null,
+   "budget": 17100000
+  },
+  {
+   "case": "NEG rescue with a head settlement's proof (seq != ffffffff)",
+   "expect": "SCHNORR_SIG",
+   "got": "SCHNORR_SIG",
+   "ok": true,
+   "weight": 1990,
+   "varops": null,
+   "budget": 17100000
+  },
+  {
+   "case": "rescue 2 on F' (alice's 10k)",
+   "expect": "pass",
+   "got": "pass",
+   "ok": true,
+   "weight": 1769,
+   "varops": 2357526,
+   "budget": 14890000
+  }
+ ],
+ "program_checks": [
+  {
+   "check": "batch 1: DA is 2 nullifiers and 4 commitments (162 B)",
+   "ok": true,
+   "da": 162
+  },
+  {
+   "check": "refused: double spend in one batch",
+   "ok": true,
+   "error": "nullifier present or wrong low leaf"
+  },
+  {
+   "check": "refused: double spend across batches (alice's deposit note again)",
+   "ok": true,
+   "error": "nullifier present or wrong low leaf"
+  },
+  {
+   "check": "refused: unsigned join-split",
+   "ok": true,
+   "error": "bad join-split signature"
+  },
+  {
+   "check": "refused: carol's note signed by mallory",
+   "ok": true,
+   "error": "bad join-split signature"
+  },
+  {
+   "check": "refused: inflation (50k in, 50,001 out)",
+   "ok": true,
+   "error": "value not conserved"
+  },
+  {
+   "check": "refused: forged note (carol's position, 1 BTC)",
+   "ok": true,
+   "error": "note not in the tree"
+  },
+  {
+   "check": "refused: carol's note with another nullifier key (a second nullifier)",
+   "ok": true,
+   "error": "note not in the tree"
+  },
+  {
+   "check": "refused: withdrawal below dust",
+   "ok": true,
+   "error": "non-standard withdrawal"
+  },
+  {
+   "check": "refused: three inputs",
+   "ok": true,
+   "error": "join-split shape"
+  },
+  {
+   "check": "refused: deposit whose record commits to another note",
+   "ok": true,
+   "error": "deposit commitment mismatch"
+  },
+  {
+   "check": "refused: operator gives a wrong low leaf (skips the interval check)",
+   "ok": true,
+   "error": "nullifier present or wrong low leaf"
+  },
+  {
+   "check": "requests: carol honoured, mallory's (bob's note, mallory's key) and alice's (spent note) rejected",
+   "ok": true,
+   "got": [
+    "honoured",
+    "rejected",
+    "rejected"
+   ]
+  },
+  {
+   "check": "the bond note is T_rest's beneficiary",
+   "ok": true
+  },
+  {
+   "check": "refused: operator claims carol's fresh nullifier is spent (aux at another leaf)",
+   "ok": true,
+   "error": "nullifier present or wrong low leaf"
+  },
+  {
+   "check": "2-in-2-out DA is 98 B (2 nullifiers, 2 commitments, 2 counts)",
+   "ok": true,
+   "da": 98
+  },
+  {
+   "check": "DA replay from genesis rebuilds the head's state root",
+   "ok": true
+  },
+  {
+   "check": "refused: rescue: dave's note again",
+   "ok": true,
+   "error": "nullifier present or wrong low leaf"
+  },
+  {
+   "check": "after the rescues F' holds the anchor, bob's 5k and the 7k bond note",
+   "ok": true,
+   "value": 12330
+  },
+  {
+   "check": "guest (image 422a7c8a) agrees with the native program on all 19 inputs",
+   "ok": true
+  }
+ ],
+ "guest": [
+  {
+   "input": "notes00.bin",
+   "bytes": 1941,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 768433,
+   "error": null
+  },
+  {
+   "input": "notes01.bin",
+   "bytes": 1355,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "nullifier present or wrong low leaf"
+  },
+  {
+   "input": "notes02.bin",
+   "bytes": 842,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "nullifier present or wrong low leaf"
+  },
+  {
+   "input": "notes03.bin",
+   "bytes": 879,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "bad join-split signature"
+  },
+  {
+   "input": "notes04.bin",
+   "bytes": 879,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "bad join-split signature"
+  },
+  {
+   "input": "notes05.bin",
+   "bytes": 879,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "value not conserved"
+  },
+  {
+   "input": "notes06.bin",
+   "bytes": 915,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "note not in the tree"
+  },
+  {
+   "input": "notes07.bin",
+   "bytes": 915,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "note not in the tree"
+  },
+  {
+   "input": "notes08.bin",
+   "bytes": 913,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "non-standard withdrawal"
+  },
+  {
+   "input": "notes09.bin",
+   "bytes": 1448,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "join-split shape"
+  },
+  {
+   "input": "notes10.bin",
+   "bytes": 677,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "deposit commitment mismatch"
+  },
+  {
+   "input": "notes11.bin",
+   "bytes": 915,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "nullifier present or wrong low leaf"
+  },
+  {
+   "input": "notes12.bin",
+   "bytes": 1560,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 1071474,
+   "error": null
+  },
+  {
+   "input": "notes13.bin",
+   "bytes": 1560,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "nullifier present or wrong low leaf"
+  },
+  {
+   "input": "notes14.bin",
+   "bytes": 1377,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 719623,
+   "error": null
+  },
+  {
+   "input": "notes15.bin",
+   "bytes": 1435,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 750961,
+   "error": null
+  },
+  {
+   "input": "notes16.bin",
+   "bytes": 1435,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 750961,
+   "error": null
+  },
+  {
+   "input": "notes17.bin",
+   "bytes": 883,
+   "native_ok": true,
+   "guest_ok": true,
+   "same": true,
+   "cycles_user": 667593,
+   "error": null
+  },
+  {
+   "input": "notes18.bin",
+   "bytes": 810,
+   "native_ok": false,
+   "guest_ok": false,
+   "same": true,
+   "cycles_user": null,
+   "error": "nullifier present or wrong low leaf"
+  }
+ ],
+ "all_ok": true
+}
