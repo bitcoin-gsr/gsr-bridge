@@ -1,7 +1,7 @@
 {
  "label": "DA bytes and guest cycles measured (bridge-host notes-exec, executor); the rest derived",
  "image_id": "422a7c8a13da5c28a380d457b464ff4627151e6b4fbca9f09acae6773ee85df7",
- "variant": "aligned-compress",
+ "variant": "current",
  "state": {
   "commitments": 4096,
   "nullifiers": 2049
@@ -48,8 +48,8 @@
    "cycles_per_joinsplit": 84933,
    "metal_seconds_per_joinsplit": 3.26,
    "joinsplits_per_block": {
-    "verifier_alone": 45997,
-    "verifier_shared_32": 49673
+    "verifier_alone": 45994,
+    "verifier_shared_32": 49670
    },
    "m4_pros_for_a_block_of_joinsplits_every_10_min": 270
   },
@@ -88,8 +88,8 @@
    "cycles_per_joinsplit": 125505,
    "metal_seconds_per_joinsplit": 4.82,
    "joinsplits_per_block": {
-    "verifier_alone": 38332,
-    "verifier_shared_32": 41395
+    "verifier_alone": 38329,
+    "verifier_shared_32": 41392
    },
    "m4_pros_for_a_block_of_joinsplits_every_10_min": 332
   }

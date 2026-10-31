@@ -47,8 +47,8 @@ cycles per join-split = (256 − 1 join-splits) / 255.
 
 | Join-split | Bytes on chain (WU) | Cycles | Metal-s (*derived*) | Per block, verifier shared (*derived*) | M4 Pros for a block every 10 min (*derived*) |
 |---|---:|---:|---:|---:|---:|
-| 1-in-2-out (payment + change) | 80 | 84,933 | 3.3 | 49,673 | 270 |
-| 2-in-2-out (merge + pay) | 96 | 125,505 | 4.8 | 41,395 | 332 |
+| 1-in-2-out (payment + change) | 80 | 84,933 | 3.3 | 49,670 | 270 |
+| 2-in-2-out (merge + pay) | 96 | 125,505 | 4.8 | 41,392 | 332 |
 | Compact rollup transfer (for comparison) | 11.2 | 54,166 | 2.1 | ≈ 329,000 | ≈ 1,140 |
 
 - **About 7–9× the bytes and 1.6–2.3× the cycles of a compact-rollup transfer.** Privacy costs bytes because the
