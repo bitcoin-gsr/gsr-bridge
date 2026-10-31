@@ -1,5 +1,5 @@
 {
- "image_id": "14e7b5b50d6cb5f5457edb502aec593227950e114a8525047d638d76bb500ed9",
+ "image_id": "735df31cb9f000505674b5e02f93befeaea7ed57a76f460f907a7579d43e3ce5",
  "all_ok": true,
  "cases": [
   {
@@ -10,10 +10,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 560334,
-   "cycles_total": 1048576,
+   "cycles_user": 362800,
+   "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.035213792,
+   "execute_seconds": 0.043578792,
    "ok": true
   },
   {
@@ -26,10 +26,10 @@
    "honoured": [
     true
    ],
-   "cycles_user": 336711,
+   "cycles_user": 312942,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.034353667,
+   "execute_seconds": 0.048470583,
    "ok": true
   },
   {
@@ -40,10 +40,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 662671,
-   "cycles_total": 1048576,
+   "cycles_user": 391074,
+   "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.0371265,
+   "execute_seconds": 0.058712125,
    "ok": true
   },
   {
@@ -54,10 +54,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 662671,
-   "cycles_total": 1048576,
+   "cycles_user": 391074,
+   "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.037257875,
+   "execute_seconds": 0.078877041,
    "ok": true
   },
   {
@@ -68,38 +68,38 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 809127,
-   "cycles_total": 1048576,
+   "cycles_user": 455388,
+   "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.039986167,
+   "execute_seconds": 0.065691042,
    "ok": true
   },
   {
    "case": "test_offline run_program #6",
    "input": "case05.bin",
-   "input_bytes": 350,
+   "input_bytes": 406,
    "native": true,
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 54079,
-   "cycles_total": 131072,
+   "cycles_user": 302917,
+   "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.027428667,
+   "execute_seconds": 0.052508917,
    "ok": true
   },
   {
    "case": "test_offline run_program #7",
    "input": "case06.bin",
-   "input_bytes": 350,
+   "input_bytes": 406,
    "native": true,
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 54079,
-   "cycles_total": 131072,
+   "cycles_user": 302902,
+   "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.02728875,
+   "execute_seconds": 0.081939833,
    "ok": true
   },
   {
@@ -110,25 +110,43 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 54079,
+   "cycles_user": 35711,
    "cycles_total": 131072,
    "segments": 1,
-   "execute_seconds": 0.027252375,
+   "execute_seconds": 0.036667375,
    "ok": true
   },
   {
    "case": "test_offline run_program #9",
    "input": "case08.bin",
-   "input_bytes": 407,
-   "native": false,
-   "guest": false,
-   "native_error": "dust balance",
-   "guest_error": "Guest panicked: rejected: dust balance",
+   "input_bytes": 350,
+   "native": true,
+   "guest": true,
+   "journal_equal": true,
+   "honoured": [],
+   "cycles_user": 35711,
+   "cycles_total": 131072,
+   "segments": 1,
+   "execute_seconds": 0.037543625,
    "ok": true
   },
   {
    "case": "test_offline run_program #10",
    "input": "case09.bin",
+   "input_bytes": 350,
+   "native": true,
+   "guest": true,
+   "journal_equal": true,
+   "honoured": [],
+   "cycles_user": 35711,
+   "cycles_total": 131072,
+   "segments": 1,
+   "execute_seconds": 0.045627791,
+   "ok": true
+  },
+  {
+   "case": "test_offline run_program #11",
+   "input": "case10.bin",
    "input_bytes": 407,
    "native": false,
    "guest": false,
@@ -137,22 +155,32 @@
    "ok": true
   },
   {
-   "case": "test_offline run_program #11",
-   "input": "case10.bin",
+   "case": "test_offline run_program #12",
+   "input": "case11.bin",
+   "input_bytes": 407,
+   "native": false,
+   "guest": false,
+   "native_error": "dust balance",
+   "guest_error": "Guest panicked: rejected: dust balance",
+   "ok": true
+  },
+  {
+   "case": "test_offline run_program #13",
+   "input": "case12.bin",
    "input_bytes": 361,
    "native": true,
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 480419,
-   "cycles_total": 1048576,
+   "cycles_user": 300420,
+   "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.033659875,
+   "execute_seconds": 0.055890708,
    "ok": true
   },
   {
-   "case": "test_offline run_program #12",
-   "input": "case11.bin",
+   "case": "test_offline run_program #14",
+   "input": "case13.bin",
    "input_bytes": 518,
    "native": true,
    "guest": true,
@@ -160,15 +188,15 @@
    "honoured": [
     true
    ],
-   "cycles_user": 341377,
+   "cycles_user": 309971,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.0347665,
+   "execute_seconds": 0.051231375,
    "ok": true
   },
   {
-   "case": "test_offline run_program #13",
-   "input": "case12.bin",
+   "case": "test_offline run_program #15",
+   "input": "case14.bin",
    "input_bytes": 682,
    "native": true,
    "guest": true,
@@ -176,29 +204,29 @@
    "honoured": [
     true
    ],
-   "cycles_user": 764596,
+   "cycles_user": 585308,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.040210083,
+   "execute_seconds": 0.065656375,
    "ok": true
   },
   {
-   "case": "test_offline run_program #14",
-   "input": "case13.bin",
+   "case": "test_offline run_program #16",
+   "input": "case15.bin",
    "input_bytes": 317,
    "native": true,
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 472308,
+   "cycles_user": 299882,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.033362167,
+   "execute_seconds": 0.04766575,
    "ok": true
   },
   {
-   "case": "test_offline run_program #15",
-   "input": "case14.bin",
+   "case": "test_offline run_program #17",
+   "input": "case16.bin",
    "input_bytes": 473,
    "native": true,
    "guest": true,
@@ -206,38 +234,10 @@
    "honoured": [
     true
    ],
-   "cycles_user": 333556,
+   "cycles_user": 312638,
    "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.0344235,
-   "ok": true
-  },
-  {
-   "case": "test_offline run_program #16",
-   "input": "case15.bin",
-   "input_bytes": 150,
-   "native": true,
-   "guest": true,
-   "journal_equal": true,
-   "honoured": [],
-   "cycles_user": 25691,
-   "cycles_total": 65536,
-   "segments": 1,
-   "execute_seconds": 0.02667375,
-   "ok": true
-  },
-  {
-   "case": "test_offline run_program #17",
-   "input": "case16.bin",
-   "input_bytes": 150,
-   "native": true,
-   "guest": true,
-   "journal_equal": true,
-   "honoured": [],
-   "cycles_user": 25691,
-   "cycles_total": 65536,
-   "segments": 1,
-   "execute_seconds": 0.026897708,
+   "execute_seconds": 0.044539042,
    "ok": true
   },
   {
@@ -248,10 +248,10 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 25691,
+   "cycles_user": 20828,
    "cycles_total": 65536,
    "segments": 1,
-   "execute_seconds": 0.02690375,
+   "execute_seconds": 0.033280584,
    "ok": true
   },
   {
@@ -262,15 +262,43 @@
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 25691,
+   "cycles_user": 20828,
    "cycles_total": 65536,
    "segments": 1,
-   "execute_seconds": 0.026725041,
+   "execute_seconds": 0.0319585,
+   "ok": true
+  },
+  {
+   "case": "test_offline run_program #20",
+   "input": "case19.bin",
+   "input_bytes": 150,
+   "native": true,
+   "guest": true,
+   "journal_equal": true,
+   "honoured": [],
+   "cycles_user": 20828,
+   "cycles_total": 65536,
+   "segments": 1,
+   "execute_seconds": 0.050793708,
+   "ok": true
+  },
+  {
+   "case": "test_offline run_program #21",
+   "input": "case20.bin",
+   "input_bytes": 150,
+   "native": true,
+   "guest": true,
+   "journal_equal": true,
+   "honoured": [],
+   "cycles_user": 20828,
+   "cycles_total": 65536,
+   "segments": 1,
+   "execute_seconds": 0.036997125,
    "ok": true
   },
   {
    "case": "synthetic mixed: 12 deposits, 5 transfers, 17 withdrawals, 5 requests",
-   "input": "case19.bin",
+   "input": "case21.bin",
    "input_bytes": 6295,
    "native": true,
    "guest": true,
@@ -282,90 +310,70 @@
     false,
     false
    ],
-   "cycles_user": 2471691,
-   "cycles_total": 3145728,
-   "segments": 3,
-   "execute_seconds": 0.07230375,
+   "cycles_user": 1750115,
+   "cycles_total": 2097152,
+   "segments": 2,
+   "execute_seconds": 0.110178459,
    "ok": true
   },
   {
    "case": "synthetic wide: 70 withdrawals",
-   "input": "case20.bin",
+   "input": "case22.bin",
    "input_bytes": 9037,
    "native": true,
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 3074623,
-   "cycles_total": 3407872,
-   "segments": 4,
-   "execute_seconds": 0.072136125,
+   "cycles_user": 1770813,
+   "cycles_total": 2097152,
+   "segments": 2,
+   "execute_seconds": 0.077516667,
    "ok": true
   },
   {
    "case": "control for the INVALID cases (valid)",
-   "input": "case21.bin",
+   "input": "case23.bin",
    "input_bytes": 517,
    "native": true,
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 479554,
-   "cycles_total": 1048576,
+   "cycles_user": 305155,
+   "cycles_total": 524288,
    "segments": 1,
-   "execute_seconds": 0.033439834,
+   "execute_seconds": 0.048843833,
    "ok": true
   },
   {
    "case": "one sender: 10 transfers and a withdrawal",
-   "input": "case22.bin",
+   "input": "case24.bin",
    "input_bytes": 1911,
    "native": true,
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 895392,
+   "cycles_user": 493725,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.041047791,
+   "execute_seconds": 0.058548375,
    "ok": true
   },
   {
    "case": "control for the batch cases: 12 transfers (valid)",
-   "input": "case23.bin",
+   "input": "case25.bin",
    "input_bytes": 1793,
    "native": true,
    "guest": true,
    "journal_equal": true,
    "honoured": [],
-   "cycles_user": 911181,
+   "cycles_user": 505984,
    "cycles_total": 1048576,
    "segments": 1,
-   "execute_seconds": 0.041377291,
+   "execute_seconds": 0.05207825,
    "ok": true
   },
   {
    "case": "INVALID bad transfer signature",
-   "input": "case24.bin",
-   "input_bytes": 517,
-   "native": false,
-   "guest": false,
-   "native_error": "bad transfer",
-   "guest_error": "Guest panicked: rejected: bad transfer",
-   "ok": true
-  },
-  {
-   "case": "INVALID wrong transfer nonce",
-   "input": "case25.bin",
-   "input_bytes": 517,
-   "native": false,
-   "guest": false,
-   "native_error": "bad transfer",
-   "guest_error": "Guest panicked: rejected: bad transfer",
-   "ok": true
-  },
-  {
-   "case": "INVALID transfer overdraft",
    "input": "case26.bin",
    "input_bytes": 517,
    "native": false,
@@ -375,8 +383,28 @@
    "ok": true
   },
   {
-   "case": "INVALID transfer from an unknown index",
+   "case": "INVALID wrong transfer nonce",
    "input": "case27.bin",
+   "input_bytes": 517,
+   "native": false,
+   "guest": false,
+   "native_error": "bad transfer",
+   "guest_error": "Guest panicked: rejected: bad transfer",
+   "ok": true
+  },
+  {
+   "case": "INVALID transfer overdraft",
+   "input": "case28.bin",
+   "input_bytes": 517,
+   "native": false,
+   "guest": false,
+   "native_error": "bad transfer",
+   "guest_error": "Guest panicked: rejected: bad transfer",
+   "ok": true
+  },
+  {
+   "case": "INVALID transfer from an unknown index",
+   "input": "case29.bin",
    "input_bytes": 681,
    "native": false,
    "guest": false,
@@ -386,7 +414,7 @@
   },
   {
    "case": "INVALID withdrawal to P2PKH (non-standard)",
-   "input": "case28.bin",
+   "input": "case30.bin",
    "input_bytes": 507,
    "native": false,
    "guest": false,
@@ -396,7 +424,7 @@
   },
   {
    "case": "INVALID withdrawal below dust",
-   "input": "case29.bin",
+   "input": "case31.bin",
    "input_bytes": 516,
    "native": false,
    "guest": false,
@@ -406,7 +434,7 @@
   },
   {
    "case": "INVALID deposit for another bridge",
-   "input": "case30.bin",
+   "input": "case32.bin",
    "input_bytes": 550,
    "native": false,
    "guest": false,
@@ -416,7 +444,7 @@
   },
   {
    "case": "INVALID transfer creating a 1-sat account",
-   "input": "case31.bin",
+   "input": "case33.bin",
    "input_bytes": 562,
    "native": false,
    "guest": false,
@@ -426,7 +454,7 @@
   },
   {
    "case": "INVALID transfer leaving the sender 1 sat",
-   "input": "case32.bin",
+   "input": "case34.bin",
    "input_bytes": 517,
    "native": false,
    "guest": false,
@@ -436,7 +464,7 @@
   },
   {
    "case": "INVALID old value mismatch",
-   "input": "case33.bin",
+   "input": "case35.bin",
    "input_bytes": 350,
    "native": false,
    "guest": false,
@@ -446,26 +474,6 @@
   },
   {
    "case": "INVALID batch: the 7th of 12 transfer signatures bad",
-   "input": "case34.bin",
-   "input_bytes": 1793,
-   "native": false,
-   "guest": false,
-   "native_error": "bad transfer",
-   "guest_error": "Guest panicked: rejected: bad transfer",
-   "ok": true
-  },
-  {
-   "case": "INVALID batch: two transfers' signatures swapped",
-   "input": "case35.bin",
-   "input_bytes": 1793,
-   "native": false,
-   "guest": false,
-   "native_error": "bad transfer",
-   "guest_error": "Guest panicked: rejected: bad transfer",
-   "ok": true
-  },
-  {
-   "case": "INVALID batch: transfer signature with s = n",
    "input": "case36.bin",
    "input_bytes": 1793,
    "native": false,
@@ -475,7 +483,7 @@
    "ok": true
   },
   {
-   "case": "INVALID batch: transfer signature with r = 0",
+   "case": "INVALID batch: two transfers' signatures swapped",
    "input": "case37.bin",
    "input_bytes": 1793,
    "native": false,
@@ -485,7 +493,7 @@
    "ok": true
   },
   {
-   "case": "INVALID batch: transfer signature with r = p",
+   "case": "INVALID batch: transfer signature with s = n",
    "input": "case38.bin",
    "input_bytes": 1793,
    "native": false,
@@ -495,8 +503,28 @@
    "ok": true
   },
   {
-   "case": "INVALID batch: bad withdrawal signature after 12 good transfers",
+   "case": "INVALID batch: transfer signature with r = 0",
    "input": "case39.bin",
+   "input_bytes": 1793,
+   "native": false,
+   "guest": false,
+   "native_error": "bad transfer",
+   "guest_error": "Guest panicked: rejected: bad transfer",
+   "ok": true
+  },
+  {
+   "case": "INVALID batch: transfer signature with r = p",
+   "input": "case40.bin",
+   "input_bytes": 1793,
+   "native": false,
+   "guest": false,
+   "native_error": "bad transfer",
+   "guest_error": "Guest panicked: rejected: bad transfer",
+   "ok": true
+  },
+  {
+   "case": "INVALID batch: bad withdrawal signature after 12 good transfers",
+   "input": "case41.bin",
    "input_bytes": 1911,
    "native": false,
    "guest": false,
@@ -506,7 +534,7 @@
   },
   {
    "case": "DISHONEST touched leaf beyond 2^D (phantom account)",
-   "input": "case40.bin",
+   "input": "case42.bin",
    "native": false,
    "guest": false,
    "native_error": "leaf index beyond depth",
@@ -515,7 +543,7 @@
   },
   {
    "case": "DISHONEST touched leaf listed twice",
-   "input": "case41.bin",
+   "input": "case43.bin",
    "native": false,
    "guest": false,
    "native_error": "leaf indices not ascending",
@@ -524,7 +552,7 @@
   },
   {
    "case": "DISHONEST touched leaves unsorted",
-   "input": "case42.bin",
+   "input": "case44.bin",
    "native": false,
    "guest": false,
    "native_error": "leaf indices not ascending",
@@ -533,7 +561,7 @@
   },
   {
    "case": "DISHONEST sibling beyond the tree (level D + 1)",
-   "input": "case43.bin",
+   "input": "case45.bin",
    "native": false,
    "guest": false,
    "native_error": "sibling out of range",
@@ -542,7 +570,7 @@
   },
   {
    "case": "DISHONEST siblings unsorted",
-   "input": "case44.bin",
+   "input": "case46.bin",
    "native": false,
    "guest": false,
    "native_error": "siblings not ascending",
@@ -551,7 +579,7 @@
   },
   {
    "case": "DISHONEST deposit credited to another key's account",
-   "input": "case45.bin",
+   "input": "case47.bin",
    "native": false,
    "guest": false,
    "native_error": "credit to another key",
@@ -560,7 +588,7 @@
   },
   {
    "case": "DISHONEST deposit credited to a slot not in the witness",
-   "input": "case46.bin",
+   "input": "case48.bin",
    "native": false,
    "guest": false,
    "native_error": "account not in the witness",
@@ -569,7 +597,7 @@
   },
   {
    "case": "DISHONEST request debiting an account not in the witness",
-   "input": "case47.bin",
+   "input": "case49.bin",
    "native": false,
    "guest": false,
    "native_error": "account not in the witness",
@@ -578,7 +606,7 @@
   },
   {
    "case": "DISHONEST deposit record of 101 bytes",
-   "input": "case48.bin",
+   "input": "case50.bin",
    "native": false,
    "guest": false,
    "native_error": "deposit length",
@@ -587,7 +615,7 @@
   },
   {
    "case": "DISHONEST trailing byte after the batch",
-   "input": "case49.bin",
+   "input": "case51.bin",
    "native": false,
    "guest": false,
    "native_error": "trailing input",
@@ -596,7 +624,7 @@
   },
   {
    "case": "HINT the honest hints",
-   "input": "case50.bin",
+   "input": "case52.bin",
    "native": true,
    "guest": true,
    "guest_error": "",
@@ -604,7 +632,7 @@
   },
   {
    "case": "HINT a surplus hint after the last",
-   "input": "case51.bin",
+   "input": "case53.bin",
    "native": true,
    "guest": true,
    "guest_error": "",
@@ -612,22 +640,6 @@
   },
   {
    "case": "HINT R's hint with the odd y (p - y)",
-   "input": "case52.bin",
-   "native": true,
-   "guest": false,
-   "guest_error": "Guest panicked: rejected: bad signature",
-   "ok": true
-  },
-  {
-   "case": "HINT the key's hint with the odd y (p - y)",
-   "input": "case53.bin",
-   "native": true,
-   "guest": false,
-   "guest_error": "Guest panicked: rejected: bad signature",
-   "ok": true
-  },
-  {
-   "case": "HINT a hint off the curve (y + 2)",
    "input": "case54.bin",
    "native": true,
    "guest": false,
@@ -635,7 +647,7 @@
    "ok": true
   },
   {
-   "case": "HINT two hints swapped",
+   "case": "HINT the key's hint with the odd y (p - y)",
    "input": "case55.bin",
    "native": true,
    "guest": false,
@@ -643,7 +655,7 @@
    "ok": true
   },
   {
-   "case": "HINT the last hint missing",
+   "case": "HINT a hint off the curve (y + 2)",
    "input": "case56.bin",
    "native": true,
    "guest": false,
@@ -651,7 +663,7 @@
    "ok": true
   },
   {
-   "case": "HINT no hints",
+   "case": "HINT two hints swapped",
    "input": "case57.bin",
    "native": true,
    "guest": false,
@@ -659,8 +671,24 @@
    "ok": true
   },
   {
-   "case": "BOUND a sibling left out, old_value lowered by its sum",
+   "case": "HINT the last hint missing",
    "input": "case58.bin",
+   "native": true,
+   "guest": false,
+   "guest_error": "Guest panicked: rejected: bad signature",
+   "ok": true
+  },
+  {
+   "case": "HINT no hints",
+   "input": "case59.bin",
+   "native": true,
+   "guest": false,
+   "guest_error": "Guest panicked: rejected: bad signature",
+   "ok": true
+  },
+  {
+   "case": "BOUND a sibling left out, old_value lowered by its sum",
+   "input": "case60.bin",
    "native": true,
    "guest": true,
    "old_root_differs": true,
@@ -668,7 +696,7 @@
   },
   {
    "case": "BOUND a touched balance raised by 1 (with old_value)",
-   "input": "case59.bin",
+   "input": "case61.bin",
    "native": true,
    "guest": true,
    "old_root_differs": true,

@@ -1,6 +1,6 @@
 {
  "module": "notes",
- "image_id": "422a7c8a13da5c28a380d457b464ff4627151e6b4fbca9f09acae6773ee85df7",
+ "image_id": "57d90d8143107e913347452ea95ca999eac4ede21dca3e85673f079bc0df39c4",
  "leaf_sizes": {
   "settle_op": 1871,
   "settle_any": 1865,
@@ -290,7 +290,7 @@
    "value": 12330
   },
   {
-   "check": "guest (image 422a7c8a) agrees with the native program on all 20 inputs",
+   "check": "guest (image 57d90d81) agrees with the native program on all 20 inputs",
    "ok": true
   }
  ],
@@ -301,7 +301,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 764498,
+   "cycles_user": 585641,
    "error": null
   },
   {
@@ -409,7 +409,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 1065792,
+   "cycles_user": 1064162,
    "error": null
   },
   {
@@ -427,7 +427,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 718938,
+   "cycles_user": 554218,
    "error": null
   },
   {
@@ -436,7 +436,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 753649,
+   "cycles_user": 579248,
    "error": null
   },
   {
@@ -445,7 +445,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 753649,
+   "cycles_user": 579248,
    "error": null
   },
   {
@@ -454,7 +454,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 661983,
+   "cycles_user": 498466,
    "error": null
   },
   {
@@ -472,7 +472,7 @@
    "native_ok": true,
    "guest_ok": true,
    "same": true,
-   "cycles_user": 665585,
+   "cycles_user": 505869,
    "error": null
   }
  ],
