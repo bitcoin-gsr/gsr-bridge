@@ -13,7 +13,9 @@ standard policy):
   alice forces a burn certified by V, and a third party settles both after T_op (S3, settle_any); T_freeze blocks
   without a settlement, freeze_timeout; dave burns the coin from carol, bob burns his state and a coin from alice
   (a step that resolves two receipts), and a rescuer pays both from F (rescue).
-  Users rebuild the module root from the mined transactions alone (the settlements' witnesses and inputs).
+  erin uses the wallet CLI (csv_wallet.py) throughout: her deposit is minted in S1; she builds chain.json from the
+  node (`chain`) and syncs, pays carol through the JSON hand-offs (the operator checks hers with vet_handoff before
+  S2), receives a coin from alice (`receive`), and at the end rebuilds F''s module root from the node alone.
 
   RAYON_NUM_THREADS=10 python3 bridge/zkproof/regtest_shielded.py
 
@@ -38,7 +40,7 @@ import shielded as S  # noqa: E402
 import csv_wallet  # noqa: E402
 import live_runs  # noqa: E402
 import transactions  # noqa: E402
-from gsrlib import Regtest, sha  # noqa: E402
+from gsrlib import BIN, Regtest, sha  # noqa: E402
 from test_framework.messages import CTransaction, from_hex  # noqa: E402
 
 HOST = HERE / "target/release/csv-host"
@@ -92,23 +94,26 @@ def raw_tx(net, txid_hex):
     return from_hex(CTransaction(), net.node.cli("getrawtransaction", txid_hex)).serialize_without_witness()
 
 
-def chain_settlement(net, txid_hex, rescue=False):
-    """A watcher's view of a mined settlement or rescue: (deposits, bonds, DA, beneficiary, new value), from its
-    witness and inputs."""
-    v = net.node.cli("getrawtransaction", txid_hex, "2")
-    w = [bytes.fromhex(x) for x in v["vin"][0]["txinwitness"]]
-    sats = lambda x: round(x * 100_000_000)  # noqa: E731
-    value = sats(v["vout"][0]["value"])
-    if rescue:          # ..., da, beneficiary, wd_total, wd_hash, new_root, fstate, script, control
-        return [], [], w[-8], w[-7], value
-    # ..., da, req_blob, dep_blob, beneficiary, wd_total, wd_hash, new_root, 7 lineage items, config, state, script, control
-    da, req_blob, dep_blob, ben = w[-18], w[-17], w[-16], w[-15]
-    nd, nr = len(dep_blob) // covenants.DEP_LEN, len(req_blob) // S.REQ_LEN
-    ins = v["vin"]
-    deps = [(bytes.fromhex(ins[1 + j]["txid"])[::-1] + ins[1 + j]["vout"].to_bytes(4, "little"),
-             sats(ins[1 + j]["prevout"]["value"]), dep_blob[100 * j:100 * (j + 1)]) for j in range(nd)]
-    bonds = [sats(ins[1 + nd + j]["prevout"]["value"]) for j in range(nr)]
-    return deps, bonds, da, ben, value
+class Cli:
+    """A wallet driven through csv_wallet.py's CLI, as a user would."""
+
+    def __init__(self, path, node_cli):
+        self.path, self.node_cli = path, node_cli
+        for p in (path, path.with_name(path.stem + ".chain.json")):
+            p.unlink(missing_ok=True)
+        subprocess.run(["rm", "-rf", str(path.with_name(path.stem + ".receipts"))], check=True)
+
+    def __call__(self, *a):
+        r = subprocess.run([sys.executable, str(HERE.parent / "csv_wallet.py"), str(self.path), *map(str, a)],
+                           capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(f"csv_wallet.py {a[0]}: {r.stderr[-1500:]}")
+        out = r.stdout.strip().splitlines()[-1]
+        return json.loads(out) if out[:1] in "{[" else out
+
+    def sync(self, d, genesis):
+        self("chain", genesis, d / "chain.json", *self.node_cli)
+        return self("sync", d / "chain.json", 1)
 
 
 def main():
@@ -138,6 +143,9 @@ def main():
         bid = bridge.bid
         W = {n: csv_wallet.Wallet(n, bid, STEP, prover="real") for n in ("alice", "bob", "carol", "dave", "operator")}
         mined = [(g.txid_hex, False)]
+        erin = Cli(d / "erin.json", [str(BIN / "bitcoin-cli"), "-datadir=" + rt.datadir, *rt.chain_args])
+        erin("new", "erin", bid.hex(), STEP.hex())
+        erin_addr = bytes.fromhex(erin("address"))
 
         def settle(tr, deps, reqs, receipts, mode, new_state, label, wallet="sponsor"):
             receipt, seal = prove_settle(tr.raw, receipts, label)
@@ -158,28 +166,48 @@ def main():
         d1, d1s, dep1 = bridge.deposit_tx(ws["alice"], W["alice"].address(), 200_000, R=5)
         net.send("deposit alice 200k (recipient: her address)", d1, d1s, mine=False)
         d2, d2s, dep2 = bridge.deposit_tx(ws["bob"], W["bob"].address(), 150_000, R=5)
-        net.send("deposit bob 150k", d2, d2s)
-        for w, t in ((ws["alice"], d1), (ws["bob"], d2)):
+        net.send("deposit bob 150k", d2, d2s, mine=False)
+        d3, d3s, dep3 = bridge.deposit_tx(ws["carol"], erin_addr, 100_000, R=5)
+        net.send("deposit erin 100k (her CLI wallet's address)", d3, d3s)
+        for w, t in ((ws["alice"], d1), (ws["bob"], d2), (ws["carol"], d3)):
             w.coins.append(transactions.utxo_of(t, 1))
-        du1, du2 = transactions.utxo_of(d1, 0), transactions.utxo_of(d2, 0)
-        b1 = S.Batch(deposits=[(du1.outpoint36, du1.value, dep1), (du2.outpoint36, du2.value, dep2)],
+        du = [transactions.utxo_of(t, 0) for t in (d1, d2, d3)]
+        b1 = S.Batch(deposits=[(u.outpoint36, u.value, dep) for u, dep in zip(du, (dep1, dep2, dep3))],
                      beneficiary=W["operator"].address())
         s1, tr1 = S.run_program(bid, bridge.head.tree, bridge.head.utxo.value, bridge.head.seq, b1)
-        settle(tr1, [du1, du2], [], [], "op", s1, "S1 settlement (operator; 2 deposits minted; real proof)")
+        settle(tr1, du, [], [], "op", s1, "S1 settlement (operator; 3 deposits minted; real proof)")
+        e1 = erin.sync(d, g.txid_hex)
+        assert e1["root"] == s1.root()[0].hex() and erin("balance")["balance"] == 100_000, (e1, erin("balance"))
 
         # ---- S2: alice pays carol 50k; bob burns 30k to his L1 address (his step verified in the settlement)
         bob_dest, alice_dest, dave_dest = (bytes(ws[n].spk) for n in ("bob", "alice", "dave"))
-        nfA, (coinAC,), feeA, rA = W["alice"].pay(s1, [(W["carol"].address(), 50_000)], 1_000)
+        erin_addr2 = bytes.fromhex(erin("address"))
+        nfA, (coinAC, coinAE), feeA, rA = W["alice"].pay(s1, [(W["carol"].address(), 50_000), (erin_addr2, 5_000)], 1_000)
+        csv_wallet.handoffs(W["alice"], d / "alice-to-erin", nfA, [coinAE], feeA, rA)
         nfB, (coinB,), feeB, rB = W["bob"].pay(s1, [(S.burn_address(bid, bob_dest), 30_000)], 1_000)
         W["carol"].receive(coinAC, rA)
+        erin("pay", W["carol"].address().hex(), 20_000, 500, d / "erin-pay")
+        # the operator checks erin's hand-off before it publishes her nullifier; carol takes her coin
+        ho = json.loads((d / "erin-pay/for-operator.json").read_text())
+        nfE, feeE = csv_wallet.nullifier_of(ho["nullifier"]), csv_wallet.held_of(ho["fee"])
+        rE = csv_wallet.write_receipt(d / "operator.receipts", ho["receipt"])
+        assert S.vet_handoff(bid, s1, nfE, feeE, None, feeE.out_root) == [] and \
+            csv_wallet.verify_receipt(rE, S.journal(STEP, feeE.out_root)), "erin's hand-off"
+        cj = json.loads((d / "erin-pay/coin.json").read_text())
+        coinEC = csv_wallet.held_of(cj["coin"])
+        assert W["carol"].receive(coinEC, csv_wallet.write_receipt(d / "carol.receipts", cj["receipt"]))
         ben2 = W["operator"].address()
-        b2 = S.Batch(nullifiers=[nfA, nfB], burns=[S.BurnIn(30_000, 0, coinB.partial, bob_dest, coinB.path)], beneficiary=ben2)
+        b2 = S.Batch(nullifiers=[nfA, nfB, nfE], burns=[S.BurnIn(30_000, coinB.idx, coinB.partial, bob_dest, coinB.path)],
+                     beneficiary=ben2)
         s2, tr2 = S.run_program(bid, s1, bridge.head.utxo.value, bridge.head.seq, b2)
-        S2 = settle(tr2, [], [], [rB], "op", s2, "S2 settlement (operator; 2 nullifiers, bob's burn paid 30k; real proof)")
+        S2 = settle(tr2, [], [], [rB], "op", s2, "S2 settlement (operator; 3 nullifiers, bob's burn paid 30k; real proof)")
         assert S2.vout[1].nValue == 30_000 and bytes(S2.vout[1].scriptPubKey) == bob_dest
-        for f, r in ((feeA, rA), (feeB, rB)):
-            W["operator"].receive(S.replace(f, rand=W["operator"].rands[ben2]), r)
-        assert W["carol"].final(s2, coinAC)
+        for f, r in ((feeA, rA), (feeB, rB), (feeE, rE)):
+            W["operator"].receive(f, r)
+        assert W["carol"].final(s2, coinAC) and W["carol"].final(s2, coinEC)
+        assert erin("receive", d / "alice-to-erin/coin.json")["amount"] == 5_000
+        e2 = erin.sync(d, g.txid_hex)
+        assert e2["status"] == "ready" and erin("balance")["balance"] == 100_000 - 20_500 + 5_000, (e2, erin("balance"))
 
         # ---- the operator stops settling: carol forces her nullifier (a payment to dave), alice forces a burn
         nfCD, (coinCD,), _, rC = W["carol"].pay(s2, [(W["dave"].address(), 20_000)], 0)
@@ -198,7 +226,8 @@ def main():
         ws["alice"].coins.append(transactions.utxo_of(ta, 1))
         pv = transactions.Prover("alice's prover")
         cr = S.reclaim_root(ws["alice"].pk)
-        rq_ab = S.burn_request(bid, ws["alice"].pk, alice_dest, 40_000, 0, coinAB.partial, coinAB.path, 0, None, pv.pk, 0, cr)
+        rq_ab = S.burn_request(bid, ws["alice"].pk, alice_dest, 40_000, coinAB.idx, coinAB.partial, coinAB.path, 0, None,
+                               pv.pk, 0, cr)
         agg_r, agg_s = prove_agg([rAB.parent], "aggregation over alice's burn step (V's proof)")
         h = sha(STEP + S.journal(STEP, coinAB.out_root))
         assert agg_r["journal"] == h.hex()
@@ -225,10 +254,10 @@ def main():
         net.send("freeze_timeout (F holds the module root)", FZ, FZs)
         fz = transactions.FrozenPool(bid, bridge.head.tree.copy(), {(0, 0): transactions.utxo_of(FZ, 0)})
         nfD, (coinD,), _, rD = W["dave"].pay(fz.tree, [(S.burn_address(bid, dave_dest), 20_000)], 0)
-        nfBo, (coinBo,), _, rBo = W["bob"].pay(fz.tree, [(S.burn_address(bid, bob_dest), 25_000)], 0)
+        nfBo, (coinBo,), _, rBo = W["bob"].pay(fz.tree, [(S.burn_address(bid, bob_dest), 25_000)], 0, spend_all=True)
         assert len(W["bob"].stats[-1]["resolve_seconds"]) == 2, "bob's burn spends his state and alice's coin"
-        rb = S.Batch(nullifiers=[nfD, nfBo], burns=[S.BurnIn(20_000, 0, coinD.partial, dave_dest, coinD.path),
-                                                   S.BurnIn(25_000, 0, coinBo.partial, bob_dest, coinBo.path)],
+        rb = S.Batch(nullifiers=[nfD, nfBo], burns=[S.BurnIn(20_000, coinD.idx, coinD.partial, dave_dest, coinD.path),
+                                                   S.BurnIn(25_000, coinBo.idx, coinBo.partial, bob_dest, coinBo.path)],
                      beneficiary=sha(b"rescuer's address"))
         fs1, rtr = S.run_program(bid, fz.tree, fz.utxos[(0, 0)].value, covenants.RESCUE_SEQ, rb)
         receipt, seal = prove_settle(rtr.raw, [rD, rBo], "rescue: dave's and bob's burns")
@@ -240,21 +269,14 @@ def main():
         transactions.apply_rescue(fz, X, fs1)
         mined.append((X.txid_hex, True))
 
-        # ---- a user's recovery path: the module root from the mined transactions alone
-        gtx = net.node.cli("getrawtransaction", g.txid_hex, "2")
-        blob = bytes.fromhex(gtx["vout"][1]["scriptPubKey"]["hex"])[3:]
-        st = S.CsvState(blob[:32], blob[32:64])
-        chain = {"step_id": blob[:32].hex(), "vroot": blob[32:64].hex(), "settlements": []}
-        for txid, resc in mined[1:]:
-            deps, bonds, da, ben, value = chain_settlement(net, txid, resc)
-            st = S.apply_da(st, bid, deps, bonds, da, ben, value)
-            chain["settlements"].append({"txid": txid, "bid": bid.hex(), "deps": [[o.hex(), a, x.hex()] for o, a, x in deps],
-                                         "bonds": bonds, "da": da.hex(), "beneficiary": ben.hex(), "value": value})
-        assert st.root() == fz.tree.root(), "replay differs"
-        (d / "chain.json").write_text(json.dumps(chain, indent=1) + "\n")
-        print(f"  replay from the chain rebuilds F' (module root and value); {d / 'chain.json'} for csv_wallet.py sync",
-              flush=True)
+        # ---- a user's recovery path: the module root from the node alone (erin's CLI: chain, then sync)
+        e3 = erin.sync(d, g.txid_hex)
+        chain = json.loads((d / "chain.json").read_text())
+        assert [x["txid"] for x in chain["settlements"]] == [t for t, _ in mined[1:]] and chain["frozen"]
+        assert e3["root"] == fz.tree.root()[0].hex() and csv_wallet.replay(chain, bid).root() == fz.tree.root(), "replay differs"
+        print(f"  erin's CLI rebuilds F' (module root and value) from the node; {d / 'chain.json'}", flush=True)
         steps = [dict(label=w.name, **s) for w in W.values() for s in w.stats]
+        steps += [dict(label="erin (CLI)", **s) for s in json.loads((d / "erin.json").read_text())["stats"]]
         out = {"module": "shielded-csv", "image_ids": ids, "aggregation_image_id": AGG_ID.hex(),
                "verifier_bytes": {"settle": len(v_settle), "aggregate": len(v_agg)}, "transactions": live_runs.LOG,
                "settlement_proofs": PROVED, "step_proofs": steps, "replay_ok": True, "network": "regtest",

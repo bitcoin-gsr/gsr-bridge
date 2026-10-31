@@ -446,6 +446,7 @@ def main():
     pre_noop = Dv.k
     nfN = Dv.noop(sB2)[0]
     out_noop = step_inputs[-1][1]
+    noop_at = {"no-op over one void transaction": len(step_inputs) - 1}
     check("dave proves the no-op in history B: his balance is the one before t (15k), with t's 3k back",
           out_noop["ok"] and out_noop["bal"] == t_state.essence.bal == 15_000 and Dv.k == pre_noop + 1,
           error=out_noop.get("error"), bal=out_noop.get("bal"))
@@ -472,6 +473,7 @@ def main():
                                                                  0, sha(b"n1")))[0], "root not in the history")
     nfN2 = Bx.noop(yB2)[0]
     out_n2 = step_inputs[-1][1]
+    noop_at["no-op over two void transactions"] = len(step_inputs) - 1
     check("bob's no-op over both void transactions goes back to his state before them",
           out_n2["ok"] and out_n2["bal"] == S0.essence.bal, error=out_n2.get("error"))
     yB3, _ = S.run_program(bid, yB2, vA, bridge.head.seq + 2, S.Batch(nullifiers=[nfN2], beneficiary=ben4))
@@ -581,8 +583,9 @@ def main():
               "freeze_request": len(covenants.FREEZE_REQUEST), "req_with_head": len(covenants.REQ_WITH_HEAD),
               "req_refund": len(covenants.REQ_REFUND), "f_rescue": len(covenants.RESCUE),
               "f_rescue_shared": len(covenants.RESCUE_SHARED)}
+    noops = {k: {f: guest[len(settle_inputs) + i][f] for f in ("cycles_user", "cycles_total")} for k, i in noop_at.items()}
     out = {"module": "shielded-csv", "image_ids": ids, "req_len": S.REQ_LEN, "leaf_sizes": leaves, "cases": rows,
-           "program_checks": prog, "guest": guest, "all_ok": ok_all}
+           "program_checks": prog, "guest": guest, "noop_cycles": noops, "all_ok": ok_all}
     (HERE.parent / "measurements/shielded_csv_offline.json").write_text(json.dumps(out, indent=1, default=lambda b: b.hex()) + "\n")
     print("ALL OK" if ok_all else "MISMATCH")
     return 0 if ok_all else 1

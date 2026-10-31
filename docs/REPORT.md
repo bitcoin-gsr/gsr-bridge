@@ -412,32 +412,40 @@ How it works:
 - **Forced requests.** A censored user forces a nullifier, or a burn certified by a shared verifier transaction V,
   through a 407 B request. The guest decides every request from chain data, so junk cannot force a freeze.
 - **After a freeze** users leave through `rescue` and `rescue_shared` only.
+- **Reorgs.** A transaction whose root a reorg replaced is void. If its nullifier was republished, the account
+  proves a no-op back to its last final state, over any number of void transactions.
+- **Privacy from receivers.** A receiver gets its coin's path in the sender's output tree, which shows nothing of
+  the other outputs or the fee.
+- **The wallet** checks every received coin against its receipt, builds its chain data from the user's own node,
+  and hands off JSON. The operator checks each hand-off before publishing it.
 
 Measured, Apple M4 Pro:
 
 | Item | Value |
 |---|---|
-| Payment step (state and one received coin) | 260,142 user cycles (2^19); 23.3 s on Metal, 71.1 s on the CPU (10 threads) |
-| New account from a mint | 137,353 user cycles (2^18) |
+| Payment step (state and one received coin) | 167,228 user cycles (2^18); 16.5 s on Metal, 52.1 s on the CPU (10 threads) |
+| New account from a mint | 109,114 user cycles (2^18) |
 | Receipt a payee receives per coin | 222,668 B, off chain |
-| Settlement per nullifier / per burn / per deposit | 60,942 / 29,187 / 7,339 user cycles |
+| Settlement: empty / 1 nullifier / 16 nullifiers | 65,892 / 539,885 / 1,730,247 user cycles |
+| Settlement per further nullifier / per burn / per deposit | 61,190 / 29,246 / 7,339 user cycles |
 | DA per payment / per operator burn | 48 / 6 WU |
-| Settlement with 2 deposits, real verifier (regtest) | 311,604 WU |
-| Settlement with 2 payments and a burn / a watcher's with 3 forced requests / rescue of 2 burns (regtest, real verifier) | 310,706 / 314,696 / 308,531 WU |
-| Settlement of 16 nullifiers, proof | 80.4 s on Metal, 207.4 s on the CPU (10 threads) |
+| Settlement with 3 deposits, real verifier (regtest) | 312,358 WU |
+| Settlement with 3 payments and a burn / a watcher's with 3 forced requests / rescue of 2 burns (regtest, real verifier) | 310,795 / 314,737 / 308,531 WU |
+| Settlement of 16 nullifiers, proof | 84.7 s on Metal, 217.5 s on the CPU (10 threads) |
 
 Tests:
-- **The offline suite** (`bridge/runs/test_shielded.py`) passes all 75 checks: 24 consensus cases and 51 program
-  checks. The guests agree with the native programs on all 48 inputs.
+- **The offline suite** (`bridge/runs/test_shielded.py`) passes all 94 checks: 24 consensus cases and 70 program
+  checks, including reorgs that void one and two transactions in a row and the wallet's refusal of forged coins.
+  The guests agree with the native programs on all 57 inputs.
 - **The regtest lifecycle** (`bridge/zkproof/regtest_shielded.py`) uses real proofs throughout: deposits,
-  payments, a burn, forced requests settled by a third party, a freeze and a rescue. A user rebuilds the module
-  root from the chain alone.
+  payments, a burn, forced requests settled by a third party, a freeze and a rescue. One user drives the wallet
+  CLI throughout, and at the end rebuilds the module root from her own node.
 
 Limits:
 - **Proving binds before block space does.**
   - A block of DA is ≈ 76,800 payments, ≈ 4.7G settlement cycles.
   - One M4 Pro on Metal proves ≈ 210 payments per 10-minute block at the margin (*estimated*).
   - Segments prove in parallel on separate machines.
-- **The payment step misses the 60 s bar on the CPU** (71.1 s; 23.3 s on Metal). Two savings in the step's
-  finalize checks could bring it from 2^19 back to 2^18 (not built).
+- **Any settlement that carries a payment is at least a 2^20 proof**: the batch signature check costs ≈ 474k
+  cycles for the first nullifier.
 - The rescue resolves one receipt per burn.

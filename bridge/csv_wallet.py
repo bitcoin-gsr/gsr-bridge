@@ -632,6 +632,10 @@ def main(argv):
     if cmd == "seed":
         print(w.seed.hex() if w.seed else "")
         return 0
+    if cmd == "address":
+        print(w.address().hex())
+        save_json(path, w.to_json())
+        return 0
     if cmd == "sync":
         chain = load_json(args[0])
         conf = int(args[1]) if len(args) > 1 else CONFIRMATIONS
@@ -649,8 +653,6 @@ def main(argv):
                           "frozen": chain.get("frozen", False)}))
     elif cmd == "status":
         print(json.dumps({"status": s, "frozen": chain.get("frozen", False), "states": len(w.states)}))
-    elif cmd == "address":
-        print(w.address().hex())
     elif cmd == "balance":
         p = w.pending
         print(json.dumps({"balance": w.balance(st), "status": s,

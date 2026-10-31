@@ -1183,5 +1183,15 @@
    "error": null
   }
  ],
+ "noop_cycles": {
+  "no-op over one void transaction": {
+   "cycles_user": 109878,
+   "cycles_total": 262144
+  },
+  "no-op over two void transactions": {
+   "cycles_user": 131405,
+   "cycles_total": 262144
+  }
+ },
  "all_ok": true
 }

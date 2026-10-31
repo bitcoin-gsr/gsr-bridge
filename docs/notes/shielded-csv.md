@@ -15,7 +15,7 @@ describes the code and its measurements.
 
 | # | Question | Decision |
 |---|---|---|
-| 1, 2 | Client proof system | RISC Zero client steps (option 1a). A payment step (previous state and one received coin) proves end to end in **15.5 s on Metal and 46.7 s on the CPU** (*measured*, M4 Pro), under the 60 s bar on both. The step as built (Phase 1) is 2^19 cycles: 23.3 s on Metal, 71.1 s on 10 CPU threads. Plonky2 verification in the guest would cost ≈ 340M cycles per burn (*estimated* from 113,700 measured cycles per Poseidon permutation), 34 times the 10M bar |
+| 1, 2 | Client proof system | RISC Zero client steps (option 1a). A payment step (previous state and one received coin) proves end to end in **15.5 s on Metal and 46.7 s on the CPU** (*measured*, M4 Pro), under the 60 s bar on both. The step as built (Phase 1) is 2^18 cycles: 16.5 s on Metal, 52.1 s on 10 CPU threads. Plonky2 verification in the guest would cost ≈ 340M cycles per burn (*estimated* from 113,700 measured cycles per Poseidon permutation), 34 times the 10M bar |
 | 3 | Nullifier encoding | A 16-byte key id H(P)[:16] and a 32-byte hash commitment c to the transaction: **48 WU per payment**, against 64 for the paper's (P, R) and 64 + 32/n with the aggregate s. The guest checks each BIP 340 signature, so neither R nor s is published |
 | 4 | Accumulator | The indexed nullifier tree of `privacy`'s notes.rs (first occurrence at insert, membership against any later root), plus an append-only log of past roots (IsPrefix and DistinctElement by index). No RFC-6962 log |
 | 5 | Forced peg-out | Option (i) without a new framework leaf: the request is created by the verifier transaction V that certifies the step receipt (its change output), or by a transaction that spends one of V's outputs. The guest checks that chain of transactions deterministically. Forced nullifier publication is a second request kind |
@@ -341,7 +341,8 @@ What the operator sees, from what it is handed and what the settlement guest rea
   commitment). The mint is spent later by a step that reveals only a nullifier.
 - **Withdrawals**: amount and destination, and the burn's label: its tx_hash and id, so the operator learns which
   nullifier made the burn (the burner's own last state update), not the history behind it.
-- **Fees**: each fee label's amount and its nullifier.
+- **Fees**: each fee label's amount and its nullifier. The fee label's path (Phase 1) shows nothing of the
+  transaction's coins.
 - Receipts reveal only their journal, a hash. This relies on RISC Zero's receipts being zero-knowledge, as RISC
   Zero documents them (*cited*, not checked here).
 
@@ -353,7 +354,8 @@ Leaks:
   about the same amount links them. Wallets should pay out round amounts and wait.
 - **Counts**: the number of payments per settlement, and the number of nullifiers per account update (always one).
 - **Coins of one transaction** are linkable by their receivers (shared tx_hash and nullifier), as the paper's §6.3
-  says.
+  says. A receiver learns its own coin and the root the sender worked against, nothing of the other outputs or the
+  fee (Phase 1: random coin indices, empty subtrees derived from the transaction's randomness, paths only).
 - The settlement guest's inputs (P, signatures, burn receipts) are private to the prover and not on chain.
 
 ## 9. zk-coins' L1-inscribed nullifiers
@@ -421,7 +423,7 @@ regtest lifecycle with real proofs).
 | `bridge/zkproof/methods/csv-guest/` | The guests `csv_step` and `csv_settle`. It is a package of its own, so the image IDs of `bridge-guest` (the account module, `afa39808…`, and the aggregation guest, `9862e642…`) are unchanged |
 | `bridge/zkproof/host/src/bin/csv_host.rs` | `csv-host`: execute, prove (each assumption resolved with the step receipt it names), verify, the padded settlement receipt for the settle leaves, and `agg-prove` for a shared verifier V |
 | `bridge/shielded.py` | The framework interface (module state, genesis blob, F leaves, request records), the operator's batch plan and program input, the client's step input, and the DA replay |
-| `bridge/csv_wallet.py` | The client wallet and its CLI (`new`, `sync`, `address`, `balance`, `pay`, `burn`, `receive`, `confirm`) |
+| `bridge/csv_wallet.py` | The client wallet and its CLI (`new`, `seed`, `chain`, `sync`, `status`, `address`, `balance`, `pay`, `burn`, `receive`, `noop`, `drop-pending`, `forced-nullifier`, and the operator's `vet`) |
 | `bridge/runs/test_shielded.py` | The offline adversarial suite |
 | `bridge/zkproof/regtest_shielded.py` | The regtest lifecycle with real proofs |
 | `bridge/measure/shielded_csv.py` | Cycles by step shape and settlement content, sizes, proof times |
@@ -445,68 +447,141 @@ regtest lifecycle with real proofs).
   - A wrong serialization is an error: no proof exists, and the settler must give the right one.
   - A chain of transactions that does not fit is a rejection, and the bond goes to the beneficiary.
 - **A transaction has an output tree of depth 4**: the new state in slot 0, the fee label in slot 1, and up to 14
-  coins.
+  coins. The tree hides what a receiver should not learn:
+  - the sender puts each coin at a random index (coin idx in slot 2 + idx);
+  - a subtree that holds no label is a hash of the transaction's randomness and its position, which only the sender
+    can compute;
+  - a receiver gets its label's path (4 nodes), not the tree.
+
+  So a path shows nothing of the other outputs: an empty subtree looks like another receiver's coins, and the fee
+  label sits behind the state's. Only the labels' paths are hashed.
 - **Spent sets are per account.** Each state commits to an indexed tree of the keys of the coins, fees and mints
   it has spent. A coin's key is its nullifier's leaf index and its index (FEE_IDX for a fee); a mint's key is its
   index in the mint tree.
-- **The no-op is one level.** A wallet has one transaction in flight and waits until it is final, so only the
-  last transaction t can be void. The no-op step spends t's new state S' with S''s key. It proves two things:
-  DistinctElement for t's root, and that t's nullifier is published. Then it goes back to the state t spent. A
-  no-op of a no-op is refused.
-  - If the no-op's own root is replaced before its nullifier is republished, the wallet proves the no-op again.
-  - If its nullifier is republished in the new history, the account is stuck. That needs two replaced roots in a
-    row for the same account.
+- **The no-op walks back over every void transaction.** A reorg can void several transactions of one account in a
+  row: one that replaces two settlements voids a transaction against the first and the next one against the
+  second. If their nullifiers are republished, the state before them cannot be spent directly, and the state
+  between them is not final. The no-op step spends the newest state S_k with its key and opens the chain of
+  transactions t_k, …, t_(b+1) back to a state S_b. For each t_i it proves that t_i made the state (its transaction
+  hash), DistinctElement for t_i's root, and that t_i's nullifier is published. S_b must be final, or the chain
+  must start with the account's creation; the no-op takes S_b's balance and spent set.
+  - The chain is unique: each nullifier key maps to one transaction, and each state's key is spent only by the next
+    link, so at most one no-op can take S_b's balance.
+  - It cannot skip a valid transaction: S_b is the newest final state, and every later link must be void.
+  - A no-op is a link like any other, so a no-op whose own root is replaced is walked back over by the next one.
+  - A void transaction that was never republished leaves the state before it spendable: the wallet rolls back and
+    spends that state again.
 - **No Script exit and no exit tree.** `D = 0` and `TREE_DMAX = 0`. F's leaves are `rescue` and `rescue_shared`.
   The rescue guest is the settlement guest with `seq = ffffffff`.
-- **Trees hash with compile-time constants.** The tags' midstates and the empty subtrees are computed by a const
-  SHA-256, and a node is one data block plus a constant padding block. A new account from one coin dropped from
-  296k to 182k user cycles.
+- **Trees hash with compile-time constants.** The tags' midstates, the empty subtrees and the empty spent set's
+  root are computed by a const SHA-256, and a node is one data block plus a constant padding block.
+- **A step checks its reads with one multi-proof per tree.** The nullifier leaves, log leaves and mint leaves a step
+  reads from its working root are checked at the end, each tree in one pass over its touched part. Inputs from one
+  settlement share their log leaf, and their nullifier paths share everything above the level where they diverge.
 
-**Cycles** (*measured*, `csv-host exec-step` and `exec-settle`, user cycles; the proven segment is the next power
-of two):
+**The wallet** (`bridge/csv_wallet.py`):
+- **Accepting a coin.** The wallet recomputes the coin's label from its fields (address, amount, index, partial)
+  and checks that its slot is 2 + index. It verifies the receipt for the out root that the label's path gives.
+  So the receipt proves exactly this coin, and a sender cannot claim another amount. A coin already held is
+  refused.
+- **Finality.** A coin or state is final when its nullifier is in the replayed tree and its root is in the replayed
+  history. `sync` replays settlements with at least 6 confirmations by default.
+- **Chain data.** `chain` builds `chain.json` from the user's own node (`-txindex`). It follows the head from the
+  genesis transaction through every settlement, the freeze and the rescues. A spend counts as a settlement only if
+  its replay gives the root its witness commits to. `sync` checks the bid and those roots.
+- **History.** The account's states form a chain. `confirm` takes the newest state once it is final. It rolls back
+  over a void transaction that was never published, and `noop` proves the no-op when the void transactions were
+  republished.
+- **Inputs.** A payment spends just enough of the final coins, largest first; `all` spends every one.
+- **Files.**
+  - The wallet is a JSON file holding the seed, the states, the coins and the receipt paths.
+  - Hand-offs are JSON with the receipt inside: `coin.json` for the receiver, `for-operator.json` for the
+    operator (the nullifier, the fee label, a burn's label and destination).
+  - Every field read from a hand-off is checked.
+- **Burns.** The CLI refuses a burn to a non-standard destination or below dust before proving it.
+- **The operator.** `vet` (`shielded.vet_handoff`) checks a hand-off before its nullifier is published. A hand-off
+  fails if the key is already used or in a pending request, the signature is bad, the fee or burn label is not in
+  the receipt's out root or not this nullifier's transaction's, the root is outside the history, or the burn is
+  non-standard. The settlement plan names the item it refuses.
+- **Not handled.**
+  - A copy of the wallet must not spend: whichever of two copies spends a state second makes a void transaction,
+    and that copy must be thrown away.
+  - The seed alone recovers the account ID and its deposits, not the coins received; back up after every
+    transaction.
+  - A fee is the settler's: when a watcher settles a forced nullifier, the operator's fee label names an address
+    that is not the operator's, and nobody can spend it.
 
-| Step | User cycles | Segment |
-|---|---:|---:|
-| New account from 1 mint, 1 coin out and a fee | 137,353 | 2^18 |
-| New account from 1 coin, 1 coin out | 181,460 | 2^18 |
-| New account from 1 fee label (the operator), 1 coin out | 181,393 | 2^18 |
-| State alone, 8 coins out | 139,511 | 2^18 |
-| **State and 1 received coin (a payment), 1 coin out and a fee** | **260,142** | **2^19** |
-| New account from 8 coins, 1 coin out / 14 coins out | 740,979 / 765,146 | 2^20 |
+**The reviews** (a usability review that ran the CLI on regtest, and a review against the paper) found these, and
+Phase 1 fixed them:
 
-Each further input costs ≈ 80k cycles: 79,900 per coin, from 1 to 8 coins, and 78,700 for the state against a
-new account. That covers its label and output path, its nullifier path, its root's log path and the spent-set
-insert. Each further output costs ≈ 1,900. The payment step is above 2^18, unlike Phase 0's spike (210k for the
-same shape). The spike hashed the paths and verified the receipts, but did nothing else a step does: labels, the
-transaction hash, the spent-set witness, parsing. Two savings would cut it, and neither is built yet:
-- one log-prefix check for inputs that share r_init (the usual case: the state and the coin from one settlement);
-- one multi-path for the nullifiers of inputs from the same root.
+| Finding | Fix |
+|---|---|
+| The wallet accepted a coin without checking its label against the receipt, so a sender could claim any amount | The label is recomputed from the coin's fields, and the receipt must prove its out root; duplicates are refused |
+| Hand-offs were pickles holding a path into the sender's proof cache, and loading one ran arbitrary code | JSON with the receipt inside, every field checked |
+| `sync` trusted any `chain.json` | `chain` builds it from the user's node; `sync` checks the bid and each committed root, at a confirmation depth |
+| A burn to a non-standard destination, or below dust, was proven and then rejected | Refused before proving, and by `vet` |
+| One bad hand-off rejected the whole batch with no reason | `vet` before publishing; the plan names the item |
+| One reorg replacing two settlements in a row could leave an account stuck (the one-level no-op) | The no-op walks back over every void transaction |
+| Receivers learned the number of outputs and could brute-force the fee | Random coin indices, empty subtrees from the transaction's randomness, paths only |
+| No `noop`, no seed export, a balance that ignored the transaction in flight, every coin spent each time | `noop`, `drop-pending`, `seed`, `status`; `balance` shows the transaction in flight; just enough inputs |
+| The notes gave the settlement's fixed cost as 65,892 cycles | That is an empty batch; the first nullifier adds ≈ 474k (below) |
+| The payment step was 2^19 | 2^18 (below) |
+
+**Cycles** (*measured*, `csv-host exec-step` and `exec-settle`). A segment holds the user cycles and the paging
+cycles; it is proven at the next power of two. "Earlier" is the first Phase 1 build, before the review fixes:
+
+| Step | User cycles | Paging | Segment | Earlier |
+|---|---:|---:|---:|---:|
+| New account from 1 mint, 1 coin out and a fee | 109,114 | 50,437 | 2^18 | 137,353 (2^18) |
+| New account from 1 coin, 1 coin out | 146,692 | 58,090 | 2^18 | 181,460 (2^18) |
+| New account from 1 fee label (the operator), 1 coin out | 145,823 | 58,412 | 2^18 | 181,393 (2^18) |
+| State alone, 8 coins out | 109,515 | 51,120 | 2^18 | 139,511 (2^18) |
+| **State and 1 received coin (a payment), 1 coin out and a fee** | **167,228** | 59,778 | **2^18** | 260,142 (2^19) |
+| New account from 8 coins of one transaction, 1 coin out / 14 coins out | 296,835 / 323,112 | 66,182 / 68,166 | 2^19 | 740,979 / 765,146 (2^20) |
+| No-op over one / two void transactions (offline suite) | 109,878 / 131,405 | | 2^18 | |
+
+Where the savings came from:
+- **The empty spent set's root** was folded at run time in every step, 32 node hashes (≈ 19k cycles). It is now
+  a compile-time constant.
+- **One multi-proof per tree.** The state and the coin of a payment usually come from one settlement, so they read
+  the same log leaf, and their nullifier paths share everything above the level where they diverge. The 8 coins of
+  one transaction share their out root, nullifier leaf and log leaf, so each further one costs ≈ 21k cycles
+  (was ≈ 80k).
+- **The out tree hashes only its labels' paths**: an empty subtree is one hash, not a subtree of hashes.
+
+A no-op costs ≈ 21.5k per further void transaction.
 
 | Settlement | User cycles |
 |---|---:|
-| Fixed (bond mint, log append, root) | 65,892 |
-| Per DA nullifier (BIP 340 check, indexed insert) | 60,942 |
-| Per operator burn (`env::verify`, membership, prefix, burn-set insert) | 29,187 |
+| Empty batch (bond mint, log append, root) | 65,892 |
+| 1 nullifier / 2 nullifiers | 539,885 (2^20) / 634,103 |
+| 16 / 64 nullifiers | 1,730,247 / 4,667,365 |
+| Per further DA nullifier, from 16 to 64 (BIP 340, indexed insert) | 61,190 |
+| Per operator burn (`env::verify`, membership, prefix, burn-set insert) | 29,246 |
 | Per deposit (mint append) | 7,339 |
+
+The first nullifier costs 474k cycles and the second 94k; from 16 on, each costs 61k. The difference is the batch
+signature check: one multi-scalar multiplication over all of a batch's signatures, whose chain of 256 doublings
+and bucket sums are paid once. So any settlement that carries a payment is at least a 2^20 proof.
 
 **Proofs** (*measured*, Apple M4 Pro; `measure/shielded_csv.py --prove`):
 
 | Proof | User cycles (segments) | Receipts resolved | Prover | Segments | Lift, join | Resolves | Padded receipt | **Wall clock** | Peak memory |
 |---|---:|---:|---|---:|---:|---:|---:|---:|---:|
-| New account from a mint | 137,353 (2^18) | 0 | CPU | 20.4 s | 9.8 s | — | — | **30.3 s** | 2.47 GB |
-| | | | Metal | 8.0 s | 2.3 s | — | — | **11.1 s** | 2.58 GB |
-| **Payment (state and 1 received coin)** | 260,142 (2^19) | 2 | CPU | 41.3 s | 9.7 s | 9.9 + 10.0 s | — | **71.1 s** | 4.94 GB |
-| | | | Metal | 15.9 s | 2.3 s | 2.5 + 2.5 s | — | **23.3 s** | 5.11 GB |
-| Settlement of 16 nullifiers | 1,734,443 (2 × 2^20) | 0 | CPU | 172.3 s | 29.5 s | — | 5.5 s | **207.4 s** | 9.81 GB |
-| | | | Metal | 69.2 s | 7.3 s | — | 3.8 s | **80.4 s** | 10.04 GB |
+| New account from a mint | 109,114 (2^18) | 0 | CPU | 21.4 s | 10.1 s | — | — | **31.6 s** | 2.47 GB |
+| | | | Metal | 8.2 s | 2.5 s | — | — | **10.7 s** | 2.58 GB |
+| **Payment (state and 1 received coin)** | 167,228 (2^18) | 2 | CPU | 20.8 s | 10.1 s | 10.4 + 10.7 s | — | **52.1 s** | 2.47 GB |
+| | | | Metal | 8.3 s | 2.5 s | 2.9 + 2.8 s | — | **16.5 s** | 2.61 GB |
+| Settlement of 16 nullifiers | 1,730,247 (2 × 2^20) | 0 | CPU | 181.1 s | 30.6 s | — | 5.7 s | **217.5 s** | 9.77 GB |
+| | | | Metal | 73.1 s | 7.7 s | — | 3.9 s | **84.7 s** | 9.98 GB |
 
 The CPU prover ran with 10 threads (`RAYON_NUM_THREADS=10`, of 14 cores); Phase 0's spike used all cores. The Metal
 host is the same source built in a scratch workspace against branch `metal`'s prover; its receipts verify under
 the same image IDs.
 
-- **The payment misses the 60 s bar on the CPU.** It takes 71.1 s there, against 46.7 s for Phase 0's spike, and
-  23.3 s on Metal, which is under the bar. The step is twice the spike's size (2^19), so the segment costs twice as
-  much. The two savings above could bring it back under 2^18; that is not measured.
+- **The payment is under the 60 s bar on both provers**: 52.1 s on the CPU (10 threads) and 16.5 s on Metal. The
+  first Phase 1 build was 2^19, 71.1 s and 23.3 s. Of the 52.1 s, 21 s are the two resolves, ≈ 10.5 s per receipt
+  the step spends.
 - **Settlement proving binds.** A nullifier costs ≈ 2.8 s of Metal proving at the margin (61k cycles at the
   16-nullifier rate, *estimated*), ≈ 210 payments per 10-minute block per machine. The segments of one settlement
   prove in parallel on separate machines.
@@ -518,7 +593,7 @@ the same image IDs.
 | A payment (its nullifier in the DA) | 48 |
 | An operator burn (its DA entry; plus its payout output) | 6 |
 | Settlement, 2 deposits / 2 payments and a burn / 8 forced requests (stand-in verifier) | 4,965 / 4,067 / 14,762 |
-| Settlement with the real verifier (regtest): 2 deposits / 2 payments and a burn / a watcher's, with 3 forced requests | 311,604 / 310,706 / 314,696 |
+| Settlement with the real verifier (regtest): 3 deposits / 3 payments and a burn / a watcher's, with 3 forced requests | 312,358 / 310,795 / 314,737 |
 | V with a real aggregation proof (one claim) / a rescue with the real verifier (2 burns) | 307,577 / 308,531 |
 | Request (407 B record) / `freeze_request` / refund after 2K | 616 / 4,293 / 1,192 |
 | `freeze_timeout` / `rescue` (2 burns, stand-in) / `rescue_shared` (1 burn, with V's certificate) | 1,432 / 2,065 / 3,276 |
@@ -533,58 +608,67 @@ cycles.
 
 **Tests.**
 - **The offline suite** (`runs/test_shielded.py`, stand-in verifier, gsr-net's consensus code) passes all checks:
-  - 24 consensus cases (17 passes, 7 refusals for the stated reason) and 51 program checks;
+  - 24 consensus cases (17 passes, 7 refusals for the stated reason) and 70 program checks;
   - the lifecycle: deposits minted; payments and a burn; forced nullifiers and forced burns certified by V,
     including one through a T that spends V's change; the operator burning its fees and bonds; `freeze_request` and
     the refund; a freeze, a rescue and a lone `rescue_shared`;
-  - the refusals: double spends, replays, stolen fees and mints, inflation, forged coins and nullifier leaves, a
-    dishonest operator's witness, a forced burn with a wrong certificate root or log index;
-  - a reorg in which a transaction's root is replaced and its nullifier republished, where the no-op restores
-    the balance;
+  - the refusals: double spends, replays, stolen fees and mints, inflation, forged coins, nullifier leaves and
+    multi-proof siblings, a dishonest operator's witness, a forced burn with a wrong certificate root or log index;
+  - the wallet's refusals: a coin claimed at another amount or index than its receipt proves, a coin to someone
+    else's address, a coin received twice; and the operator's `vet_handoff` on six bad hand-offs;
+  - reorgs: a void transaction never republished (the wallet rolls back); one republished (the no-op restores the
+    balance); two in a row, both republished (the one-level no-op is refused, the no-op over both restores it);
+  - receivers' paths hold no empty slot; the wallet file round-trips;
   - the DA replay rebuilds the head's root;
-  - the guests agree with the native programs on all 48 inputs.
+  - the guests agree with the native programs on all 57 inputs.
 - **The regtest lifecycle** (`zkproof/regtest_shielded.py`) has a real proof in every step, settlement, rescue and
-  V. There is no oracle key.
+  V. There is no oracle key. erin uses the wallet CLI throughout, as a user would.
 
 The run, on a private regtest node from the gsr-net binary with standard policy:
 
 | Step | WU | Height |
 |---|---:|---:|
 | Genesis (empty module root; settle and rescue leaves with the real verifier) | 928 | 112 |
-| Deposits: alice 200k and bob 150k, each to their address | 616 each | 113 |
-| S1: the operator mints both | 311,604 | 114 |
-| S2: alice pays carol 50k; bob burns 30k, his step verified in the guest | 310,706 | 115 |
+| Deposits: alice 200k, bob 150k and erin 100k, each to their address (erin's from `csv_wallet.py address`) | 616 each | 113 |
+| S1: the operator mints all three; erin's CLI builds `chain.json` from the node, syncs and sees 100k | 312,358 | 114 |
+| S2: alice pays carol 50k and erin 5k; erin pays carol 20k through the CLI, and the operator checks her hand-off with `vet_handoff`; bob burns 30k, his step verified in the guest. erin receives alice's coin (`receive`) and syncs: 84,500 | 310,795 | 115 |
 | Requests: carol forces her nullifier (a payment to dave), alice forces her burn step's nullifier | 616 each | 116, 117 |
 | G_v, then V: certifies alice's burn step with a real aggregation proof; its change is the forced-burn request. Her burn step also pays bob 10k | 616 / 307,577 | 118, 119 |
-| S3: a watcher's `settle_any` after T_op honours the 3 requests and pays alice's 40k | 314,696 | 123 |
+| S3: a watcher's `settle_any` after T_op honours the 3 requests and pays alice's 40k | 314,737 | 123 |
 | `freeze_timeout` after T_freeze | 1,432 | 130 |
 | Rescue: dave's 20k and bob's 25k burns paid from F, F' keeps the rest. Bob's burn spends his state and alice's coin | 308,531 | 131 |
 
-From the mined transactions alone (the settlements' witnesses and inputs), a user rebuilds F''s module root and
-value. The run writes them in the wallet CLI's format (`zkproof/build/regtest-shielded/chain.json`).
+At the end erin's CLI rebuilds F''s module root and value from the node alone (`chain`, then `sync`). `chain`
+finds each settlement and the rescue by their committed roots and marks the freeze.
 
 Proofs in the run (CPU, 10 threads; a settlement's wall clock includes its padded receipt, ≈ 5.7 s):
 
 | Proof | User cycles (segments) | Receipts resolved | Wall clock | Peak memory |
 |---|---:|---:|---:|---:|
-| S1 | 114,932 (2^18) | 0 | 35.8 s | 2.45 GB |
-| S2 | 692,488 (2^20) | 1 | 111.9 s | 9.80 GB |
-| V's aggregation proof | 10,670 | 1 | 30.3 s | 1.09 GB |
-| S3 | 1,689,132 (2 × 2^20) | 0 | 208.5 s | 9.90 GB |
-| Rescue (2 burns) | 730,554 (2^20) | 2 | 121.6 s | 9.79 GB |
-| Steps from a mint (alice, bob) | 137,353 / 137,404 (2^18) | 0 | 30.2 / 30.3 s | 2.46 GB |
-| Steps from one state or coin (alice, carol, dave) | 128,424–181,511 (2^18) | 1 | 40.1 s | 2.46 GB |
-| Bob's burn (his state and alice's coin) | 259,312 (2^19) | 2 | 70.6 s | 4.93 GB |
+| S1 (3 deposits) | 119,647 (2^18) | 0 | 37.0 s | 2.46 GB |
+| S2 (3 nullifiers, a burn) | 768,249 (2^20) | 1 | 116.8 s | 9.74 GB |
+| V's aggregation proof | 10,670 | 1 | 31.6 s | 1.09 GB |
+| S3 | 1,697,011 (2 × 2^20) | 0 | 213.9 s | 9.88 GB |
+| Rescue (2 burns) | 730,806 (2^20) | 2 | 125.1 s | 9.76 GB |
+| Steps from a mint (alice, bob, erin's CLI) | 106,755–112,081 (2^18) | 0 | 30.9–31.7 s | 2.47 GB |
+| Steps from one state or coin (alice, carol, dave) | 93,757–147,190 (2^18) | 1 | 41.1–41.9 s | 2.47 GB |
+| Bob's burn (his state and alice's coin) | 169,179 (2^18) | 2 | 51.1 s | 2.48 GB |
+
+Bob's burn, the step with two receipts, was 259,312 cycles (2^19) and 70.6 s before the step savings.
 
 Bob's two-receipt step found a bug in `csv-host`. It resolved the assumptions in the order of the guest's
 `env::verify` calls, but RISC Zero takes the head of the claim's list, which the session orders. So every proof
 with two or more assumptions failed. The host now follows the session's order.
 
 **Left for later.**
-- The payment step's two savings above.
 - The rescue's aggregation tree (§7): the rescue guest resolves one receipt per burn.
-- A no-op of a no-op (the second replaced root above), and a wallet with more than one transaction in flight.
-- An indexer protocol: the wallet replays the bridge's DA from the chain.
+- The settlement's fixed signature cost: a batch of one nullifier is 2^20 cycles. Below a few nullifiers, single
+  BIP 340 checks (≈ 275k cycles each, Phase 0) instead of the batch check would bring it to 2^19 (*estimated*).
+- A wallet with more than one transaction in flight.
+- An indexer protocol, and a cache of the replayed state: the wallet replays the bridge's DA from the chain on
+  every command.
+- Deposits and forced burns from the CLI: they need L1 transactions, which the framework's tooling builds. The CLI
+  prints a forced nullifier's request record.
 - Metal proving stays on branch `metal`; the Metal numbers above come from a scratch build of the same host.
 
 ## Reproduce
@@ -632,3 +716,35 @@ The offline suite writes `measurements/shielded_csv_offline.json`, the regtest l
 `measurements/shielded_csv_regtest.json` (proofs cached in `zkproof/build/csv-proofs`), and the measurement script
 `measurements/shielded_csv.json`. Add `--prove metal=<csv-host built against the metal branch's prover>` for the
 Metal times.
+
+The wallet CLI against a running bridge, from `bridge/`. The regtest lifecycle runs these steps for erin. Create
+the wallet and give a depositor its address:
+
+```bash
+python3 csv_wallet.py erin.json new erin <bid-hex> <step-id-hex>
+```
+
+```bash
+python3 csv_wallet.py erin.json address
+```
+
+Build the chain data from your own node (`-txindex`) and sync to 6 confirmations:
+
+```bash
+python3 csv_wallet.py erin.json chain <genesis-txid> chain.json bitcoin-cli -regtest -rpcport=29043
+```
+
+```bash
+python3 csv_wallet.py erin.json sync chain.json 6
+```
+
+Pay: `pay-out/coin.json` goes to the receiver and `pay-out/for-operator.json` to the operator. The receiver runs
+`receive` on its file:
+
+```bash
+python3 csv_wallet.py erin.json pay <address-hex> 20000 500 pay-out
+```
+
+```bash
+python3 csv_wallet.py carol.json receive pay-out/coin.json
+```
