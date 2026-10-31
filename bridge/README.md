@@ -19,6 +19,7 @@ batches and call `ledger.run_program`.
 | `script_builder.py` | Symbolic-stack script builder: names instead of PICK indices, IF bodies checked to keep the stack, macros |
 | `covenants.py` | All covenant leaves (SPEC §4–§6) and spk/taptree helpers. `python3 covenants.py [REQ_LEN]` prints leaf sizes |
 | `transactions.py` | Transaction builders and the `Bridge` object that tracks the head; the deposit record, `Transition` (T_rest, pi) and the stand-in prover |
+| `verifier.py` | The RISC Zero verifier for a guest image (`real_verifier`), bound to `pi` (SPEC §5): Ekrem's generator, then `gsr anchor` and `gsr compress` |
 | `ledger.py` | The account rollup, Python side: account sum-tree, L2 messages, the request record, DA replay. `run_program` runs the Rust program (`zkproof/core`, the code the guest proves) natively |
 
 | Runs (`runs/`) | What it does |

@@ -16,8 +16,8 @@ the bridge's own tests.
 | Genesis | Initial `root` (32 B), value, and a DA blob | The genesis transaction: head with `seq = 0`, the DA blob in an OP_RETURN |
 
 `covenants.use_side_system(REQ_LEN, vscript)` builds every leaf for one side system; `vscript` is the verifier for
-the image (`zkproof/verifier_leaf.real_verifier(image_id)`), or `None` for the test stand-in, an oracle signature
-over `pi`.
+the image (`bridge/verifier.py`: `real_verifier(image_id)`), or `None` for the test stand-in, an oracle
+signature over `pi`.
 
 ## Records the bridge fixes
 
