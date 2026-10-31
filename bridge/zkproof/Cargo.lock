@@ -468,12 +468,14 @@ name = "bridge-host"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "bincode",
  "bridge-core",
  "bridge-methods",
  "bytemuck",
  "hex",
  "risc0-zkvm",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

@@ -18,10 +18,21 @@ path = "src/bin/bridge_transition.rs"
 name = "aggregate"
 path = "src/bin/aggregate.rs"
 
+# Phase 0 spikes for the Shielded CSV module (docs/notes/shielded-csv.md)
+[[bin]]
+name = "csv_spike_step"
+path = "src/bin/csv_spike_step.rs"
+
+[[bin]]
+name = "csv_spike_poseidon"
+path = "src/bin/csv_spike_poseidon.rs"
+
 [dependencies]
 # RISC Zero v3.0.6 with only risc0-succinct/risc0-v3.0.6.patch (stock allowed control root a54dc85a…1f56).
 risc0-zkvm = { path = "vendor/risc0-stock/risc0/zkvm", default-features = false, features = ["std", "unstable"] }
 bridge-core = { path = "vendor/bridge-core" }
+# the same features as bridge-core's, so the other guests build unchanged
+sha2 = { version = "0.10", default-features = false }
 
 [profile.release]
 lto = true
