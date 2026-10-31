@@ -25,8 +25,16 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent                                    # bridge/
 BUILD = HERE / "build"                                                    # scratch: regtest datadirs, caches
-# Sibling checkouts, found from this repo's location (<root>/projects/gsr-trustless-bridge); each can be overridden.
-ROOT = Path(os.environ.get("GSR_BITCOIN_ROOT", HERE.parents[2]))           # holds core/ and projects/
+
+
+def _root():
+    """The directory that holds core/ and projects/: the nearest ancestor with core/gsr. This repository sits in
+    projects/, or deeper as a side system's submodule."""
+    return next((p for p in HERE.parents if (p / "core/gsr").is_dir()), HERE.parents[2])
+
+
+# Sibling checkouts, found from this repo's location; each can be overridden.
+ROOT = Path(os.environ.get("GSR_BITCOIN_ROOT") or _root())                # holds core/ and projects/
 G = Path(os.environ.get("GSRNET_DIR", ROOT / "core/gsr/gsr-net"))          # gsr-net worktree (bitcoind, test_framework)
 TEST_BITCOIN = Path(os.environ.get("GSR_TEST_BITCOIN", ROOT / "core/gsr/gsr/build/bin/test_bitcoin"))  # vector runner
 SV = Path(os.environ.get("GSR_STARK_VERIFIER", ROOT / "projects/gsr-stark-verifier"))  # ekrembal/gsr-stark-verifier

@@ -1,10 +1,14 @@
 # Verifier size (workstream C)
 
+References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record`
+(git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup
+repository, which uses this one as a submodule.
+
 Labels: **measured** (run here, command in §7), **estimated** (our model, formula given),
 **cited** (file or source given). All weights are for gsr-net consensus
 (gsr `2154bf5514`, BIP 440 v0.3.0 varops, budget = 10,000 × weight − 500,000 per 0xc2 input).
 
-The bridge's verifier is RISC Zero's v3.0.6 succinct verifier (Ekrem's generator, `bridge/zkproof/`), the one
+The bridge's verifier is RISC Zero's v3.0.6 succinct verifier (Ekrem's generator, `bridge/verifier.py`), the one
 verifier with a real proof of our program (D-14). Ekrem's Stwo verifier is measured for comparison only (§C7).
 
 ## Answer
@@ -209,8 +213,9 @@ All commands are run from `bridge/`:
 ```
 python3 stark_verifier/port.py measure        # ported verifiers, consensus
 python3 measure/measure_verifier_tx.py measure # Ekrem's verifiers alone in a leaf (stwo, risc0 as ported; stwo_c compressed) -> measurements/measure_verifier_tx.json
-python3 zkproof/verifier_leaf.py measure       # the bridge's settlement with the verifier (real and twin) -> measurements/zkproof_v.json
-python3 measure/amortize.py                    # C5 -> measurements/amortization.json
+# in gsr-rollup: the rollup's settlement with the verifier (real and twin), and C5
+python3 rollup/zkproof/verifier_leaf.py measure   # -> measurements/zkproof_v.json
+python3 rollup/measure/amortize.py                # -> measurements/amortization.json
 ```
 
 `gsr anchor` and `gsr compress` run through `gsrlib.gsr_compress` (gsr-tooling at `projects/gsr-tooling`, override

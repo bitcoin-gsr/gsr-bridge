@@ -1,9 +1,0 @@
-[package]
-name = "bridge-core"
-version = "0.1.0"
-edition = "2021"
-license = "MIT"
-
-[dependencies]
-k256 = { version = "=0.13.3", default-features = false, features = ["arithmetic", "ecdsa"] }  # the risc0 fork needs `ecdsa` on the zkVM target
-sha2 = { version = "0.10", default-features = false }

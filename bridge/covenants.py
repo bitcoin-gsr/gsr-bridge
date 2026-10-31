@@ -334,7 +334,7 @@ SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_total", "wd_hash", "n
 def build_settle(mode, vscript=None):
     """mode 'op': operator CSFS over pi; 'any': anyone, after T_op blocks without settlement; 'forced': anyone, if
     the first request input is at least K blocks old with a bond of at least REQ_MIN (proof-only exits, SPEC §4.6).
-    vscript: the compressed RISC Zero verifier (bridge/zkproof/verifier_leaf.py). Its proof items sit below the
+    vscript: the compressed RISC Zero verifier (verifier.py: real_verifier). Its proof items sit below the
     settlement items, and it ends the leaf with pi's SHA-256 (the journal digest) as its one extra item on top.
     None: stand-in, CSFS(osig, pi, ORACLE_PK) with osig as the bottom witness item."""
     cx = Ctx()

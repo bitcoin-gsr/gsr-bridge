@@ -6,7 +6,7 @@
 `prototype/verifier_port/`.
 
 **Role now.** The bridge's own verifier does not use this port: it is generated from gsr-stark-verifier's
-`risc0-succinct/tools` (`bridge/zkproof/verifier_leaf.py`). This directory supplies two measurements:
+`risc0-succinct/tools` (`bridge/verifier.py`). This directory supplies two measurements:
 - the RISC Zero verifier **as ported** (390,426 WU alone in a leaf), the baseline in `docs/VERIFIER_SIZE.md` §C1;
 - the **Stwo** verifier, compressed by `bridge/measure/measure_verifier_tx.py` with `gsr anchor` + `gsr compress`,
   for the comparison in §C7.

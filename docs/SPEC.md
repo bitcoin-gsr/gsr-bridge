@@ -3,7 +3,7 @@
 Status: three adversarial reviews
 (`docs/reviews/round1/REVIEW_ROUND1.md`, `docs/reviews/round2/REVIEW_ROUND2.md`, `docs/reviews/round2/REVIEW_ROUND2B.md`; changes listed in §11),
 then proof-only exits (2026-10-31, D-34): the freezes and the frozen pool were removed and `settle_forced` added; not
-reviewed since. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
+reviewed since. References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
 (`bridge/covenants.py` is the reference; where this text and the code differ, the
 code is authoritative and the difference is a bug in this file). Attack IDs
 (T*, L*, D*, M*, G*) refer to `THREAT_MODEL.md`; decisions (D-n) to `DECISIONS.md`.
@@ -77,8 +77,7 @@ one transaction can spend it, so `bridge_id` is unique (T2, T8). `T_op` and `2K`
 operands: block-based, `0 < T_op < 2^16`, `2K < 2^16`.
 
 **Genesis.** Output 0 is the head with `seq = 0`; output 1 is an OP_RETURN with
-the side system's initial state (for the account rollup, its leaves in the §8 format), so DA replay starts
-from chain data. Users verify the genesis transaction once: out0 is the head form for `H(config)`, the
+the side system's initial state, so DA replay starts from chain data. Users verify the genesis transaction once: out0 is the head form for `H(config)`, the
 OP_RETURN state hashes to `root`, and it accounts for the head value.
 
 ### 4.2 State and scriptPubKey
@@ -89,7 +88,7 @@ head spk     = form(N_head, H(state), HEAD_ROOT)
 value        = UTXO amount = what the side system's state holds (program invariant)
 ```
 
-`root` is the side system's state root, opaque to Script (for the account rollup, the account tree, §7).
+`root` is the side system's state root, opaque to Script.
 `seq` counts settlements. There is no time field: all head timers are relative (CSV on the head input). The
 head is spent only by settlements, so the head UTXO's age is exactly the time since the last settlement (review H-2: an absolute height taken from
 nLockTime was attacker-chosen, because nLockTime is not enforced when every
@@ -171,11 +170,9 @@ A request whose bond is at least `REQ_MIN` and that is still unspent `K` blocks 
 settle (`settle_forced`, §4.6, review M-2); smaller ones can still be settled. After `2K` blocks the requester
 can take the bond back with `refund_pk` (`refund`).
 
-The account rollup's request (`REQ_LEN = 175`): `body = amount u64 ‖ nonce u32 ‖ dest_len u8 ‖
-dest_spk(34, zero-padded) ‖ l2sig(64)`, where `refund_pk` is the account key and `l2sig` its BIP 340 signature
-over `H("gsr-bridge/v1/request" ‖ req[0:111])`, checked by the program. The program rejects a request whose
-`dest_len > 34`, whose destination is not P2WPKH/P2WSH/P2TR, or whose amount is below 330 sat (review M-3), and
-pays the whole balance if the remainder would be in (0, 330) (dust floor, §7).
+Examples: the toy's request (`bridge/runs/toy.py`, `REQ_LEN = 72`) is `body = amount u64`; the account rollup's
+(gsr-rollup, `REQ_LEN = 175`) carries an amount, a nonce, a destination and the account key's signature. Every
+program must reject a request whose payout would not be a standard output of at least 330 sat (review M-3).
 
 ### 4.6 Settlement (B2, B3; T1, T3, T4, D1)
 
@@ -261,10 +258,10 @@ The settlement checks consume their own items and leave `jd` alone above the pro
 reads from the bottom of the stack; the verifier ends with `01`. The guest commits journal = `pi`, so `jd` is
 the journal digest in RISC Zero's ReceiptClaim. The verifier derives the claim from `jd` and the side-system
 program's image ID, so a receipt verifies only for that program and this transition. The inner control root
-is RISC Zero's stock `a54dc85a…1f56` (`bridge/zkproof/`, REPORT §1). The image ID is a constant of the bridge instance (§3): a new
+is RISC Zero's stock `a54dc85a…1f56` (`bridge/verifier.py`, REPORT §1). The image ID is a constant of the bridge instance (§3): a new
 program means new head leaves, and so a new bridge.
 
-Stand-in (the offline suites and `runs/live_runs.py`): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom
+Stand-in (`runs/test_offline.py`, and the rollup's stand-in runs): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom
 witness item instead of the proof.
 
 ## 6. Withdrawal payouts (B5, T5)
@@ -274,25 +271,18 @@ batch order, then honoured requests), pinned by `wd_hash` (§4.6). A payout is f
 confirms. Each costs 172 WU in S (P2TR; 124 WU for P2WPKH); the batcher keeps S under the 400,000 WU standardness
 limit (about 1,800 payouts if each comes from a different account; D-33).
 
-## 7. The account rollup's tree (the side system in `bridge/ledger.py`)
+## 7. Side systems
 
-```
-leaf(pk, bal, nonce) = H(00 ‖ pk(32) ‖ bal u64 ‖ nonce u32)   EMPTY = leaf(0^32, 0, 0)
-node(L, R, sL, sR)   = H(01 ‖ L ‖ R ‖ sL u64 ‖ sR u64)       sum(node) = sL + sR
-```
-
-Depth `D` (24 by default, 8 in the prototype), fixed by the genesis tree; account index = path bits, LSB = level 0.
-`root` in the head state is the tree root. **Dust floor** (review 2b M-1): the program keeps every balance at 0 or
-≥ 330 sat after every batch, so every balance can be withdrawn as a standard output; a withdrawal or request
-debit that would leave 0 < rest < 330 pays out the whole balance instead, and a transfer or new account that would
-create such a balance makes the batch invalid.
+What a side system provides and must follow is in [INTERFACE.md](INTERFACE.md). The bridge's tests use the toy in
+`bridge/runs/toy.py`; the account rollup (gsr-rollup) is the full example: a Merkle-sum account tree, signed
+transfers and withdrawals, a dust floor that keeps every balance withdrawable.
 
 ## 8. Data availability (B6, D1–D3)
 
-`da_blob` is in the settlement witness and hashed into T; its format is the side system's. The account rollup
-lists every changed account leaf: `count u32 ‖ (index u32 ‖ pk(32) ‖ bal u64 ‖ nonce u32)*` (48 B per changed
-account). The payouts need no DA: they are S's outputs. Replaying genesis and every settlement's `da_blob`
-reconstructs the full tree at any height, which is what anyone needs to prove a forced settlement.
+`da_blob` is in the settlement witness and hashed into T; its format is the side system's (the account rollup
+lists every changed account, 48 B each). The payouts need no DA: they are S's outputs. Replaying genesis and every
+settlement's `da_blob` must reconstruct the state at any height, which is what anyone needs to prove a forced
+settlement.
 Requirement: an archival node that serves witness data.
 
 ## 9. Blast-radius controls (B7) — optional parameters
@@ -317,8 +307,7 @@ Requirement: an archival node that serves witness data.
 | MIN_DEP | minimum deposit | 10,000 sat | 10,000 sat |
 | REQ_MIN | minimum bond of a request that can force a settlement | see REPORT §7 (request economics) | 5,000 sat |
 | DMAX, RMAX | deposits / requests per settlement | 32 / 32 | 32 / 32 |
-| REQ_LEN | request length (side system) | — | 175 (rollup), 72 (toy) |
-| D | account tree depth (rollup) | 24 | 8 |
+| REQ_LEN | request length (side system) | — | 72 (toy), 175 (rollup) |
 
 ## 11. Changes after the reviews
 

@@ -13,8 +13,10 @@ Every design choice in `SPEC.md` and `DECISIONS.md` cites the attack IDs below.
 
 On 2026-10-31 exits became proof-only (D-34): the freezes and the frozen pool are gone, and `settle_forced` lets
 anyone settle an old request. Rows about freezes, exits and splits were rewritten or marked moot; that change has
-not been reviewed. The bridge's suite is `bridge/runs/test_offline.py` (toy side system), the rollup's
-`bridge/runs/test_rollup.py`.
+not been reviewed. The bridge's suite is `bridge/runs/test_offline.py` (toy side system); the rollup's suites and
+live runs are in gsr-rollup. References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record`
+(git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup
+repository, which uses this one as a submodule.
 
 ## 1. System under analysis
 
@@ -119,7 +121,7 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 | T20 | Broken proof system (soundness failure) | Same as T19 | Same as T19 |
 | T21 | Trusted setup | STARK only (P4); no pairing SNARK on the settlement path | None |
 | R-PQ | Quantum adversary computes discrete logs | STARK and SHA-256 are plausibly post-quantum | **Not PQ**: every P2TR output (head, deposits, requests) has a key path; a CRQC can compute the output key's discrete log and spend it. User keys (refunds, the rollup's L2 keys) are Schnorr. Needs a script-only output type (e.g. BIP 360) or a key-path-disabling soft fork (accepted residual, B8) |
-| R-PROVE | Exits without the operator require a prover | Anyone may prove from chain data; for the account rollup a one-segment batch proves in ≈ 94 s on an M4 Pro CPU (measured, `measurements/zkproof_regtest.json`) | Exit liveness needs someone, possibly the user, with proving hardware (D-34) |
+| R-PROVE | Exits without the operator require a prover | Anyone may prove from chain data; for the account rollup a one-segment batch proves in ≈ 94 s on an M4 Pro CPU (measured, gsr-rollup `measurements/zkproof_regtest.json`) | Exit liveness needs someone, possibly the user, with proving hardware (D-34) |
 
 ### 4.6 Griefing and economic
 
@@ -128,10 +130,10 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 | G1 | Spam deposits (dust) bloating settlements | Minimum deposit amount in the deposit leaf; settler chooses which deposits to collect; uncollected deposits refund after R | None |
 | G2 | Attacker front-runs a forced settlement to make its proof stale | Only the operator (`settle_op`) or another valid settlement can spend the head; each must process every request it spends | The forced settler re-proves on the new head (L2) |
 | G5 | User has no L1 coin to post a request | A request needs an L1 coin for its bond and fee; the rollup's signed withdrawal through the operator needs none | Users without L1 coins depend on the operator (accepted) |
-| G3 | Dust-remainder attacks (a sub-330-sat balance that cannot be paid out) | The account rollup keeps every balance at 0 or ≥ 330 sat (a debit that would leave dust sweeps the whole balance), so every balance can be withdrawn as a standard output **[R2b: M-1]** (S§7) | Relies on program correctness (T19/T20) |
+| G3 | Dust-remainder attacks (a sub-330-sat balance that cannot be paid out) | The account rollup keeps every balance at 0 or ≥ 330 sat (a debit that would leave dust sweeps the whole balance), so every balance can be withdrawn as a standard output **[R2b: M-1]** (gsr-rollup) | Relies on program correctness (T19/T20) |
 | G4 | Exit fee theft by a third party | Moot since D-34: there is no exit transaction; payouts are pinned by `wd_hash` (T5) | None |
 
-## 5. Properties checklist (to be re-verified in REPORT.md)
+## 5. Properties checklist
 
 - P1 Safety: T1–T10, L1, L2, L5, L10 → holds under STARK soundness, SHA-256, DL.
 - P2 Unilateral exit: L1–L4, M1, M4–M7 → holds within `K + δ` blocks of a request, given one live prover with the

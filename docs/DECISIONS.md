@@ -1,5 +1,9 @@
 # Decisions
 
+References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record`
+(git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup
+repository, which uses this one as a submodule.
+
 Each entry: the choice, the reason, rejected alternatives, and the threats
 (`THREAT_MODEL.md` IDs) it addresses. Newest revisions are marked with the round.
 
