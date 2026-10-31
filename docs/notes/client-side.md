@@ -39,7 +39,7 @@ own. Numbers are estimates unless marked *measured*.
 - **Notes and Shielded CSV buy privacy, not bytes.**
 - **Exits differ by module.** The bridge is generic, its exit guarantee is not: it is only as strong as the
   module's on-chain data.
-- **The fixed cost matters for small batches.** At about 11 WU per payment the verifier (306,605 WU) is 77% of a
+- **The fixed cost matters for small batches.** At about 11 WU per payment the verifier (306,639 WU) is 77% of a
   400 kWU settlement, but 8% of a block-sized one; 400 kWU is policy, and a 3.68 MB-DA settlement passes consensus
   (*measured*). Q13–Q15 address the fixed cost.
 - **Proving is the limit.** A transfer is 54k cycles (468k before the batch signature check, 296k before the
@@ -55,7 +55,7 @@ own. Numbers are estimates unless marked *measured*.
    - Q12: the guest takes only the touched leaves; cycles no longer grow with the number of accounts.
    - Q5: diff-encoded data; 920 → 8,066 transfers per 400 kWU settlement, ≈ 329,000 per block-sized one.
 3. **Q13**, the shared verifier (`measurements/shared_verifier.json`): 32 settlements share one V, so each pays
-   15,740 WU of fixed cost instead of 309,835. The aggregation guest is built and V ran with a real receipt
+   15,971 WU of fixed cost instead of 310,067. The aggregation guest is built and V ran with a real receipt
    (`measurements/zkproof_shared_v.json`).
 4. **`rescue`** (done, SPEC §7.4, `measurements/rescue.json`): 175 WU per exit after a freeze.
 5. **A second module.** The Intmax2 style is designed, not built (`docs/notes/intmax-style-module.md`). Notes

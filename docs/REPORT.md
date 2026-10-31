@@ -199,7 +199,7 @@ The offline suite (`bridge/runs/test_offline.py`) has 62 consensus cases and 6 s
 | Deposit / request (user side) | 616 / 616 WU | measured |
 
 **Settlements are standard, one per block per bridge** (D-3; estimated from the measured weights, `measurements/amortization.json`).
-- An empty settlement is 309,820 WU, below the 400 kWU limit. About 90 kWU remain for the batch: up to 32 deposits and 32 requests (DMAX, RMAX), about 1,840 transfers to new accounts, or about 400 withdrawals from distinct accounts.
+- An empty settlement is 310,066 WU on `scale` (309,820 on `main`), below the 400 kWU limit. About 90 kWU remain for the batch: about 113 deposits or 85 requests (the caps DMAX = RMAX = 256 bind only above the policy limit), about 2,490 transfers to new accounts, or about 408 withdrawals from distinct accounts.
 - Two unconfirmed settlements of one bridge exceed the 404 kWU mempool cluster, so a bridge settles at most once per block.
 
 **Per-transfer footprint:**

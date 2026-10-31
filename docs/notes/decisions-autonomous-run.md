@@ -139,17 +139,17 @@ The plan had two items: batched exits (Q11) and a `rescue` option after a freeze
   reconstructible from the chain, and forced withdrawals would need a 220 kB receipt on chain. Its soundness rests
   on the completeness of each sender's history in its balance proof; that needs a spec and a review, and a quick
   prototype would likely be unsound. Decision: document the design and its costs, build nothing.
-- **Notes: the second module, on a new branch `privacy`** (section 7). Ekrem's privacy-rollup (gsr-stark-verifier,
+- **Notes: the second module, on a new branch `privacy`** (its section 8). Ekrem's privacy-rollup (gsr-stark-verifier,
   branch `sha256-notes`) already has the trees, the join-split and the encrypted notes, but no peg: no forced
   requests, no freeze, no exit. Plugging notes into the framework gives them all three.
 
 ## 7. Rescue with a certificate (`rescue_shared`)
 The notes module (section 8, branch `privacy`) exits only through `rescue`, which made a gap visible: a lone
-leaver paid the whole verifier, 308,458 WU for one exit.
+leaver paid the whole verifier, 308,492 WU for one exit.
 
 - **Built:** a frozen-pool leaf `rescue_shared` (inputs `[F, certificate, sponsor]`) and a certificate leaf
   `with_frozen` (SPEC §5.1, §7.4). A lone exit is 3,290 WU (measured, stand-in V, gsr consensus code) plus a share
-  of V: 13,219 WU at 32 claims (derived), 23× less.
+  of V: 13,220 WU at 32 claims (derived), 23× less.
 - **No circular roots.**
   - `CERT_ROOT` must embed `F_ROOT` (`with_frozen` checks F at input 0), so `rescue_shared` cannot embed
     `CERT_ROOT`.
@@ -165,3 +165,31 @@ leaver paid the whole verifier, 308,458 WU for one exit.
   rescue_shared]]]`: `rescue` costs one more 32-byte control-block step (+32 WU), and exit and split are unchanged.
 - **Tests:** 7 new cases (3 pass, 4 negative): the wrong certificate, a foreign config, a certificate without F,
   and a fake F's split. Offline: all OK.
+
+## 9. Summary of the run
+Local commits only, nothing pushed. Branch `scale`: cd09afb, d0d9a5c, 5ec62ce, dce70bd, a60f829, 2d53982, 7263607
+and the refresh commit with this section. Branch `privacy` (from `scale`): the notes module and its follow-up.
+
+| Section | Result | Kind |
+|---|---|---|
+| 1. Guest cycles | 296k → 54k cycles per transfer; 2.1 Metal-s; one M4 Pro ≈ 41,500 transfers a day | measured / derived |
+| 2. Q13 aggregation | V with the real verifier on a real aggregation receipt: 307,896 WU, consensus pass; 15,971 WU fixed per settlement at 32 claims instead of 310,067 | measured / derived |
+| 3–4. Rescue | 175 WU per exit after a freeze; 1M accounts in ≈ 48 blocks instead of 690 | measured / derived |
+| 5. Caps, Q14 | 256 deposits and requests per settlement; a forced freeze by request spam costs ≈ 3.7 BTC; one V covers consecutive settlements | measured / derived |
+| 6. Second module | Intmax2 style designed, not built (soundness needs a spec first) | design |
+| 7. rescue_shared | A lone exit costs ≈ 13 kWU instead of ≈ 308 kWU | measured / derived |
+| 8. Notes (`privacy`) | A shielded pool on the same peg: 96 WU and 126k cycles per 2-in-2-out join-split; forced requests, freeze, rescue | measured |
+
+**Where the design stands.**
+- One bridge can carry ≈ 329,000 transfers per block-sized settlement (≈ 549 TPS). About 1,140 M4 Pros would
+  prove them.
+- Exits after a freeze scale with a prover, and a lone user's exit costs ≈ 13 kWU.
+- A private module fits the same peg at ≈ 41,000 join-splits per block.
+- Proving stays the bound.
+
+**Open, in order of value.**
+1. A regtest run of rescue and rescue_shared, and the lifecycle with real proofs of the current guest.
+2. Notes v2: user-proven join-splits, so the operator sees no openings.
+3. A prover-side cut: GLV for the signature MSM, or a cheaper hash in the guest.
+4. The Intmax2-style module's balance-proof spec.
+5. Rebuilding `scalability.py` on the Q12 guest.

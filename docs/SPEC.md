@@ -26,8 +26,8 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - **head**: one UTXO holding all bridged BTC; internal key carries the state.
 - **S**: settlement transaction: head + deposits + requests + fee sponsor → new
   head + one output per withdrawal + change. Its settle leaf runs the STARK
-  verifier on the proof of the transition (§5), so S weighs 309,820 WU for an empty batch
-  (measured) plus 48–1,049 WU per item (D-3).
+  verifier on the proof of the transition (§5), so S weighs 310,066 WU for an empty batch
+  (measured; 309,820 on `main`) plus 48–1,049 WU per item (D-3).
 - **F**: frozen pool after a freeze; users leave by Script-only Merkle exits.
 
 ## 2. Conventions
@@ -322,8 +322,8 @@ journal         = h_1 ‖ … ‖ h_m          (the verifier runs on its digest)
   certificate form (T3).
 
 Costs (measured with the stand-in, `measurements/shared_verifier.json`): V adds ≈ 320 WU per claim; a shared
-settlement is 4,456 WU for m = 1 plus 43 WU per further output of V (the reflection). With the real verifier the
-fixed cost per settlement falls from 309,835 WU to 15,740 WU at m = 32 (derived), and 254 bridges instead of 12
+settlement is 4,686 WU for m = 1 plus 43 WU per further output of V (the reflection). With the real verifier the
+fixed cost per settlement falls from 310,067 WU to 15,971 WU at m = 32 (derived), and 250 bridges instead of 12
 can settle in one block. V and the settlements may share a block.
 
 **Aggregation guest** (`bridge/zkproof/methods/guest/src/bin/aggregate.rs`). Input: m records `image_id ‖ pi`.
@@ -404,8 +404,8 @@ the latest frozen output (G2). Until 2026-10-30 a second, signature-free `exit` 
   an internal node's hash, and the two are domain separated.
 - Cost (`measurements/rescue.json`): the verifier once, then one payout output and a DA record per exit, against
   a Merkle path and a signature per Script exit.
-  - A lone leaver pays 308,458 WU with `rescue` and the real verifier.
-  - With `rescue_shared` and a V of 32 claims, the same exit is 3,290 WU plus 1/32 of V: 13,219 WU (*derived*).
+  - A lone leaver pays 308,492 WU with `rescue` and the real verifier.
+  - With `rescue_shared` and a V of 32 claims, the same exit is 3,290 WU plus 1/32 of V: 13,220 WU (*derived*).
 
 ## 8. Data availability (B6, D1–D3)
 

@@ -20,9 +20,9 @@ This folder holds the side system's state-transition program in Rust (`core/`), 
 
 | | Result |
 |---|---|
-| Settlement of an empty batch, real leaf | **309,820 WU**; settle leaf 78,933 B, of which the verifier is 77,140 B |
-| The same with the twin leaf, on a real seal | 309,855 WU. Consensus pass: 1,857,019,530 of 3,095,750,000 varops (60.0%); unrolled script 3,391,127 B (85% of 4 MB) |
-| The same with the stand-in | 3,215 WU, so the verifier adds 306,605 WU |
+| Settlement of an empty batch, real leaf | **310,066 WU** (309,820 on `main`); settle leaf 79,165 B, of which the verifier is 77,140 B |
+| The same with the twin leaf, on a real seal | 310,101 WU. Consensus pass: 1,873,089,258 of 3,098,210,000 varops (60.5%); unrolled script 3,474,041 B (87% of 4 MB) |
+| The same with the stand-in | 3,427 WU, so the verifier adds 306,639 WU |
 
 **Earlier runs, with the verifier in a separate transaction V** (before D-3; to be redone with the verifier in the settlement)
 

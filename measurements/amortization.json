@@ -1,90 +1,90 @@
 {
  "inputs": {
-  "S_base_WU": 3216,
-  "S_per_deposit_WU": 800,
-  "S_per_request_WU": 1049,
-  "S_per_transfer_new_account_WU": 49,
-  "S_per_withdrawal_WU": 173,
+  "S_base_WU": 3428,
+  "S_per_deposit_WU": 789,
+  "S_per_request_WU": 1054,
+  "S_per_transfer_new_account_WU": 36,
+  "S_per_withdrawal_WU": 172,
   "verifier_WU": {
-   "risc0 (bridge)": 306605,
+   "risc0 (bridge)": 306639,
    "stwo_c (comparison)": 259421
   }
  },
  "label": "derived from measured weights (zkproof_v.json, measure_verifier_tx.json, cost_model.json)",
  "capacity_per_settlement": {
   "risc0 (bridge)": {
-   "fixed_per_settlement_WU": 309821,
-   "room_WU": 90179,
-   "deposits": 112,
+   "fixed_per_settlement_WU": 310067,
+   "room_WU": 89933,
+   "deposits": 113,
    "requests": 85,
-   "transfers_to_new_accounts": 1842,
-   "withdrawals_from_distinct_accounts": 407
+   "transfers_to_new_accounts": 2490,
+   "withdrawals_from_distinct_accounts": 408
   },
   "stwo_c (comparison)": {
-   "fixed_per_settlement_WU": 262637,
-   "room_WU": 137363,
-   "deposits": 171,
+   "fixed_per_settlement_WU": 262849,
+   "room_WU": 137151,
+   "deposits": 173,
    "requests": 130,
-   "transfers_to_new_accounts": 2806,
-   "withdrawals_from_distinct_accounts": 620
+   "transfers_to_new_accounts": 3798,
+   "withdrawals_from_distinct_accounts": 622
   }
  },
  "per_transfer": [
   {
    "verifier": "risc0 (bridge)",
-   "V_WU": 306605,
-   "fixed_per_settlement_WU": 309821,
+   "V_WU": 306639,
+   "fixed_per_settlement_WU": 310067,
    "transfers_per_settlement": 10,
-   "WU_per_transfer": 31031.0
+   "WU_per_transfer": 31042.8
   },
   {
    "verifier": "risc0 (bridge)",
-   "V_WU": 306605,
-   "fixed_per_settlement_WU": 309821,
+   "V_WU": 306639,
+   "fixed_per_settlement_WU": 310067,
    "transfers_per_settlement": 100,
-   "WU_per_transfer": 3147.1
+   "WU_per_transfer": 3136.8
   },
   {
    "verifier": "risc0 (bridge)",
-   "V_WU": 306605,
-   "fixed_per_settlement_WU": 309821,
+   "V_WU": 306639,
+   "fixed_per_settlement_WU": 310067,
    "transfers_per_settlement": 1000,
-   "WU_per_transfer": 358.8
+   "WU_per_transfer": 346.2
   },
   {
    "verifier": "risc0 (bridge)",
-   "V_WU": 306605,
-   "fixed_per_settlement_WU": 309821,
-   "transfers_per_settlement": 1842,
-   "WU_per_transfer": 217.1
+   "V_WU": 306639,
+   "fixed_per_settlement_WU": 310067,
+   "transfers_per_settlement": 2490,
+   "WU_per_transfer": 160.6
   },
   {
    "verifier": "stwo_c (comparison)",
    "V_WU": 259421,
-   "fixed_per_settlement_WU": 262637,
+   "fixed_per_settlement_WU": 262849,
    "transfers_per_settlement": 10,
-   "WU_per_transfer": 26312.6
+   "WU_per_transfer": 26321.0
   },
   {
    "verifier": "stwo_c (comparison)",
    "V_WU": 259421,
-   "fixed_per_settlement_WU": 262637,
+   "fixed_per_settlement_WU": 262849,
    "transfers_per_settlement": 100,
-   "WU_per_transfer": 2675.3
+   "WU_per_transfer": 2664.6
   },
   {
    "verifier": "stwo_c (comparison)",
    "V_WU": 259421,
-   "fixed_per_settlement_WU": 262637,
+   "fixed_per_settlement_WU": 262849,
    "transfers_per_settlement": 1000,
-   "WU_per_transfer": 311.6
+   "WU_per_transfer": 299.0
   },
   {
    "verifier": "stwo_c (comparison)",
    "V_WU": 259421,
-   "fixed_per_settlement_WU": 262637,
-   "transfers_per_settlement": 2806,
-   "WU_per_transfer": 142.5
+   "fixed_per_settlement_WU": 262849,
+   "transfers_per_settlement": 3798,
+   "WU_per_transfer": 105.3
   }
  ],
  "min_exitable_balance": [

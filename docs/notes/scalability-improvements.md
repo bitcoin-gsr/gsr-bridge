@@ -14,8 +14,8 @@ What branch `scale` changed against `main`, the simple showcase bridge, and what
 | On-chain data per changed account | 48 B | 5.6 B existing, 37 B new | measured |
 | Transfers per 400 kWU settlement | 920 | 8,066 | derived |
 | Transfers per block, one settlement filling the block | ≈ 37,600 (data only; the whole-tree guest could not prove them) | ≈ 329,000 (≈ 549 TPS, 12 WU per transfer all-in) | derived |
-| Verifier cost per settlement | 309,820 WU | 15,740 WU when 32 settlements share one V | derived |
-| Bridges that can settle in one block | 12 | 254 with a shared V | derived |
+| Verifier cost per settlement | 309,820 WU | 15,971 WU when 32 settlements share one V (310,066 alone) | derived |
+| Bridges that can settle in one block | 12 | 250 with a shared V | derived |
 
 A base-layer payment is 616 WU; L1 carries 6,493 per block (10.8 TPS).
 
@@ -86,8 +86,12 @@ number of provers follows the sustained transfer rate, not the number of account
   about five days of full blocks to leave. With a prover, `rescue` (SPEC §7.4) takes 175 WU per exit: ≈ 48 blocks.
 - **Real proofs.** Q13's V ran with real proofs (two small settlements and their aggregation, proven on CPU); a
   regtest rerun of the whole lifecycle with real proofs of the current guest is still to do.
-- **Older measurement files** (`cost_model.json` and others) predate the 32-byte config growth of Q13, so their
-  settlement weights are about 32 WU low.
+- **Measurement files refreshed on 2026-10-31:** `cost_model`, `zkproof_v`, `shared_verifier`, `amortization` and
+  `rescue`. An empty settlement is now 310,066 WU (309,820 on `main`): the settle leaf grew by 232 B with the
+  256-item caps and the Q13 config.
+- **`scalability.json` is the pre-Q12 study.** Its scenarios give whole trees without nodes, which the Q12 guest
+  rejects, and its cycles-against-accounts fits describe the old whole-tree guest. Current cycles are in
+  `guest_cycles.json` and `compact_rollup.json`; only its proving seconds per segment are still read.
 
 **Tests on `scale`:** offline suite 89 consensus cases (62 on `main`) and 6 program checks, difftest 55/55, regtest
 lifecycle with DA replay from chain data.
