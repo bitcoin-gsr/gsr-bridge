@@ -119,7 +119,7 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 | T20 | Broken proof system (soundness failure) | Same as T19 | Same as T19 |
 | T21 | Trusted setup | STARK only (P4); no pairing SNARK on the settlement path | None |
 | R-PQ | Quantum adversary computes discrete logs | STARK and SHA-256 are plausibly post-quantum | **Not PQ**: every P2TR output (head, deposits, requests) has a key path; a CRQC can compute the output key's discrete log and spend it. User keys (refunds, the rollup's L2 keys) are Schnorr. Needs a script-only output type (e.g. BIP 360) or a key-path-disabling soft fork (accepted residual, B8) |
-| R-PROVE | Exits without the operator require a prover | Anyone may prove from chain data; for the account rollup a small forced batch is seconds of proving on a laptop GPU (REPORT) | Exit liveness needs someone, possibly the user, with proving hardware (D-34) |
+| R-PROVE | Exits without the operator require a prover | Anyone may prove from chain data; for the account rollup a one-segment batch proves in ≈ 94 s on an M4 Pro CPU (measured, `measurements/zkproof_regtest.json`) | Exit liveness needs someone, possibly the user, with proving hardware (D-34) |
 
 ### 4.6 Griefing and economic
 
