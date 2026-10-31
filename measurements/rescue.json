@@ -10,30 +10,36 @@
    "cycles_user": 1647864,
    "segments": 2,
    "da_bytes": 50,
-   "standin_weight": 4446
+   "standin_weight": 4478
   },
   {
    "exits": 256,
    "cycles_user": 13858259,
    "segments": 15,
    "da_bytes": 771,
-   "standin_weight": 46458
+   "standin_weight": 46490
   },
   {
    "exits": 1024,
    "cycles_user": 47779579,
    "segments": 52,
    "da_bytes": 3075,
-   "standin_weight": 180858,
+   "standin_weight": 180890,
    "standin_varops": 6452354,
-   "standin_budget": 1805780000
+   "standin_budget": 1806100000
   }
  ],
+ "lone_exit_measured": {
+  "rescue_shared_weight": 3290,
+  "rescue_standin_weight": 1853,
+  "varops": 5990297,
+  "budget": 29600000
+ },
  "derived": {
   "verifier_overhead_WU": 306605,
-  "fixed_WU_with_real_verifier": 308251,
+  "fixed_WU_with_real_verifier": 308283,
   "WU_per_exit": 175.0,
-  "exits_per_block_consensus": 21037,
+  "exits_per_block_consensus": 21036,
   "exits_per_400kWU_rescue": 524,
   "script_exit_WU": 2753,
   "script_exits_per_block": 1449,
@@ -44,6 +50,11 @@
   "cycles_per_exit": 45766,
   "metal_seconds_per_exit": 1.76,
   "m4_pros_to_prove_a_full_block_of_exits_every_block": 62,
-  "metal_hours_for_1M_exits": 488
+  "metal_hours_for_1M_exits": 488,
+  "lone_exit_WU": {
+   "rescue_real_verifier": 308458,
+   "rescue_shared_with_V_of_32": 13219,
+   "script_exit": 2753
+  }
  }
 }

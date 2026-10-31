@@ -7,6 +7,8 @@ For m users who each withdraw their whole balance to a P2TR output, in a frozen 
 - derived: the weight with the real verifier (+ its measured overhead, measurements/zkproof_v.json), WU per exit,
   exits per block, blocks to empty a pool of 1M accounts, proving time per exit.
 Script exits (SPEC §7.3) cost 2,753 WU each at D = 24 (measurements/cost_model.json).
+A lone leaver: one exit by `rescue` with the real verifier against `rescue_shared` with a certificate of a V that
+certifies 32 claims (measurements/shared_verifier.json: V's weight).
 Writes measurements/rescue.json.
 
   DYLD_LIBRARY_PATH=bridge/zkproof/build/capnp-shim python3 bridge/measure/rescue.py
@@ -33,8 +35,7 @@ BLOCK_WEIGHT, COINBASE = 4_000_000, 10_000
 SCRIPT_EXIT_WU = 2_753
 
 
-def case(m):
-    bid = sha(b"rescue measure")
+def case(m, bid=sha(b"rescue measure")):
     users = [dt.k(f"rescue{j}") for j in range(m)]
     t = ledger.AccountTree(D)
     for i in range(FILLER):
@@ -74,10 +75,34 @@ def measure(m, ws):
 SIZES = (16, 256, 1024)
 
 
+def lone(ws):
+    """One exit by rescue_shared: the rescue transaction's weight (stand-in V, checked with the gsr consensus code)."""
+    config = covenants.make_config("11" * 32, 0, sha(b"op")[:32], 3, 6, 4, D)
+    bid = sha(config)
+    _, t, b = case(1, bid)
+    value = t.total()
+    _, tr = ledger.run_program(bid, t, value, covenants.RESCUE_SEQ, b)
+    pv = transactions.Prover("rescue measure prover")
+    claims = [(covenants.claim(sha(bid + tr.th())), covenants.CERT_ROOT), (sha(b"another claim"), covenants.CERT_ROOT)]
+    gv, _ = pv.funding_tx(ws["funder"], 50_000)
+    V, _ = pv.verifier_tx(gv, claims, ws["funder"].spk)
+    fu = transactions.Utxo(sha(b"rescue F lone").hex(), 0, value, bytes(covenants.f_spk(bid, t.root()[0], D)))
+    fz = transactions.FrozenPool(bid, t.copy(), {(D, 0): fu})
+    X, Xs = transactions.rescue_tx(fz, tr, ws["sponsor"], cert=(V, gv, 0, pv.pk), config=config)
+    Xp, _ = transactions.rescue_tx(transactions.FrozenPool(bid, t.copy(), {(D, 0): fu}), tr, ws["sponsor"])
+    r = measure_tx(X, Xs)
+    assert "error" not in r, r
+    return {"rescue_shared_weight": X.get_weight(), "rescue_standin_weight": Xp.get_weight(),
+            "varops": r["varops"], "budget": r["budget"]}
+
+
 def main():
     CASES.mkdir(parents=True, exist_ok=True)
-    ws = {"sponsor": measure_costs.wallet("sponsor")}
+    ws = {"sponsor": measure_costs.wallet("sponsor"), "funder": measure_costs.wallet("funder")}
     rows = [measure(m, ws) for m in SIZES]
+    one = lone(ws)
+    sv = json.loads((M / "shared_verifier.json").read_text())
+    v32 = next(d for d in sv["derived"] if d["m"] == 32)["V_real_WU"]
     zv = json.loads((M / "zkproof_v.json").read_text())
     sc = json.loads((M / "scalability.json").read_text())
     verifier_wu = zv["real_settle"]["weight"] - zv["standin_settle"]["weight"]
@@ -102,10 +127,14 @@ def main():
         "metal_seconds_per_exit": round(metal_s, 2),
         "m4_pros_to_prove_a_full_block_of_exits_every_block": round(per_block * metal_s / 600),
         "metal_hours_for_1M_exits": round(1_000_000 * metal_s / 3600),
+        "lone_exit_WU": {"rescue_real_verifier": one["rescue_standin_weight"] + verifier_wu,
+                         "rescue_shared_with_V_of_32": round(one["rescue_shared_weight"] + v32 / 32),
+                         "script_exit": SCRIPT_EXIT_WU},
     }
     out = {"label": "rescue weights measured with the stand-in verifier (the largest checked with gsr consensus code); "
                     "cycles measured (bridge-host exec); the rest derived",
-           "tree": {"D": D, "accounts": FILLER + max(SIZES)}, "by_exits": rows, "derived": derived}
+           "tree": {"D": D, "accounts": FILLER + max(SIZES)}, "by_exits": rows, "lone_exit_measured": one,
+           "derived": derived}
     (M / "rescue.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(derived, indent=1))
 

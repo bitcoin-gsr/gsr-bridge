@@ -305,10 +305,14 @@ journal         = h_1 ‖ … ‖ h_m          (the verifier runs on its digest)
   proof cannot redirect the change), one input, m + 1 outputs, and each certificate's scriptPubKey and value.
   `cert_root_j` comes from the witness, so `VERIFY_ROOT` is the same for every module and code version; a
   wrong root only makes that certificate useless.
-- **The certificate's leaf** (`CERT_ROOT`, in the config: it embeds `HEAD_ROOT`) takes `hstate ‖ bid ‖ th` and
-  checks `h = H(IMAGE_ID ‖ H(bid ‖ th))` against its own key, that input 0 spends that bridge's head
-  (`form(N_head, H(hstate), HEAD_ROOT)`, `hstate[0:32] = bid`), and that it is not the last input (review H-3:
-  a fake head's two-input `freeze_timeout` cannot take it).
+- **The certificate's leaves** (`CERT_ROOT`, in the config: they embed `HEAD_ROOT` and `F_ROOT`):
+  - `with_head` takes `hstate ‖ bid ‖ th` and checks `h = H(IMAGE_ID ‖ H(bid ‖ th))` against its own key, that
+    input 0 spends that bridge's head (`form(N_head, H(hstate), HEAD_ROOT)`, `hstate[0:32] = bid`), and that it is
+    not the last input (review H-3: a fake head's two-input `freeze_timeout` cannot take it).
+  - `with_frozen` (for `rescue_shared`, §7.4) takes `fstate ‖ th`, checks `h = H(IMAGE_ID ‖ H(fstate[0:32] ‖ th))`,
+    that input 0 is `form(N_frozen, H(fstate), F_ROOT)` and that it is not the last input. F's other leaves take
+    one or two inputs, so a fake F (same bid, any node) can only spend it through `rescue_shared`, whose T_rest
+    would then name the fake root and need another certificate.
 - **The shared settle leaves** run §4.6 steps 1–8 with the certificate at input `nd + nr + 1`, just before the
   sponsor (`n_in = nd + nr + 3`). Instead of the verifier they check that the certificate's scriptPubKey is
   `form(N_cert, H(IMAGE_ID ‖ pi), config.CERT_ROOT)` and authenticate it: the witness carries V's non-witness
@@ -387,7 +391,12 @@ the latest frozen output (G2). Until 2026-10-30 a second, signature-free `exit` 
 - Users leave with withdrawals they sign for the program (`withdraw_msg`); transfers are allowed too, e.g. a tip
   to whoever proves. The program is the settlements' image; `seq = ffffffff` keeps a rescue proof from matching
   any head, and a settlement proof from matching a rescue.
-- F's leaves are `[exit, [split, rescue]]`; `F_ROOT` embeds the verifier, as `HEAD_ROOT` does.
+- `rescue_shared` (anyone, with a certificate of V, §5.1): `[da, benef, wd_total, wd_hash, new_root, V items, config,
+  fstate]`, inputs `[F, certificate, sponsor]`. The same checks and T_rest as `rescue`. Instead of the verifier, it
+  checks `H(config) = fstate[0:32]` and the certificate at input 1: `form(N_cert, H(IMAGE_ID ‖ pi),
+  config.CERT_ROOT)`, authenticated as in §5.1. The config is a witness item because `CERT_ROOT` embeds `F_ROOT`.
+  One V may certify successive rescues of one pool; they then land in the same block, each spending the last F'.
+- F's leaves are `[exit, [split, [rescue, rescue_shared]]]`; `F_ROOT` embeds the verifier, as `HEAD_ROOT` does.
 - A Script exit or split that lands first changes F, so a pending rescue must be proven again: anyone with a
   leaf can delay a rescue by one block per exit they pay for. On a subtree after a split the program's indices
   are local, so only withdrawals signed for those indices match: rescue the whole-tree F. A fake F only pays
@@ -395,6 +404,8 @@ the latest frozen output (G2). Until 2026-10-30 a second, signature-free `exit` 
   an internal node's hash, and the two are domain separated.
 - Cost (`measurements/rescue.json`): the verifier once, then one payout output and a DA record per exit, against
   a Merkle path and a signature per Script exit.
+  - A lone leaver pays 308,458 WU with `rescue` and the real verifier.
+  - With `rescue_shared` and a V of 32 claims, the same exit is 3,290 WU plus 1/32 of V: 13,219 WU (*derived*).
 
 ## 8. Data availability (B6, D1–D3)
 

@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bridge/
+import accounts  # noqa: E402
 import covenants  # noqa: E402
 import ledger  # noqa: E402
 import peg  # noqa: E402
@@ -182,6 +183,69 @@ def rescue_cases(ws, bid, tree, fu, sk_of):
     return X1, X3
 
 
+def rescue_shared_cases(ws, bridge, tree, fu, sk_of):
+    """rescue_shared (Q11 with Q13): rescues settled with certificates of one verifier transaction V. V certifies two
+    successive rescues of one frozen pool, which land in the same block; a lone leaver pays a share of V."""
+    from test_framework.key import sign_schnorr
+    mk, bid, seq = transactions.mk, bridge.bid, covenants.RESCUE_SEQ
+    dest = bytes(ws["sponsor"].spk)
+    for k in range(6):
+        fake_coin(ws["sponsor"], 1_000_000, f"rescue-shared-{k}")
+
+    def leave(t, i):
+        pk, bal, n = t.leaves[i]
+        return ledger.Batch(beneficiary=l2key("rescuer")[1], withdrawals=[
+            (i, bal, dest, n, sign_schnorr(sk_of[pk], ledger.withdraw_msg(bid, i, bal, dest, n), aux=bytes(32)))])
+    accts = sorted(tree.leaves)
+    t1, tr1 = ledger.run_program(bid, tree, fu.value, seq, leave(tree, accts[1]))
+    t2, tr2 = ledger.run_program(bid, t1, tr1.new_value, seq, leave(t1, accts[2]))
+    pv = transactions.Prover("rescue prover")
+    claims = [(covenants.claim(peg.pi_of(bid, tr.th())), covenants.CERT_ROOT) for tr in (tr1, tr2)]
+    gv, gvs = pv.funding_tx(ws["funder"], 50_000)
+    V, Vs = pv.verifier_tx(gv, claims, ws["funder"].spk)
+    add("rescue_shared: V certifies two successive rescues of one frozen pool", V, Vs)
+    fz1 = transactions.FrozenPool(bid, tree.copy(), {(D, 0): fu})
+    X1, X1s = transactions.rescue_tx(fz1, tr1, ws["sponsor"], cert=(V, gv, 0, pv.pk), config=bridge.config)
+    add("rescue_shared: one account leaves with V's first certificate", X1, X1s)
+    Xw, Xws = transactions.rescue_tx(fz1, tr1, ws["sponsor"], cert=(V, gv, 1, pv.pk), config=bridge.config)
+    add("NEG rescue_shared with the certificate of the next rescue", Xw, Xws, "EQUALVERIFY")
+    other = bytearray(bridge.config)
+    other[0] ^= 1
+    Xc, Xcs = transactions.rescue_tx(fz1, tr1, ws["sponsor"], cert=(V, gv, 0, pv.pk), config=bytes(other))
+    add("NEG rescue_shared with another bridge's config (another CERT_ROOT)", Xc, Xcs, "EQUALVERIFY")
+    transactions.apply_rescue(fz1, X1, t1)
+    X2, X2s = transactions.rescue_tx(fz1, tr2, ws["sponsor"], cert=(V, gv, 1, pv.pk), config=bridge.config)
+    add("rescue_shared: the next account leaves from F' with the second certificate (same block)", X2, X2s)
+    # the certificate's with_frozen leaf: only beside this bridge's frozen output at input 0, never last
+    cert = transactions.utxo_of(V, 0)
+    fst = accounts.fstate(bid, tree.root()[0], D)
+    c1, c2 = ws["mallory"].take(), ws["mallory"].take()
+    Cx = mk([(c1, 0xffffffff), (cert, 0xffffffff), (c2, 0xffffffff)], [(10_000, ws["mallory"].spk)])
+    Cxs = [c1.txout(), cert.txout(), c2.txout()]
+    Cx.wit.vtxinwit[1].scriptWitness.stack = covenants.leaf_witness(covenants.cert_info(claims[0][0]), "with_frozen",
+                                                                    fst, tr1.th())
+    ws["mallory"].sign_input(Cx, Cxs, 0)
+    ws["mallory"].sign_input(Cx, Cxs, 2)
+    add("NEG rescue certificate spent without the frozen output at input 0", Cx, Cxs, "EQUALVERIFY")
+    # a fake F (same bid, any node) split with the certificate as its second input: F's 2-input leaves leave it last
+    ft = ledger.AccountTree(D)
+    ft.set(0, l2key("mallory")[1], 10_000, 0)
+    fnode = ft.root()[0]
+    mc = ws["mallory"].take()
+    fg = mk([(mc, 0xffffffff)], [(10_000, accounts.f_spk(bid, fnode, D)), (0, ws["mallory"].spk)])
+    transactions.finalize(fg, [mc.txout()], ws["mallory"], 0, 1.0, lambda t: None)
+    fF = transactions.utxo_of(fg, 0)
+    (L, sL), (R, sR) = ft.subtree(D - 1, 0), ft.subtree(D - 1, 1)
+    G = mk([(fF, 0xffffffff), (cert, 0xffffffff)], [(sL, accounts.f_spk(bid, L, D - 1)), (100, ws["mallory"].spk)])
+    Gs = [fF.txout(), cert.txout()]
+    ffst = accounts.fstate(bid, fnode, D)
+    G.wit.vtxinwit[0].scriptWitness.stack = covenants.leaf_witness(accounts.f_info(bid, fnode, D), "split", L, R,
+                                                                   num(sL), num(sR), ffst)
+    G.wit.vtxinwit[1].scriptWitness.stack = covenants.leaf_witness(covenants.cert_info(claims[0][0]), "with_frozen",
+                                                                   ffst, tr1.th())
+    add("NEG a fake F's split takes a real rescue certificate", G, Gs, "VERIFY")
+
+
 def shared_verifier(ws):
     """Q13: two bridges settle with certificates from one verifier transaction V (SPEC §5.4)."""
     mk = transactions.mk
@@ -342,6 +406,7 @@ def main():
         exits.append((idx, E))
         transactions.apply_exit(fz, E, res)
     rescue_cases(ws, bridge.bid, tree_frozen, transactions.utxo_of(FZ, 0), sk_of)
+    rescue_shared_cases(ws, bridge, tree_frozen, transactions.utxo_of(FZ, 0), sk_of)
 
     # ---------------- negative cases ----------------
     # N1: covenant copy: fake head (same config, fake state) collecting a real deposit

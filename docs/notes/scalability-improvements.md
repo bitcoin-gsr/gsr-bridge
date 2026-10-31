@@ -54,6 +54,8 @@ A base-layer payment is 616 WU; L1 carries 6,493 per block (10.8 TPS).
     withdrawals on the frozen pool: 175 WU per exit, 1M accounts in ≈ 48 blocks instead of 690.
 12. **Caps** (dce70bd). 256 deposits and 256 requests per settlement instead of 32; forcing a freeze by request
     spam costs ≈ 3.7 BTC of bonds instead of 0.46. One V also covers consecutive settlements of one bridge (Q14).
+13. **Rescue with a certificate** (`rescue_shared`, SPEC §7.4). A lone leaver rescues with a share of V instead of
+    a whole verifier: ≈ 13 kWU instead of ≈ 308 kWU; one V covers successive rescues of one pool.
 
 ## Provers scale with the load
 
@@ -87,5 +89,5 @@ number of provers follows the sustained transfer rate, not the number of account
 - **Older measurement files** (`cost_model.json` and others) predate the 32-byte config growth of Q13, so their
   settlement weights are about 32 WU low.
 
-**Tests on `scale`:** offline suite 82 consensus cases (62 on `main`) and 6 program checks, difftest 55/55, regtest
+**Tests on `scale`:** offline suite 89 consensus cases (62 on `main`) and 6 program checks, difftest 55/55, regtest
 lifecycle with DA replay from chain data.

@@ -435,30 +435,34 @@ def build_settle(mode, vscript=None, shared=False):
 # ---------------------------------------------------------------------------
 # Rescue (Q11, SPEC §7.4): a proof-based batch exit from a frozen pool.
 RESCUE_ITEMS = ["da", "benef", "wd_total", "wd_hash", "new_root", "fstate"]
+RESCUE_SHARED_ITEMS = RESCUE_ITEMS[:5] + V_ITEMS + ["config", "fstate"]
 RESCUE_SEQ = 0xFFFFFFFF          # T_rest's seq for a rescue: no head reaches it, so no settlement proof matches
 
 
-def build_rescue(vscript=None):
+def build_rescue(vscript=None, shared=False):
     """Frozen-pool leaf `rescue`: anyone with a proof settles a batch on F, as settle_any does on a head but without
     deposits and requests. Users leave with signed withdrawals (and may transfer, e.g. to pay the prover) through
     one proof, instead of a Script Merkle path each. Witness: [proof items | osig], da, benef, wd_total, wd_hash,
     new_root, fstate. Inputs [F, sponsor]; outputs [F' = F(bid, new_root, depth) with the rest, if any value
     remains], payouts, change. T_rest (SPEC §4.6) with old_root = fstate.node, old_value = F's value,
     seq = ffffffff and no deposit or request records. vscript: the transition verifier (None: the stand-in,
-    CSFS(osig, pi, ORACLE_PK))."""
+    CSFS(osig, pi, ORACLE_PK)).
+    shared (`rescue_shared`): no verifier; inputs [F, certificate, sponsor], the certificate of the shared verifier
+    transaction V for h = H(IMAGE_ID ‖ pi) (Q13). Witness: da, benef, wd_total, wd_hash, new_root, V items, config,
+    fstate; config gives CERT_ROOT and must hash to fstate's bid."""
     cx = Ctx()
-    if vscript is not None:
+    if vscript is not None and not shared:
         bodies, vmain = split_decls(vscript)
         for k, body in enumerate(bodies):
             mm = Macro(f"v{k}", body, 0, 0)
             mm.index = k
             cx.macros.append(mm)
     u64m = M_U64(cx)
-    b = ScriptBuilder((["osig"] if vscript is None else []) + RESCUE_ITEMS, cx.macros)
+    b = ScriptBuilder(RESCUE_SHARED_ITEMS if shared else (["osig"] if vscript is None else []) + RESCUE_ITEMS, cx.macros)
     size_eq(b, "fstate", MODULE.FSTATE_LEN)
     own_key_check(b, cx, N_FROZEN, "fstate")
     check_index(b, 0, exact=0)
-    check_count(b, S_NIN, 2)
+    check_count(b, S_NIN, 3 if shared else 2)
     canon(b, "wd_total")
     size_eq(b, "new_root", 32)
     optx(b, S_CUR_AMT, "oldv")
@@ -521,6 +525,24 @@ def build_rescue(vscript=None):
     b.top("benef").op(OP_CAT, 2, ["T"]).op(OP_SHA256, 1, ["th"])
     substr(b, "fstate", 0, 32, "_b")
     b.top("_b", "th").op(OP_CAT, 2, ["c"]).op(OP_SHA256, 1, ["pi"])
+    if shared:
+        # the certificate at input 1 for h = H(IMAGE_ID ‖ pi), paid by V; CERT_ROOT from the bridge's config
+        size_eq(b, "config", CONFIG_LEN)
+        b.pick("config", as_="_c").op(OP_SHA256, 1, ["_ch"])
+        substr(b, "fstate", 0, 32, "_fb")
+        eqv(b, "_ch", "_fb")
+        b.drop("fstate")
+        b.push(IMAGE_ID, "_img").top("pi").op(OP_CAT, 2, ["_c"]).op(OP_SHA256, 1, ["_h"])
+        b.push(N_CERT, "_N").top("_h")
+        substr(b, "config", C_CERTROOT[0], 32, "_R")
+        b.drop("config")
+        b.call(M_FORM(cx), ["_N", "_h", "_R"], ["_cspk"])
+        optx(b, S_IN_SPK, "_ispk", operands=(1,))
+        eqv(b, "_cspk", "_ispk")
+        b.push(1, "cix")
+        cert_auth(b, cx, "cix")
+        b.finish()
+        return b.script()
     b.drop("fstate")
     if vscript is None:
         b.top("osig", "pi").push(ORACLE_PK, "_opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
@@ -619,6 +641,27 @@ def build_cert_with_head():
 
 
 
+def build_cert_with_frozen():
+    """Witness: fstate, th. A certificate for a rescue's h = H(IMAGE_ID ‖ H(bid ‖ th)) is spent only beside that
+    bridge's frozen output at input 0 (F_ROOT, whose leaves need 1 or 2 inputs except rescue_shared), and never last."""
+    cx = Ctx()
+    b = ScriptBuilder(["fstate", "th"], cx.macros)
+    size_eq(b, "fstate", MODULE.FSTATE_LEN)
+    size_eq(b, "th", 32)
+    substr(b, "fstate", 0, 32, "_b")
+    b.top("_b", "th").op(OP_CAT, 2, ["_c"]).op(OP_SHA256, 1, ["_pi"])
+    b.push(IMAGE_ID, "_img").top("_pi").op(OP_CAT, 2, ["_c"]).op(OP_SHA256, 1, ["h"])
+    own_key_check_raw(b, cx, N_CERT, "h")
+    b.drop("h")
+    b.top("fstate").op(OP_SHA256, 1, ["_fh"]).push(N_FROZEN, "_N").top("_fh").push(MODULE.F_ROOT, "_R")
+    b.call(M_FORM(cx), ["_N", "_fh", "_R"], ["_fspk"])
+    optx(b, S_IN_SPK, "_i0", operands=(0,))
+    eqv(b, "_fspk", "_i0")
+    check_index(b, 1, hi_from_end=2)
+    b.finish()
+    return b.script()
+
+
 def head_state(bid, root, seq):
     return bid + root + u32(seq)
 
@@ -706,11 +749,11 @@ def use_verifier(vscript=None, image_id=bytes(32)):
     """Build the head leaves around a verifier (None: the stand-in), and the deposit, request and certificate leaves,
     which embed HEAD_ROOT. The verifier and the module's image ID (which the shared-verifier claims name; zero for the
     stand-in) are constants of the code version (SPEC §3), like every leaf."""
-    global _VERIFIER, IMAGE_ID, RESCUE, FREEZE_TIMEOUT, FREEZE_REQUEST, SETTLE_OP, SETTLE_ANY, SETTLE_OP_SHARED, SETTLE_ANY_SHARED, HEAD_LEAVES, HEAD_ROOT
+    global _VERIFIER, IMAGE_ID, RESCUE, RESCUE_SHARED, CERT_WITH_FROZEN, FREEZE_TIMEOUT, FREEZE_REQUEST, SETTLE_OP, SETTLE_ANY, SETTLE_OP_SHARED, SETTLE_ANY_SHARED, HEAD_LEAVES, HEAD_ROOT
     global DEP_COLLECT, DEP_LEAVES, DEP_ROOT, REQ_WITH_HEAD, REQ_LEAVES, REQ_ROOT, CERT_WITH_HEAD, CERT_LEAVES, CERT_ROOT
     _VERIFIER, IMAGE_ID = (vscript, image_id), image_id
-    RESCUE = build_rescue(vscript)
-    MODULE.set_framework_leaves([("rescue", RESCUE)])     # F_ROOT changes with the verifier
+    RESCUE, RESCUE_SHARED = build_rescue(vscript), build_rescue(shared=True)
+    MODULE.set_framework_leaves([("rescue", RESCUE), ("rescue_shared", RESCUE_SHARED)])   # F_ROOT changes with the verifier
     FREEZE_TIMEOUT, FREEZE_REQUEST = build_freeze_timeout(), build_freeze_request()
     SETTLE_OP, SETTLE_ANY = build_settle("op", vscript), build_settle("any", vscript)
     SETTLE_OP_SHARED, SETTLE_ANY_SHARED = build_settle("op", shared=True), build_settle("any", shared=True)
@@ -718,8 +761,8 @@ def use_verifier(vscript=None, image_id=bytes(32)):
                    [[("settle_any", SETTLE_ANY), ("settle_any_shared", SETTLE_ANY_SHARED)],
                     [("freeze_timeout", FREEZE_TIMEOUT), ("freeze_request", FREEZE_REQUEST)]]]
     HEAD_ROOT = c2tree(N_HEAD, HEAD_LEAVES).merkle_root
-    CERT_WITH_HEAD = build_cert_with_head()
-    CERT_LEAVES = [("with_head", CERT_WITH_HEAD)]
+    CERT_WITH_HEAD, CERT_WITH_FROZEN = build_cert_with_head(), build_cert_with_frozen()   # the latter embeds F_ROOT
+    CERT_LEAVES = [("with_head", CERT_WITH_HEAD), ("with_frozen", CERT_WITH_FROZEN)]
     CERT_ROOT = c2tree(N_CERT, CERT_LEAVES).merkle_root
     DEP_COLLECT = build_with_head(N_DEP, DEP_LEN, 1, dep_min)
     DEP_LEAVES = [("collect", DEP_COLLECT), ("refund", DEP_REFUND)]
@@ -783,8 +826,8 @@ def leaf_sizes():
     return {"settle_op": len(SETTLE_OP), "settle_any": len(SETTLE_ANY), "freeze_timeout": len(FREEZE_TIMEOUT),
             "freeze_request": len(FREEZE_REQUEST), "dep_collect": len(DEP_COLLECT), "dep_refund": len(DEP_REFUND),
             "req_with_head": len(REQ_WITH_HEAD), "req_refund": len(REQ_REFUND), "f_exit": len(F_EXIT),
-            "f_split": len(F_SPLIT), "f_rescue": len(RESCUE), "settle_op_shared": len(SETTLE_OP_SHARED), "settle_any_shared": len(SETTLE_ANY_SHARED),
-            "cert_with_head": len(CERT_WITH_HEAD), **{f"verify{m}": len(build_verify(m)) for m in VERIFY_MS}}
+            "f_split": len(F_SPLIT), "f_rescue": len(RESCUE), "f_rescue_shared": len(RESCUE_SHARED), "settle_op_shared": len(SETTLE_OP_SHARED), "settle_any_shared": len(SETTLE_ANY_SHARED),
+            "cert_with_head": len(CERT_WITH_HEAD), "cert_with_frozen": len(CERT_WITH_FROZEN), **{f"verify{m}": len(build_verify(m)) for m in VERIFY_MS}}
 
 
 if __name__ == "__main__":

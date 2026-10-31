@@ -32,7 +32,8 @@ gsr consensus code (3.68 MB of data, 154M of a 36.8B varops budget; 3.99 MWU wit
 - **Under the 400 kWU policy limit:** 8,066 transfers per block (13 TPS).
 - **Exits scale with a prover.** After a freeze, anyone with a proof can settle a batch of signed withdrawals on the
   frozen pool (`rescue`, SPEC §7.4): 175 WU per exit, so 1M accounts leave in ≈ 48 blocks. Without a prover each
-  Script exit is 2,753 WU, ≈ 1,450 per block, 690 blocks for 1M accounts (Q11).
+  Script exit is 2,753 WU, ≈ 1,450 per block, 690 blocks for 1M accounts (Q11). A lone leaver can rescue with a
+  certificate of a shared verifier transaction (`rescue_shared`): ≈ 13 kWU instead of ≈ 308 kWU.
 
 What `scale` changed against `main`, step by step, and how many provers each load needs:
 `docs/notes/scalability-improvements.md`.
@@ -78,7 +79,7 @@ Requirements, all used read-only:
 - `projects/risc0-stock`, for `bridge/zkproof`.
 
 ```sh
-python3 bridge/runs/test_offline.py        # 82 consensus cases + 6 program checks, no node
+python3 bridge/runs/test_offline.py        # 89 consensus cases + 6 program checks, no node
 python3 bridge/runs/live_runs.py regtest    # end-to-end on a private regtest node (test stand-in verifier)
 ```
 

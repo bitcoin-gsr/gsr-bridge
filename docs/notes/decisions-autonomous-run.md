@@ -142,3 +142,26 @@ The plan had two items: batched exits (Q11) and a `rescue` option after a freeze
 - **Notes: the second module, on a new branch `privacy`** (section 7). Ekrem's privacy-rollup (gsr-stark-verifier,
   branch `sha256-notes`) already has the trees, the join-split and the encrypted notes, but no peg: no forced
   requests, no freeze, no exit. Plugging notes into the framework gives them all three.
+
+## 7. Rescue with a certificate (`rescue_shared`)
+The notes module (section 8, branch `privacy`) exits only through `rescue`, which made a gap visible: a lone
+leaver paid the whole verifier, 308,458 WU for one exit.
+
+- **Built:** a frozen-pool leaf `rescue_shared` (inputs `[F, certificate, sponsor]`) and a certificate leaf
+  `with_frozen` (SPEC §5.1, §7.4). A lone exit is 3,290 WU (measured, stand-in V, gsr consensus code) plus a share
+  of V: 13,219 WU at 32 claims (derived), 23× less.
+- **No circular roots.**
+  - `CERT_ROOT` must embed `F_ROOT` (`with_frozen` checks F at input 0), so `rescue_shared` cannot embed
+    `CERT_ROOT`.
+  - It takes the config as a witness item, checks `H(config) = fstate[0:32]` (the bid) and reads `CERT_ROOT`
+    there, as the shared settle leaves read it from the head's config.
+- **Griefing.** A spent certificate is gone, so it must not be spendable outside its rescue.
+  - `with_frozen` requires this bridge's F form at input 0 and is never the last input.
+  - F's other leaves take one or two inputs, so a fake F (same bid, any node) cannot carry it; tested with a fake
+    F's split, which fails only on the certificate's check (the same split passes without it).
+  - Through `rescue_shared` a fake F would need its own certificate.
+- **Successive rescues of one pool share one V.** The prover knows each next state, so V certifies a chain of
+  rescues that land in the same block (tested with two). F's leaves are now `[exit, [split, [rescue,
+  rescue_shared]]]`: `rescue` costs one more 32-byte control-block step (+32 WU), and exit and split are unchanged.
+- **Tests:** 7 new cases (3 pass, 4 negative): the wrong certificate, a foreign config, a certificate without F,
+  and a fake F's split. Offline: all OK.

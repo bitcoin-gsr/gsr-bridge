@@ -398,26 +398,37 @@ def split_tx(fz, lvl, i, sponsor_wallet, feerate=1.0):
     return tx, spent
 
 
-def rescue_tx(fz, tr, sponsor_wallet, feerate=1.0, proof=None):
+def rescue_tx(fz, tr, sponsor_wallet, feerate=1.0, proof=None, cert=None, config=None):
     """Rescue (Q11, SPEC §7.4): a batch settled on the whole-tree frozen output by anyone with a proof. tr: the
     program run on fz.tree with seq = 0xffffffff (ledger.run_program(bid, fz.tree, F's value, RESCUE_SEQ, batch)).
     Outputs: F' with the remaining value (if any), the payouts, the sponsor's change. proof: the verifier's items
-    (default: the stand-in, the oracle's signature over pi)."""
+    (default: the stand-in, the oracle's signature over pi).
+    cert: (V, G_v, vout, prover_pk) to rescue with a certificate of the shared verifier instead (`rescue_shared`,
+    Q13), spent at input 1; config: the bridge's config (it gives CERT_ROOT)."""
     D = fz.tree.D
     u = fz.utxos[(D, 0)]
     node = fz.tree.root()[0]
     fst = accounts.fstate(fz.bid, node, D)
     info = accounts.f_info(fz.bid, node, D)
-    proof = [peg.prove(peg.pi_of(fz.bid, tr.th()))] if proof is None else proof
+    proof = [] if cert else [peg.prove(peg.pi_of(fz.bid, tr.th()))] if proof is None else proof
     sponsor = sponsor_wallet.take(20_000)
     outs = ([(tr.new_value, accounts.f_spk(fz.bid, tr.new_root, D))] if tr.new_value else []) + tr.payouts
-    tx = mk([(u, NONFINAL), (sponsor, NONFINAL)], [*outs, (0, sponsor_wallet.spk)])
-    spent = [u.txout(), sponsor.txout()]
+    ins = [(u, NONFINAL)] + ([(utxo_of(cert[0], cert[2]), NONFINAL)] if cert else []) + [(sponsor, NONFINAL)]
+    tx = mk(ins, [*outs, (0, sponsor_wallet.spk)])
+    spent = [x.txout() for x, _ in ins]
+    th = tr.th()
 
     def wit(t):
-        t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "rescue", *proof, tr.da, tr.beneficiary,
-                                                             num(tr.wd_total), tr.wd_hash, tr.new_root, fst)
-    finalize(tx, spent, sponsor_wallet, 1, feerate, wit)
+        if cert:
+            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(
+                info, "rescue_shared", tr.da, tr.beneficiary, num(tr.wd_total), tr.wd_hash, tr.new_root, nowit(cert[0]),
+                *gp_pieces(cert[1]), cert[3], config, fst)
+            t.wit.vtxinwit[1].scriptWitness.stack = leaf_witness(
+                covenants.cert_info(covenants.claim(peg.pi_of(fz.bid, th))), "with_frozen", fst, th)
+        else:
+            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "rescue", *proof, tr.da, tr.beneficiary,
+                                                                 num(tr.wd_total), tr.wd_hash, tr.new_root, fst)
+    finalize(tx, spent, sponsor_wallet, len(ins) - 1, feerate, wit)
     return tx, spent
 
 
