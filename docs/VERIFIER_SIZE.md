@@ -141,7 +141,7 @@ opcodes would make the verifier about 165× smaller than the bridge's, but:
 Pairing opcodes are therefore the strongest size lever and the one the trust
 definition rules out.
 
-## C5. Amortization (derived from measured weights; `bridge/measure/amortize.py`)
+## C5. Amortization (derived from measured weights; gsr-rollup `rollup/measure/amortize.py`)
 
 Inputs (measured):
 - settlement S with the RISC Zero verifier, empty batch: 309,820 WU (the verifier 306,605 WU of it; with the
@@ -208,16 +208,16 @@ recursion down to a SHA-256 final proof.
 
 ## 7. Reproduce
 
-All commands are run from `bridge/`:
+From the repository root:
 
 ```
-python3 stark_verifier/port.py measure        # ported verifiers, consensus
-python3 measure/measure_verifier_tx.py measure # Ekrem's verifiers alone in a leaf (stwo, risc0 as ported; stwo_c compressed) -> measurements/measure_verifier_tx.json
+python3 verifier_size/port.py measure                # ported verifiers, consensus
+python3 verifier_size/measure_verifier_tx.py measure # Ekrem's verifiers alone in a leaf (stwo, risc0 as ported; stwo_c compressed) -> measurements/measure_verifier_tx.json
 # in gsr-rollup: the rollup's settlement with the verifier (real and twin), and C5
 python3 rollup/zkproof/verifier_leaf.py measure   # -> measurements/zkproof_v.json
 python3 rollup/measure/amortize.py                # -> measurements/amortization.json
 ```
 
 `gsr anchor` and `gsr compress` run through `gsrlib.gsr_compress` (gsr-tooling at `projects/gsr-tooling`, override
-with `GSR_TOOL`), cached in `build/verifiers/` and `zkproof/build/`. Uncached, anchoring tries seven depths: about
+with `GSR_TOOL`), cached in `bridge/build/verifiers/` and gsr-rollup's `rollup/zkproof/build/`. Uncached, anchoring tries seven depths: about
 3–5 minutes per verifier on 14 cores.

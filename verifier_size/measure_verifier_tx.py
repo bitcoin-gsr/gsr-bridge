@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure a REAL STARK verifier alone in a leaf, for the comparison of proof systems (VERIFIER_SIZE.md).
 
-The leaf is the ported verifier (Stwo or RISC Zero, bridge/stark_verifier) and nothing else; it ends with 01.
+The leaf is the ported verifier (Stwo or RISC Zero, port.py) and nothing else; it ends with 01.
 The proof is Ekrem's fixed fixture, so its public input is not a bridge's pi: binding pi into the proof's
 transcript is the one piece that is not executed (it costs a few hashes). Everything else, including weight and
 varops, is measured. The bridge's own verifier is RISC Zero after `gsr anchor` + `gsr compress` (bridge/verifier.py);
@@ -16,8 +16,9 @@ import json
 import sys
 from pathlib import Path
 
-BRIDGE = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(BRIDGE), str(BRIDGE / "stark_verifier")]
+HERE = Path(__file__).resolve().parent
+BRIDGE = HERE.parent / "bridge"
+sys.path[:0] = [str(BRIDGE), str(HERE)]
 import covenants  # noqa: E402
 import port  # noqa: E402
 from gsrlib import (CTxOut, GSRNET, GSRNET_WALLET, Regtest, c2tree, fund, gsr_compress, leaf_witness,  # noqa: E402
@@ -47,7 +48,7 @@ def build_spend(verifier, prev_txid, prev_vout, prev_value, fee_rate=1.0):
 
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "measure"
-    out_path = BRIDGE.parent / "measurements/measure_verifier_tx.json"
+    out_path = HERE.parent / "measurements/measure_verifier_tx.json"
     res = json.loads(out_path.read_text()) if out_path.exists() else {}
     fake = sha(b"realv").hex()
     if cmd == "measure":

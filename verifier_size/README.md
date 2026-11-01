@@ -1,14 +1,15 @@
-# stark_verifier/: Ekrem's STARK verifiers in gsr-net Script
+# verifier_size/: Ekrem's STARK verifiers in gsr-net Script
 
 **Origin.** The verifiers are Ekrem's: the committed single-spend verifiers of
 [ekrembal/gsr-stark-verifier](https://github.com/ekrembal/gsr-stark-verifier) @ e555d6c, built for jmoik gsr-full
 @ d279905. The converter and the checks are written here. Until 2026-10-30 this directory was
-`prototype/verifier_port/`.
+`prototype/verifier_port/`, then `bridge/stark_verifier/` (with `bridge/measure/measure_verifier_tx.py`) until
+2026-11-01. The bridge does not import anything here.
 
 **Role now.** The bridge's own verifier does not use this port: it is generated from gsr-stark-verifier's
 `risc0-succinct/tools` (`bridge/verifier.py`). This directory supplies two measurements:
 - the RISC Zero verifier **as ported** (390,426 WU alone in a leaf), the baseline in `docs/VERIFIER_SIZE.md` §C1;
-- the **Stwo** verifier, compressed by `bridge/measure/measure_verifier_tx.py` with `gsr anchor` + `gsr compress`,
+- the **Stwo** verifier, compressed by `measure_verifier_tx.py` with `gsr anchor` + `gsr compress`,
   for the comparison in §C7.
 
 **Method.** The witness proof items are copied byte for byte from the committed spends (`fixtures/`). The
@@ -58,7 +59,7 @@ From the repository root. `VP_EXT` (default: the local gsr-stark-verifier checko
 `fixtures/` is missing; `VP_SCRATCH` (default `bridge/build/vp`) holds `state.json` and the regtest datadir.
 
 ```sh
-P=bridge/stark_verifier
+P=verifier_size
 python3 $P/convert.py $P/fixtures/stwo-spend.hex -o stwo.hex   # converter report (JSON)
 python3 $P/port.py measure        # consensus: gsr test_bitcoin vector runner
 python3 $P/checks.py              # the checks above
@@ -67,7 +68,8 @@ python3 $P/port.py gsrnet-accept  # testmempoolaccept on gsr-net (never broadcas
 python3 $P/port.py regtest        # private regtest (rpc 28543, p2p 28544): fund, send, mine, stop
 ```
 
-Files: `tapscript.py` (tokenizer, tx parser), `convert.py`, `port.py` (build, measure, gsr-net, regtest), `checks.py`.
+Files: `tapscript.py` (tokenizer, tx parser), `convert.py`, `port.py` (build, measure, gsr-net, regtest), `checks.py`,
+`measure_verifier_tx.py` (each verifier alone in a leaf, `stwo_c` compressed → `measurements/measure_verifier_tx.json`).
 `histogram.py` and `report.py` were removed on 2026-10-30 (in git at e38061b); their results are in the JSON.
 
 The 2026-10-12 gsr-net run left two 0.001 BTC outputs (`8deb8a29…3e30:0`, `24610667…8286:0`) locked in the verifier

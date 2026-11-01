@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent / "bridge"))
 sys.path.insert(0, str(HERE))
 import gsrlib  # noqa: E402
 from gsrlib import (COIN, CScript, CTxOut, GSRNET, GSRNET_WALLET, NUMS, Regtest, c2tree, fund,  # noqa: E402

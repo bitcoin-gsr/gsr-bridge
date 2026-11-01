@@ -24,13 +24,7 @@ builds the leaves for one; `verifier.py` makes `vscript` from a guest's image ID
 | `toy.py` | A toy side system: balances, deposits and forced withdrawals, no transfers (`REQ_LEN = 72`) |
 | `test_offline.py` | The bridge on the toy: 23 consensus cases (lifecycle, all three settle leaves, attacks, review regressions, refunds) → `measurements/offline_bridge.json` |
 
-| Measurements (`measure/`) | What it does |
-|---|---|
-| `measure_verifier_tx.py` | Ekrem's ported verifiers alone in a leaf, on their own proofs (`stwo` and `risc0` as ported; `stwo_c` after `gsr anchor` + `gsr compress`): consensus measurement, gsr-net `testmempoolaccept`, regtest mining → `measurements/measure_verifier_tx.json` |
-
-| Folder | What it holds |
-|---|---|
-| `stark_verifier/` | Ekrem's STARK verifiers (ekrembal/gsr-stark-verifier @ e555d6c) converted to gsr-net Script (`port.py`, `convert.py`, `checks.py`); results in `measurements/stark_verifier.json`. `measure/measure_verifier_tx.py` compresses them with gsr-tooling |
+The measurements of Ekrem's ported verifiers for VERIFIER_SIZE.md are in `../verifier_size/`, outside the bridge.
 
 `transactions.prove()` and the settle leaves `covenants.use_side_system` builds without a verifier are a stand-in: an
 oracle signature over `pi`, checked inside the settlement (SPEC §5, D-14). Its keys are derived from public strings,

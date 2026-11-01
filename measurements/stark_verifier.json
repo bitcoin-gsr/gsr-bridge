@@ -10,14 +10,14 @@
   "regtest_node_version": "/Satoshi:32.99.0/"
  },
  "commands": {
-  "convert": "python3 projects/gsr-bridge/bridge/stark_verifier/convert.py <ext>/<proof>/reports/spend.hex",
-  "measure": "python3 projects/gsr-bridge/bridge/stark_verifier/port.py measure",
-  "checks": "python3 projects/gsr-bridge/bridge/stark_verifier/checks.py",
-  "gsrnet_fund": "python3 projects/gsr-bridge/bridge/stark_verifier/port.py gsrnet-fund",
-  "gsrnet_accept": "python3 projects/gsr-bridge/bridge/stark_verifier/port.py gsrnet-accept",
-  "regtest": "python3 projects/gsr-bridge/bridge/stark_verifier/port.py regtest",
-  "histogram": "python3 projects/gsr-bridge/bridge/stark_verifier/histogram.py",
-  "report": "python3 projects/gsr-bridge/bridge/stark_verifier/report.py"
+  "convert": "python3 projects/gsr-bridge/verifier_size/convert.py <ext>/<proof>/reports/spend.hex",
+  "measure": "python3 projects/gsr-bridge/verifier_size/port.py measure",
+  "checks": "python3 projects/gsr-bridge/verifier_size/checks.py",
+  "gsrnet_fund": "python3 projects/gsr-bridge/verifier_size/port.py gsrnet-fund",
+  "gsrnet_accept": "python3 projects/gsr-bridge/verifier_size/port.py gsrnet-accept",
+  "regtest": "python3 projects/gsr-bridge/verifier_size/port.py regtest",
+  "histogram": "python3 projects/gsr-bridge/verifier_size/histogram.py",
+  "report": "python3 projects/gsr-bridge/verifier_size/report.py"
  },
  "spends": {
   "stwo": {
@@ -68,7 +68,7 @@
     "unroll_charge_varops": 220860372,
     "unrolled_size_limit": 4000000,
     "main_offset": 5638,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/convert.py <ext>/<proof>/reports/spend.hex"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/convert.py <ext>/<proof>/reports/spend.hex"
    },
    "byte_breakdown": {
     "tx_bytes": 364329,
@@ -93,7 +93,7 @@
     },
     "script_macro_declaration_bytes": 5638,
     "script_main_bytes": 133491,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/port.py measure (serialized tx)"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/port.py measure (serialized tx)"
    },
    "consensus_gsrnet": {
     "result": "pass",
@@ -107,7 +107,7 @@
     "unrolled_fraction_of_4MB_limit": 0.2635,
     "weight": 364611,
     "weight_fraction_of_400k": 0.9115,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/port.py measure (gsr test_bitcoin tapleaf_0xc2_vector_tests/varops fill mode, consensus flags; budget = 10,000 x weight - 500,000 commitment check)"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/port.py measure (gsr test_bitcoin tapleaf_0xc2_vector_tests/varops fill mode, consensus flags; budget = 10,000 x weight - 500,000 commitment check)"
    },
    "consensus_checks": {
     "positive": {
@@ -139,7 +139,7 @@
     "computed_unroll_charge": 220860372,
     "equivalence_holds": true,
     "inline_unrolled_script_bytes": 1054095,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/checks.py"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/checks.py"
    },
    "gsrnet_policy": {
     "testmempoolaccept_allowed": true,
@@ -157,7 +157,7 @@
      "conf_height": 4492
     },
     "broadcast": false,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/port.py gsrnet-fund; python3 projects/gsr-bridge/bridge/stark_verifier/port.py gsrnet-accept (gsr-net node, never broadcast)"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/port.py gsrnet-fund; python3 projects/gsr-bridge/verifier_size/port.py gsrnet-accept (gsr-net node, never broadcast)"
    },
    "regtest_mined": {
     "txid": "7efc6b12a2b1bb29db95f9fd2bc85981074aef60b31cc87ca851a147dc799386",
@@ -176,7 +176,7 @@
      "height": 111
     },
     "testmempoolaccept_allowed": true,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/port.py regtest (private regtest from the gsr-net binary, -vbparams=tapleaf_0xc2:-1:0, rpc 28543; node stopped afterwards)"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/port.py regtest (private regtest from the gsr-net binary, -vbparams=tapleaf_0xc2:-1:0, rpc 28543; node stopped afterwards)"
    },
    "opcode_counts_static_unrolled_vs_cited_dynamic": {
     "CAT": {
@@ -225,7 +225,7 @@
      "equal": true
     },
     "note": "static counts include both arms of every IF; equality shows the unrolled script carries exactly the operations gsr-full executed",
-    "label": "measured (static): python3 projects/gsr-bridge/bridge/stark_verifier/report.py; dynamic counts cited"
+    "label": "measured (static): python3 projects/gsr-bridge/verifier_size/report.py; dynamic counts cited"
    },
    "comparison_vs_gsr_full": {
     "weight_delta_wu": -5776,
@@ -303,7 +303,7 @@
     "unroll_charge_varops": 223697712,
     "unrolled_size_limit": 4000000,
     "main_offset": 13356,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/convert.py <ext>/<proof>/reports/spend.hex"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/convert.py <ext>/<proof>/reports/spend.hex"
    },
    "byte_breakdown": {
     "tx_bytes": 390144,
@@ -329,7 +329,7 @@
     },
     "script_macro_declaration_bytes": 13356,
     "script_main_bytes": 147244,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/port.py measure (serialized tx)"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/port.py measure (serialized tx)"
    },
    "consensus_gsrnet": {
     "result": "pass",
@@ -343,7 +343,7 @@
     "unrolled_fraction_of_4MB_limit": 0.8403,
     "weight": 390426,
     "weight_fraction_of_400k": 0.9761,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/port.py measure (gsr test_bitcoin tapleaf_0xc2_vector_tests/varops fill mode, consensus flags; budget = 10,000 x weight - 500,000 commitment check)"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/port.py measure (gsr test_bitcoin tapleaf_0xc2_vector_tests/varops fill mode, consensus flags; budget = 10,000 x weight - 500,000 commitment check)"
    },
    "consensus_checks": {
     "positive": {
@@ -375,7 +375,7 @@
     "computed_unroll_charge": 223697712,
     "equivalence_holds": true,
     "inline_unrolled_script_bytes": 3361215,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/checks.py"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/checks.py"
    },
    "gsrnet_policy": {
     "testmempoolaccept_allowed": true,
@@ -393,7 +393,7 @@
      "conf_height": 4492
     },
     "broadcast": false,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/port.py gsrnet-fund; python3 projects/gsr-bridge/bridge/stark_verifier/port.py gsrnet-accept (gsr-net node, never broadcast)"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/port.py gsrnet-fund; python3 projects/gsr-bridge/verifier_size/port.py gsrnet-accept (gsr-net node, never broadcast)"
    },
    "regtest_mined": {
     "txid": "6daa93436de3ae49007654909d8de57d145e7553115eea9c9d1a79b876e309f1",
@@ -412,7 +412,7 @@
      "height": 113
     },
     "testmempoolaccept_allowed": true,
-    "label": "measured: python3 projects/gsr-bridge/bridge/stark_verifier/port.py regtest (private regtest from the gsr-net binary, -vbparams=tapleaf_0xc2:-1:0, rpc 28543; node stopped afterwards)"
+    "label": "measured: python3 projects/gsr-bridge/verifier_size/port.py regtest (private regtest from the gsr-net binary, -vbparams=tapleaf_0xc2:-1:0, rpc 28543; node stopped afterwards)"
    },
    "opcode_counts_static_unrolled_vs_cited_dynamic": {
     "CAT": {
@@ -476,7 +476,7 @@
      "equal": true
     },
     "note": "static counts include both arms of every IF; equality shows the unrolled script carries exactly the operations gsr-full executed",
-    "label": "measured (static): python3 projects/gsr-bridge/bridge/stark_verifier/report.py; dynamic counts cited"
+    "label": "measured (static): python3 projects/gsr-bridge/verifier_size/report.py; dynamic counts cited"
    },
    "comparison_vs_gsr_full": {
     "weight_delta_wu": 2028,
@@ -838,6 +838,6 @@
     }
    }
   },
-  "label": "measured (static analysis): python3 projects/gsr-bridge/bridge/stark_verifier/histogram.py"
+  "label": "measured (static analysis): python3 projects/gsr-bridge/verifier_size/histogram.py"
  }
 }

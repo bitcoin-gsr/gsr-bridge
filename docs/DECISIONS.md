@@ -113,7 +113,7 @@ upstream proof; proving our program with Stwo needs a Stwo circuit for it, or a 
 recursion down to a SHA-256 final proof.
 History: until 2026-10-20 the stand-in was in every end-to-end run, because no prover toolchain for our
 program was installed; the real verifiers were measured in the then separate verifier transaction only
-(`bridge/stark_verifier/`).
+(now `verifier_size/`).
 
 ## D-15 Networks
 Round 2: the private regtest node now runs with `-acceptnonstdtxn=0` (regtest
