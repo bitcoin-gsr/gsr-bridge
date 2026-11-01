@@ -27,7 +27,7 @@ only settlement transaction: head + deposits + requests + sponsor in, new head +
 Why: it removes a transaction type (V and its funding transaction G_v), an output type (the certificate), the
 prover key, the certificate check in S (reflecting V and G_v) and review fix H-3. Racing `settle_any`
 settlements conflict on the head, so a loser pays nothing (before, its V still confirmed).
-Cost (measured: an empty settlement is 309,806 WU, the verifier 306,605 WU of it; the rest estimated from
+Cost (measured: an empty settlement is 309,784 WU, the verifier 306,605 WU of it; the rest estimated from
 the measured per-item weights, `measurements/amortization.json`):
 - one settlement per block per bridge: two unconfirmed settlements of one bridge exceed the 404 kWU mempool
   cluster;
@@ -309,5 +309,6 @@ equation.
 `settle_forced` reads the request's nSequence with one range check, `K ≤ nSequence < 2^16`, instead of testing
 bit 31, bit 22 and the low 16 bits apart. The range also rejects bits BIP 68 ignores; that costs nothing, since
 the settler chooses the nSequence.
-The settle leaves shrink (stand-in: `settle_op` 1,696 → 1,675 B, `settle_forced` 1,752 → 1,715 B); `T_rest`, the
-program and the guest are unchanged.
+The settle leaves shrink (stand-in: `settle_op` 1,696 → 1,675 B, `settle_forced` 1,752 → 1,715 B), and an empty
+settlement with the real verifier from 309,806 to 309,784 WU (measured); `T_rest`, the program and the guest are
+unchanged.
