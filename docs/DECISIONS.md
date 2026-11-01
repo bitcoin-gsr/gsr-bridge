@@ -259,7 +259,7 @@ range, so a settlement without withdrawals checks `n_out = 2` and `wd_hash = 0^3
 Why: a payout costs one output in S (172 WU for P2TR, 124 WU for P2WPKH): S with 1 / 8 / 64 withdrawals weighs
 5,075 / 6,423 / 16,055 WU (measured). No further transaction or fee sponsor is needed, and the money is in the
 user's wallet when S confirms.
-Limits: the 400,000 WU standardness limit caps S at about 1,800 payouts from distinct accounts; the batcher keeps S
+Limits (payout count superseded by D-35: at most 250): the 400,000 WU standardness limit caps S at about 1,800 payouts from distinct accounts; the batcher keeps S
 under it. In a fee spike every payout is paid at S's feerate.
 Alternative considered: a CTV-like withdrawal tree, which commits all payouts in one S output and delivers them in
 later transactions. It defers most of the cost of a burst but uses more block space in total;
