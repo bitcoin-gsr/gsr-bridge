@@ -87,7 +87,7 @@ spending path and witness size), the bridge's outputs on L1, and the account tre
 Google Chrome (headless screenshots) and `ffmpeg`.
 
 The narration is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), local on the CPU (`demo/kokoro_tts.py`,
-voice `bm_george` at speed 1.1; `--voice af_heart`, `--speed 1.0`, ...). It runs in its own venv, because torch needs
+voice `bm_george`; `--voice af_heart`, `--speed 1.1`, ...). It runs in its own venv, because torch needs
 Python 3.12; the weights are fetched into the Hugging Face cache on first use:
 
 ```sh
@@ -97,3 +97,6 @@ uv pip install --python wallet/demo/.venv kokoro==0.9.4 soundfile \
 ```
 
 `--tts say` uses macOS `say` instead (`--voice Samantha --rate 172`), with no venv.
+
+Spoken amounts (bytes, sats, weight units, items, seconds) are rounded to two significant digits, in the captions too;
+the slides keep the exact numbers. Block counts are parameters and are said exactly.

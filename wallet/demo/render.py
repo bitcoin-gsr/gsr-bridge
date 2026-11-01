@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn wallet/demo/out/steps.json (run_demo.py) into the walkthrough video.
 
-  python3 wallet/demo/render.py [--voice bm_george] [--speed 1.1]   writes wallet/demo/out/bridge-walkthrough.mp4
+  python3 wallet/demo/render.py [--voice bm_george] [--speed 1.0]   writes wallet/demo/out/bridge-walkthrough.mp4
   python3 wallet/demo/render.py --tts say [--voice Samantha] [--rate 172]
 
 One frame per narrated sentence: the step's slide (parties, technical notes, the step's transaction or message, the
@@ -35,7 +35,8 @@ CHIPS = {"setup": "Setup", "genesis": "Genesis", "deposit": "Deposit", "pay": "P
 VENV_PY = HERE / ".venv" / "bin" / "python"
 # pronunciations: `say` spells letters only when they are spaced out; Kokoro spells acronyms itself (and reads a
 # spaced "A" as the article), and takes phonemes as [word](/ipa/)
-KOKORO_SPEECH = [(r"\b0xC2\b", "C 2"), (r"\bregtest\b", "[regtest](/ɹˈɛɡtɛst/)")]
+KOKORO_SPEECH = [(r"\b0xC2\b", "C 2"), (r"\bregtest\b", "[regtest](/ɹˈɛɡtɛst/)"),
+                 (r"\bzkVM\b", "[zkVM](/zˈiː kˈA vˈiː ˈɛm/)")]     # British voices say "zed"
 SPEECH = [(r"\bGSR\b", "G S R"), (r"\bID\b", "I D"), (r"\bDA\b", "D A"), (r"\bOP_TX\b", "OP T X"),
           (r"\bOP_RETURN\b", "OP return"), (r"\bzkVM\b", "Z K V M"), (r"\b0xC2\b", "C 2"), (r"\bL1\b", "L 1"),
           (r"\bL2\b", "L 2"), (r"\bsats\b", "sats")]
@@ -363,6 +364,16 @@ def end_card(data):
 
 
 # ---------------------------------------------------------------------------- media
+def sig2(m):
+    n = int(m.group().replace(",", ""))
+    return f"{round(n, 2 - len(str(n))):,}"
+
+
+def narration(sentence):
+    """Amounts as spoken and captioned: two significant digits (the slides keep the exact numbers)."""
+    return re.sub(r"\b\d[\d,]*\d\b(?=\s+(?:bytes|sats|weight units|items|seconds)\b)", sig2, sentence)
+
+
 def speech(text, rules=SPEECH):
     for a, b in rules:
         text = re.sub(a, b, text)
@@ -394,7 +405,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tts", choices=["kokoro", "say"], default="kokoro")
     ap.add_argument("--voice", help="Kokoro: bm_george (default), af_heart, am_michael, ...; say: Samantha (default)")
-    ap.add_argument("--speed", type=float, default=1.1, help="Kokoro speed (1.0: about 145 words a minute)")
+    ap.add_argument("--speed", type=float, default=1.0, help="Kokoro speed")
     ap.add_argument("--rate", type=int, default=172, help="say: words per minute")
     ap.add_argument("--frames-only", action="store_true", help="render the PNGs, no audio or video")
     a = ap.parse_args()
@@ -412,6 +423,7 @@ def main():
     items = [{"name": "000-title", "html": title_card(data), "say": None, "pause": CARD}]
     for k, step in enumerate(data["steps"]):
         for j, (sentence, ids) in enumerate(step["say"]):
+            sentence = narration(sentence)
             last = j == len(step["say"]) - 1
             items.append({"name": f"{k + 1:02d}-{j + 1:02d}-{step['id']}", "html": slide(data, k, step, sentence, ids),
                           "say": sentence, "pause": STEP_GAP if last else GAP, "fade_in": j == 0, "fade_out": last})
