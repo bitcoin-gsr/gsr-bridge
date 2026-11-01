@@ -27,7 +27,7 @@ only settlement transaction: head + deposits + requests + sponsor in, new head +
 Why: it removes a transaction type (V and its funding transaction G_v), an output type (the certificate), the
 prover key, the certificate check in S (reflecting V and G_v) and review fix H-3. Racing `settle_any`
 settlements conflict on the head, so a loser pays nothing (before, its V still confirmed).
-Cost (measured: an empty settlement is 309,783 WU, the verifier 306,605 WU of it; the rest estimated from
+Cost (measured: an empty settlement is 309,806 WU, the verifier 306,605 WU of it; the rest estimated from
 the measured per-item weights, `measurements/amortization.json`):
 - one settlement per block per bridge: two unconfirmed settlements of one bridge exceed the 404 kWU mempool
   cluster;
