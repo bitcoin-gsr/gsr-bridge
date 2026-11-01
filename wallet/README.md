@@ -84,4 +84,16 @@ with the fee paid from his balance. Every transaction is broadcast and mined, an
 
 `render.py` makes one frame per narrated sentence: parties, technical notes, the step's transaction (each input's
 spending path and witness size), the bridge's outputs on L1, and the account tree on L1 and off-chain. It needs
-Google Chrome (headless screenshots), macOS `say` and `ffmpeg`.
+Google Chrome (headless screenshots) and `ffmpeg`.
+
+The narration is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), local on the CPU (`demo/kokoro_tts.py`,
+voice `bm_george` at speed 1.1; `--voice af_heart`, `--speed 1.0`, ...). It runs in its own venv, because torch needs
+Python 3.12; the weights are fetched into the Hugging Face cache on first use:
+
+```sh
+uv venv wallet/demo/.venv --python 3.12
+uv pip install --python wallet/demo/.venv kokoro==0.9.4 soundfile \
+  "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+```
+
+`--tts say` uses macOS `say` instead (`--voice Samantha --rate 172`), with no venv.

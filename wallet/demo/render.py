@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Turn wallet/demo/out/steps.json (run_demo.py) into the walkthrough video.
 
-  python3 wallet/demo/render.py [--voice Samantha] [--rate 172]   writes wallet/demo/out/bridge-walkthrough.mp4
+  python3 wallet/demo/render.py [--voice bm_george] [--speed 1.1]   writes wallet/demo/out/bridge-walkthrough.mp4
+  python3 wallet/demo/render.py --tts say [--voice Samantha] [--rate 172]
 
 One frame per narrated sentence: the step's slide (parties, technical notes, the step's transaction or message, the
 bridge's outputs on L1, the account tree), with the sentence as a caption and the parts it talks about outlined.
-Slides are HTML rendered by headless Chrome; the narration is macOS `say`; ffmpeg joins them. Also writes the
-captions as bridge-walkthrough.srt.
+Slides are HTML rendered by headless Chrome; the narration is Kokoro-82M (kokoro_tts.py, run under wallet/demo/.venv)
+or macOS `say`; ffmpeg joins them. Also writes the captions as bridge-walkthrough.srt.
 """
 import argparse
 import html
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -30,6 +32,10 @@ GAP, STEP_GAP, CARD = 0.45, 0.9, 3.5     # seconds after a sentence, after a ste
 CHIPS = {"setup": "Setup", "genesis": "Genesis", "deposit": "Deposit", "pay": "Pay off-chain", "prove": "Prove",
          "settle": "Settle", "gone": "Operator gone", "freeze": "Freeze", "rebuild": "Rebuild", "exit": "Exit",
          "recap": "Recap"}
+VENV_PY = HERE / ".venv" / "bin" / "python"
+# pronunciations: `say` spells letters only when they are spaced out; Kokoro spells acronyms itself (and reads a
+# spaced "A" as the article), and takes phonemes as [word](/ipa/)
+KOKORO_SPEECH = [(r"\b0xC2\b", "C 2"), (r"\bregtest\b", "[regtest](/ɹˈɛɡtɛst/)")]
 SPEECH = [(r"\bGSR\b", "G S R"), (r"\bID\b", "I D"), (r"\bDA\b", "D A"), (r"\bOP_TX\b", "OP T X"),
           (r"\bOP_RETURN\b", "OP return"), (r"\bzkVM\b", "Z K V M"), (r"\b0xC2\b", "C 2"), (r"\bL1\b", "L 1"),
           (r"\bL2\b", "L 2"), (r"\bsats\b", "sats")]
@@ -357,8 +363,8 @@ def end_card(data):
 
 
 # ---------------------------------------------------------------------------- media
-def speech(text):
-    for a, b in SPEECH:
+def speech(text, rules=SPEECH):
+    for a, b in rules:
         text = re.sub(a, b, text)
     return text
 
@@ -386,10 +392,17 @@ def srt_time(t):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--voice", default="Samantha")
-    ap.add_argument("--rate", type=int, default=172)
+    ap.add_argument("--tts", choices=["kokoro", "say"], default="kokoro")
+    ap.add_argument("--voice", help="Kokoro: bm_george (default), af_heart, am_michael, ...; say: Samantha (default)")
+    ap.add_argument("--speed", type=float, default=1.1, help="Kokoro speed (1.0: about 145 words a minute)")
+    ap.add_argument("--rate", type=int, default=172, help="say: words per minute")
     ap.add_argument("--frames-only", action="store_true", help="render the PNGs, no audio or video")
     a = ap.parse_args()
+    a.voice = a.voice or {"kokoro": "bm_george", "say": "Samantha"}[a.tts]
+    if a.tts == "kokoro" and not a.frames_only and not VENV_PY.exists():
+        raise SystemExit(f"no Kokoro venv: uv venv {HERE / '.venv'} --python 3.12 && uv pip install --python "
+                         f"{HERE / '.venv'} kokoro==0.9.4 soundfile en_core_web_sm@https://github.com/explosion/"
+                         "spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl")
     data = json.loads((OUT / "steps.json").read_text())
     if FRAMES.exists():
         shutil.rmtree(FRAMES)
@@ -405,19 +418,31 @@ def main():
     items.append({"name": "999-end", "html": end_card(data), "say": None, "pause": CARD})
     for it in items:
         (FRAMES / f"{it['name']}.html").write_text(it["html"])
+        if it["say"]:
+            it["wav"] = FRAMES / f"{it['name']}.{'wav' if a.tts == 'kokoro' else 'aiff'}"
 
     def frame(it):
         shoot(FRAMES / f"{it['name']}.html", FRAMES / f"{it['name']}.png")
-        if it["say"] and not a.frames_only:
-            aiff = FRAMES / f"{it['name']}.aiff"
-            subprocess.run(["say", "-v", a.voice, "-r", str(a.rate), "-o", str(aiff), speech(it["say"])], check=True)
-            it["audio"] = duration(aiff)
+        if it["say"] and a.tts == "say" and not a.frames_only:
+            subprocess.run(["say", "-v", a.voice, "-r", str(a.rate), "-o", str(it["wav"]), speech(it["say"])],
+                           check=True)
         return it
     with ThreadPoolExecutor(6) as ex:
-        items = list(ex.map(frame, items))
+        frames = ex.map(frame, items)
+        if a.tts == "kokoro" and not a.frames_only:     # one process, so the model loads once
+            jobs = FRAMES / "kokoro-jobs.json"
+            jobs.write_text(json.dumps([{"text": speech(it["say"], KOKORO_SPEECH), "out": str(it["wav"])}
+                                        for it in items if it["say"]]))
+            subprocess.run([str(VENV_PY), str(HERE / "kokoro_tts.py"), str(jobs), "--voice", a.voice,
+                            "--speed", str(a.speed)], check=True, stdout=subprocess.DEVNULL,
+                           env={**os.environ, "OMP_NUM_THREADS": "4"})     # Chrome has the other cores
+        items = list(frames)
     print(f"{len(items)} frames", flush=True)
     if a.frames_only:
         return
+    for it in items:
+        if it["say"]:
+            it["audio"] = duration(it["wav"])
 
     # one segment per frame, then concatenate (same codec parameters, so -c copy)
     segs, srt, t = [], [], 0.0
@@ -431,7 +456,7 @@ def main():
             vf.append(f"fade=t=out:st={dur - 0.35:.3f}:d=0.35")
         cmd = ["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", str(FPS), "-i", str(FRAMES / f"{it['name']}.png")]
         if it["say"]:
-            cmd += ["-i", str(FRAMES / f"{it['name']}.aiff")]
+            cmd += ["-i", str(it["wav"])]
         else:
             cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono"]
         cmd += ["-t", f"{dur:.3f}", "-vf", ",".join(vf), "-af", "apad", "-c:v", "libx264", "-preset", "medium",
@@ -444,8 +469,12 @@ def main():
         t += duration(seg)
     lst = FRAMES / "segments.txt"
     lst.write_text("".join(f"file '{s.name}'\n" for s in segs))
-    video = OUT / "bridge-walkthrough.mp4"
+    joined, video = FRAMES / "joined.mp4", OUT / "bridge-walkthrough.mp4"
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
+                    str(joined)], check=True)
+    # one loudness for the whole narration (Kokoro's raw output is about 9 dB quieter than `say`)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(joined), "-c:v", "copy", "-af",
+                    "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
                     "-movflags", "+faststart", str(video)], check=True)
     (OUT / "bridge-walkthrough.srt").write_text("\n".join(srt))
     print(f"{video} · {duration(video) / 60:.1f} min", flush=True)
