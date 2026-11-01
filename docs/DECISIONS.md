@@ -312,3 +312,13 @@ the settler chooses the nSequence.
 The settle leaves shrink (stand-in: `settle_op` 1,696 → 1,675 B, `settle_forced` 1,752 → 1,715 B), and an empty
 settlement with the real verifier from 309,806 to 309,784 WU (measured); `T_rest`, the program and the guest are
 unchanged.
+
+## D-37 Interface: refuse a batch with an uncreditable deposit; the verifier slot is a contract (2026-11-01)
+Fitting Coins (coins-gsr-v1, a three-account system with an SP1 verifier) into the bridge showed two places where
+INTERFACE.md was stricter than the bridge. Rule 2 said to credit every deposit, which a closed-membership side
+system cannot do for a `recipient` outside it; it now says to credit each deposit or refuse the batch. Script
+cannot drop one deposit input from S, and the depositor's refund after `R` already covers a deposit nobody
+collects. The interface named a RISC Zero guest, but the settle leaves accept any verifier that takes `jd` above
+its proof items and leaves `01`; INTERFACE.md now states that contract, with RISC Zero as the measured instance and
+SP1 (through a digest adapter) as a documented option. The constants a side system inherits (`MIN_DEP`, the
+refund delay, the 330-sat payout floor, `DMAX`, `RMAX`, `PMAX`, `REQ_MIN`) are listed there too. No leaf changes.

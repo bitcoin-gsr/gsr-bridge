@@ -1,8 +1,8 @@
 # Side-system interface of gsr-bridge/v1
 
 The bridge holds BTC in one head UTXO and moves it only through settlements that carry a proof. It does not know
-what the side system is: an account rollup, a note pool, anything whose state transition a RISC Zero guest can
-prove. This file is everything a side system must provide and follow. The byte layouts are in
+what the side system is: an account rollup, a note pool, anything whose state transition a zkVM program can prove
+and a gsr-net Script verifier can check. This file is everything a side system must provide and follow. The byte layouts are in
 [SPEC.md](SPEC.md); `bridge/tests/example_side_system.py` is a complete side system in 60 lines (balances, no transfers), used by
 the bridge's own tests.
 
@@ -10,14 +10,36 @@ the bridge's own tests.
 
 | Item | What it is | Where the bridge uses it |
 |---|---|---|
-| Program | A RISC Zero v3.0.6 guest whose journal is exactly `pi` (32 B, below) | The settle leaves verify its succinct receipt (stock control root `a54dc85a…1f56`) |
-| Image ID | The guest's image ID | Compiled into the settle leaves, so `bridge_id` commits to it: one bridge instance runs one program |
+| Program | A zkVM program whose public output is exactly `pi` (32 B, below) | Its proof is the settlement's proof |
+| Verifier (`vscript`) | A Script verifier for that program, meeting the contract below, with the program's identity (for RISC Zero, the image ID) compiled in | Compiled into the settle leaves, so `bridge_id` commits to it: one bridge instance runs one program |
 | `REQ_LEN` | Length of its request record, at least 64 | The request leaves and the settle loop check it |
 | Genesis | Initial `root` (32 B), value, and a DA blob | The genesis transaction: head with `seq = 0`, the DA blob in an OP_RETURN |
 
-`covenants.use_side_system(REQ_LEN, vscript)` builds every leaf for one side system; `vscript` is the verifier for
-the image (`bridge/verifier.py`: `real_verifier(image_id)`), or `None` for the test stand-in, an oracle
-signature over `pi`.
+`covenants.use_side_system(REQ_LEN, vscript)` builds every leaf for one side system; `vscript = None` gives the
+test stand-in, an oracle signature over `pi`.
+
+### The verifier slot
+
+`vscript` is any Tapleaf 0xc2 script of this form:
+
+```
+vscript          = OP_MACRO declarations ‖ main
+stack at main    = proof items (bottom, the leaf's first witness items) ‖ jd = SHA-256(pi) (top)
+main             leaves exactly 01, and fails unless the proof items prove the program with public output pi
+```
+
+The settle leaf puts the settlement's own macro declarations after the verifier's (so the verifier's macro indices
+do not move), runs the settlement checks, which consume their own items and leave `jd` above the proof items, and
+ends with `main` (SPEC §5). The verifier's weight and varops add to every settlement's.
+
+- **RISC Zero v3.0.6 (built and measured).** The guest commits journal = `pi`, so `jd` is the journal digest in
+  RISC Zero's ReceiptClaim; the verifier derives the claim from `jd` and the image ID and checks a succinct receipt
+  under the stock control root `a54dc85a…1f56`. `bridge/verifier.py: real_verifier(image_id)` builds it; it adds
+  306,605 WU to a settlement.
+- **SP1 (not built here).** With public values = `pi`, SP1's committed-values digest is `jd` with its top 3 bits
+  cleared. A short adapter in front of an SP1 Groth16 verifier clears them (`AND 1fff…ff`), reverses the digest to
+  the verifier's byte order and compares it with the verifier's public-input item. Coins (coins-gsr-v1) binds its
+  SP1 statement the same way, so its verifier fits behind such an adapter.
 
 ## Records the bridge fixes
 
@@ -46,8 +68,11 @@ deposit and request inputs (`dep_hash`, `req_hash` over their records, in input 
 ## Rules the program must follow
 
 1. **Start from the head.** Its input state must hash to `old_root`, with `old_value` and `seq` as given.
-2. **Credit every deposit record** it is given. Script has already checked `bridge_id`, the amount
-   (≥ `MIN_DEP`) and `R`.
+2. **Credit each deposit record it is given, or refuse the batch.** Script has already checked `bridge_id`, the
+   amount (≥ `MIN_DEP`) and `R`. Every deposit input is in `dep_hash`, so the program cannot skip one: a side
+   system that cannot credit some deposits (say a closed membership, and a `recipient` who is not a member) proves
+   no batch that contains one. The settler leaves that deposit out, and the depositor takes it back after `R`
+   blocks.
 3. **Honour or deterministically reject every request record** it is given. Exits without the operator rest on
    this: whoever settles a request decides only *when*, never *whether* it is paid.
 4. **Pay with standard outputs, at most 250 per settlement.** Each payout is P2WPKH, P2WSH or P2TR and at least
@@ -62,6 +87,23 @@ deposit and request inputs (`dep_hash`, `req_hash` over their records, in input 
 
 The bridge does not care what `beneficiary` means. The rollup and the example side system credit the request bonds to it, which
 pays whoever settles a request.
+
+## Constants a side system inherits
+
+Constants of the bridge's code (SPEC §10), the same for every side system. A side system whose own rules differ
+must live with them.
+
+| Constant | Value | What it means for the side system |
+|---|---|---|
+| `MIN_DEP` | 10,000 sat | Smaller deposits cannot be collected; they come back by refund only |
+| Deposit refund | after `R` blocks, `R_FLOOR ≤ R ≤ 0xffff` (`R_FLOOR` = 2·`T_op`; prototype 3) | No immediate refund: an uncollected deposit stays locked for `R` blocks |
+| Payout floor | 330 sat, P2WPKH, P2WSH or P2TR (rule 4) | Smaller withdrawals cannot be paid: the settlement would not be standard |
+| `DMAX`, `RMAX` | 32, 32 | Deposits and requests per settlement |
+| `PMAX` | 250 | Payouts per settlement (D-35) |
+| `REQ_MIN` | 5,000 sat (prototype) | The smallest bond whose request can force a settlement (`settle_forced`) |
+
+Per bridge instance, in the config: `T_op` (blocks without a settlement before anyone may settle) and `K` (the
+request age that opens `settle_forced`; the bond refund waits `2K`).
 
 ## What the bridge guarantees
 

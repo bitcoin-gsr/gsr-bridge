@@ -20,7 +20,7 @@ builds the leaves for one; `verifier.py` makes `vscript` from a guest's image ID
 | Tests (`tests/`) | What it does |
 |---|---|
 | `example_side_system.py` | An example side system: balances, deposits and forced withdrawals, no transfers (`REQ_LEN = 72`) |
-| `test_offline.py` | The bridge on the example side system: 23 consensus cases (lifecycle, all three settle leaves, attacks, review regressions, refunds) → `measurements/offline_bridge.json` |
+| `test_offline.py` | The bridge on the example side system: 30 consensus cases (lifecycle, all three settle leaves, attacks, review regressions, refunds) → `measurements/offline_bridge.json` |
 
 The measurements of Ekrem's ported verifiers for VERIFIER_SIZE.md are in `../verifier_size/`, outside the bridge.
 

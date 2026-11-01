@@ -271,6 +271,9 @@ program means new head leaves, and so a new bridge.
 Stand-in (`tests/test_offline.py`, and the rollup's stand-in runs): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom
 witness item instead of the proof.
 
+Any verifier that meets the slot contract in [INTERFACE.md](INTERFACE.md) (it takes `jd` above its proof items and
+leaves `01`) can take RISC Zero's place; RISC Zero's is the one built and measured.
+
 ## 6. Withdrawal payouts (B5, T5)
 
 S pays every withdrawal and honoured request directly: outputs 1 .. k, in the program's order (withdrawals in
