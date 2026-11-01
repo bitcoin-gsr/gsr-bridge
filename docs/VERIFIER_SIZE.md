@@ -15,7 +15,7 @@ verifier with a real proof of our program (D-14). Ekrem's Stwo verifier is measu
 
 - **The bridge's verifier (measured).** RISC Zero's verifier, bound to `pi` and compressed with gsr-tooling, runs
   inside the settlement (D-3):
-  - **306,605 WU** of a 309,820 WU settlement with an empty batch;
+  - **306,605 WU** of a 309,783 WU settlement with an empty batch;
   - 1.857 B of 3.096 B varops (60%) on a real seal.
 
   The settlement is standard (< 400 kWU), with ≈ 90 kWU left for the batch. As a separate verifier transaction
@@ -47,7 +47,7 @@ bound to `pi` and compressed (`measurements/zkproof_v.json`; varops from the twi
 
 | | RISC Zero as ported, alone | **Bridge settlement** (`gsr anchor` + `gsr compress`, bound to `pi`) |
 |---|---:|---:|
-| Weight | 390,426 | **309,820** (verifier 306,605) |
+| Weight | 390,426 | **309,783** (verifier 306,605) |
 | Proof items (witness, unchanged) | 227,724 B (762 items) | same |
 | ↳ of which per-query | 50 × 4,172 = 208,600 B (seal) | same |
 | Verifier script | 160,600 B | 77,140 B (settle leaf 78,933 B in all) |
@@ -144,8 +144,8 @@ definition rules out.
 ## C5. Amortization (derived from measured weights; gsr-rollup `rollup/measure/amortize.py`)
 
 Inputs (measured):
-- settlement S with the RISC Zero verifier, empty batch: 309,820 WU (the verifier 306,605 WU of it; with the
-  stand-in, 3,216 WU).
+- settlement S with the RISC Zero verifier, empty batch: 309,783 WU (the verifier 306,605 WU of it; with the
+  stand-in, 3,178 WU).
 - marginal costs inside S:
 
   | Item | WU each |
@@ -159,10 +159,10 @@ Settlement fixed cost: 309.8k WU, leaving ≈ 90 kWU under the 400 kWU standard 
 
 | Transfers per settlement | WU per transfer | vB per transfer |
 |---:|---:|---:|
-| 10 | 31,031 | 7,758 |
+| 10 | 31,027 | 7,757 |
 | 100 | 3,147 | 787 |
 | 1,000 | 359 | 90 |
-| 1,842 (full) | 217 | 54 |
+| 1,843 (full) | 217 | 54 |
 
 - **Deposit.** The user's deposit transaction is 616 WU. The settlement adds 800 WU plus a share of the fixed cost.
 - **Withdrawal.** About 173 WU each (its output in S), plus a share of the fixed cost.
