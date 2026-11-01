@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the repository r
 from gsrlib import *  # noqa: E402,F401,F403
 from gsrlib.fragments import (  # noqa: E402
     S_CUR_AMT, S_CUR_PREVIDX, S_CUR_PREVTXID, S_IN_AMT, S_IN_OUTPOINT, S_IN_SCRIPTSIG, S_IN_SEQ, S_IN_SPK, S_NIN, S_NOUT, S_OUT_AMT,
-    S_OUT_SPK, S_OUT_TOTAL, S_OUTS_RANGE, S_ROOT, S_VER, Ctx, M_DT, M_FORM, M_TT, M_U32, M_U64, canon, check_count,
+    S_OUT_SPK, S_OUT_TOTAL, S_OUTS_RANGE, S_ROOT, S_VER, Ctx, M_DT, M_FORM, M_LE, M_TT, check_count,
     check_index, eqv, ge_verify, numeq, optx, own_key_check, size_eq, substr)
 from gsrlib.script_builder import Macro, ScriptBuilder, split_decls  # noqa: E402
 
@@ -68,39 +68,6 @@ def head_input0_check(b, cx, hstate_name):
 
 # ---------------------------------------------------------------------------
 # Head
-def parse_grandparent(b, cx, pieces, prefix, expect_q_builder):
-    """Grandparent parse (SPEC §4.3 step 4). pieces = names of g_head5,g_ins,g_nout,g_out0,g_rest.
-    Leaves the stack unchanged except it consumes nothing (works on copies) and verifies; returns name of txid."""
-    h5, ins, nout, out0, rest = pieces
-    # txid of G
-    b.pick(h5, as_="_g").pick(ins, as_="_x").op(OP_CAT, 2, ["_g"]).pick(nout, as_="_x").op(OP_CAT, 2, ["_g"])
-    b.pick(out0, as_="_x").op(OP_CAT, 2, ["_g"]).pick(rest, as_="_x").op(OP_CAT, 2, ["_g"]).op(OP_HASH256, 1, [prefix + "txid"])
-    size_eq(b, h5, 5)
-    substr(b, h5, 4, 1, "_nin")
-    b.pick("_nin", as_="_n'").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
-    b.pick(ins, as_="_x").op(OP_SIZE, 1, ["_x", "_sz"]).drop("_x")
-    b.pick("_nin", as_="_n'").push(41, "_41").op(OP_MUL, 2, ["_want"]).op(OP_NUMEQUALVERIFY, 2)
-    # mask
-    b.push(MASK_UNIT, "_m")
-    for _ in range(NIN_MAX_LOG2):
-        b.op(OP_DUP, 1, ["_m", "_m2"]).op(OP_CAT, 2, ["_m"])
-    b.top("_nin").push(41, "_41").op(OP_MUL, 2, ["_ml"])
-    b.top("_m", "_ml").op(OP_LEFT, 2, ["_mask"])
-    b.pick(ins, as_="_x").op(OP_AND, 2, ["_and"])
-    b.pick(ins, as_="_x")
-    eqv(b, "_and", "_x")
-    size_eq(b, nout, 1)
-    b.pick(nout, as_="_x").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
-    size_eq(b, out0, 43)
-    substr(b, out0, 8, 3, "_pfx")
-    b.push(bytes.fromhex("225120"), "_w")
-    eqv(b, "_pfx", "_w")
-    substr(b, out0, 11, 32, prefix + "Q")
-    expect_q_builder(b)   # pushes prefix+"Qwant"
-    eqv(b, prefix + "Q", prefix + "Qwant")
-    return prefix + "txid"
-
-
 def lineage(b, cx, names):
     """SPEC §4.3. names: P, g5, gi, gn, go, gr, gstate, gen (36 B), bid. Consumes the lineage items."""
     P, g5, gi, gn, go, gr, gstate, gen, bid = names
@@ -115,23 +82,47 @@ def lineage(b, cx, names):
     b.pick("pprev", as_="_pp").pick(gen, as_="_gen").op(OP_EQUAL, 2, ["isbase"]).op(OP_NOT, 1, ["notbase"])
 
     def notbase(bb):
+        # P spends output 0 of the grandparent G, an earlier settlement of this bridge (SPEC §4.3 step 4)
         substr(bb, "pprev", 32, 4, "_v")
         bb.push(bytes(4), "_z")
         eqv(bb, "_v", "_z")
-
-        def qwant(bx):
-            bx.pick(gstate, as_="_gs")
-            bx.op(OP_SIZE, 1, ["_gs", "_gsz"]).push(STATE_LEN, "_72").op(OP_EQUALVERIFY, 2)
-            substr(bx, gstate, 0, 32, "_gb")
-            bx.pick(bid, as_="_b")
-            eqv(bx, "_gb", "_b")
-            bx.top("_gs").op(OP_SHA256, 1, ["_h"]).push(N_HEAD, "_N").top("_h")
-            bx.call(M_DT(cx), ["_N", "_h"], ["_K"])
-            optx(bx, S_ROOT, "_R")
-            bx.call(M_TT(cx), ["_K", "_R"], ["gQwant"])
-        t = parse_grandparent(bb, cx, (g5, gi, gn, go, gr), "g", qwant)
+        bb.pick(g5, as_="_g").pick(gi, as_="_x").op(OP_CAT, 2, ["_g"]).pick(gn, as_="_x").op(OP_CAT, 2, ["_g"])
+        bb.pick(go, as_="_x").op(OP_CAT, 2, ["_g"]).pick(gr, as_="_x").op(OP_CAT, 2, ["_g"]).op(OP_HASH256, 1, ["gtxid"])
+        # version and input count; every input has an empty scriptSig (the mask keeps all but the scriptSig byte)
+        size_eq(bb, g5, 5)
+        substr(bb, g5, 4, 1, "_nin")
+        bb.pick("_nin", as_="_n'").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
+        bb.pick(gi, as_="_x").op(OP_SIZE, 1, ["_x", "_sz"]).drop("_x")
+        bb.pick("_nin", as_="_n'").push(41, "_41").op(OP_MUL, 2, ["_want"]).op(OP_NUMEQUALVERIFY, 2)
+        bb.push(MASK_UNIT, "_m")
+        for _ in range(NIN_MAX_LOG2):
+            bb.op(OP_DUP, 1, ["_m", "_m2"]).op(OP_CAT, 2, ["_m"])
+        bb.top("_nin").push(41, "_41").op(OP_MUL, 2, ["_ml"])
+        bb.top("_m", "_ml").op(OP_LEFT, 2, ["_mask"])
+        bb.pick(gi, as_="_x").op(OP_AND, 2, ["_and"])
+        bb.pick(gi, as_="_x")
+        eqv(bb, "_and", "_x")
+        # one-byte output count; output 0 is a P2TR whose key is the head of gstate under this HEAD_ROOT
+        size_eq(bb, gn, 1)
+        bb.pick(gn, as_="_x").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
+        size_eq(bb, go, 43)
+        substr(bb, go, 8, 3, "_pfx")
+        bb.push(bytes.fromhex("225120"), "_w")
+        eqv(bb, "_pfx", "_w")
+        substr(bb, go, 11, 32, "gQ")
+        bb.pick(gstate, as_="_gs")
+        bb.op(OP_SIZE, 1, ["_gs", "_gsz"]).push(STATE_LEN, "_72").op(OP_EQUALVERIFY, 2)
+        substr(bb, gstate, 0, 32, "_gb")
+        bb.pick(bid, as_="_b")
+        eqv(bb, "_gb", "_b")
+        bb.top("_gs").op(OP_SHA256, 1, ["_h"]).push(N_HEAD, "_N").top("_h")
+        bb.call(M_DT(cx), ["_N", "_h"], ["_K"])
+        optx(bb, S_ROOT, "_R")
+        bb.call(M_TT(cx), ["_K", "_R"], ["gQwant"])
+        eqv(bb, "gQ", "gQwant")
         substr(bb, "pprev", 0, 32, "_gt")
-        eqv(bb, t, "_gt")
+        eqv(bb, "gtxid", "_gt")
+
     def base(bb):
         # genesis parent: the grandparent items are unused and must be empty, so nobody can pad them (review 2b L-1)
         for n in (g5, gi, gn, go, gr, gstate):
@@ -159,22 +150,21 @@ LINEAGE_ITEMS = ["P", "g5", "gi", "gn", "go", "gr", "gstate"]
 
 def old_request_check(b, idx):
     """Input idx is a request of this bridge at least K blocks old with a bond of at least REQ_MIN (settle_forced).
-    The age is input idx's nSequence (BIP 68): tx version >= 2 (BIP 68 is not enforced for version 1, review H-1),
-    bit 31 and bit 22 clear (enabled, block-based), low 16 bits >= K. Uses config; idx is consumed."""
+    The age is input idx's nSequence (BIP 68): tx version >= 2 (BIP 68 is not enforced for version 1, review H-1)
+    and K <= nSequence < 2^16, so the lock is enabled and block-based with no other bits set. Uses config; idx is
+    consumed."""
     optx(b, S_IN_AMT, "_ra", operands=(idx,))
     ge_verify(b, "_ra", REQ_MIN)
     optx(b, S_VER, "_ver")
     ge_verify(b, "_ver", 2)
     b.top(idx).push(S_IN_SEQ, "_sel").op(OP_TX, 2, ["seq"])
-    b.pick("seq", as_="_s").push(1 << 31, "_b31").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
-    b.pick("seq", as_="_s").push(1 << 22, "_d").op(OP_DIV, 2, ["_q"]).push(2, "_2").op(OP_MOD, 2, ["_bit"]).op(OP_NOT, 1, ["_ok"]).op(OP_VERIFY, 1)
-    b.top("seq").push(1 << 16, "_m").op(OP_MOD, 2, ["age"])
+    b.pick("seq", as_="_s").push(1 << 16, "_m").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
     substr(b, "config", C_K[0], 4, "K")
-    b.top("age", "K").op(OP_GREATERTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
+    b.top("seq", "K").op(OP_GREATERTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
     return b
 
 
-SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_total", "wd_hash", "new_root", *LINEAGE_ITEMS, "config", "state"]
+SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_hash", "new_root", *LINEAGE_ITEMS, "config", "state"]
 
 
 def build_settle(mode, vscript=None):
@@ -190,7 +180,7 @@ def build_settle(mode, vscript=None):
             mm = Macro(f"v{k}", body, 0, 0)
             mm.index = k
             cx.macros.append(mm)
-    u64m, u32m = M_U64(cx), M_U32(cx)
+    u64m, u32m = M_LE(cx, 8), M_LE(cx, 4)
     start = (["osig"] if vscript is None else []) + (["opsig"] if mode == "op" else []) + SETTLE_ITEMS
     b = ScriptBuilder(start, cx.macros)
     head_prologue(b, cx)
@@ -280,11 +270,18 @@ def build_settle(mode, vscript=None):
         b.drop(n)
     b.top("drecs").op(OP_SHA256, 1, ["dep_hash"])
     b.top("rrecs").op(OP_SHA256, 1, ["req_hash"])
-    canon(b, "wd_total")
-    # values
+    # values: output 0 is the new head, outputs 1..n_out-2 the payouts, the last output the sponsor change; the
+    # payouts carry wd_total, and the head and the payouts together carry exactly old value + deposits + requests
     optx(b, S_CUR_AMT, "oldv")
-    b.pick("oldv", as_="_o").top("dsum").op(OP_ADD, 2, ["_t"]).top("rsum").op(OP_ADD, 2, ["_t"])
-    b.pick("wd_total", as_="_w").push(0, "_z").op(OP_ADD, 2, ["_w"]).op(OP_SUB, 2, ["newv"])
+    optx(b, S_OUT_AMT, "newv", operands=(0,))
+    optx(b, S_NOUT, "nout")
+    optx(b, S_OUT_TOTAL, "_paid")
+    b.pick("nout", as_="_ci").op(OP_1SUB, 1, ["_ci"]).push(S_OUT_AMT, "_sel").op(OP_TX, 2, ["_chg"])
+    b.top("_paid", "_chg").op(OP_SUB, 2, ["_paid"])
+    b.pick("oldv", as_="_o").top("dsum").op(OP_ADD, 2, ["_in"]).top("rsum").op(OP_ADD, 2, ["_in"])
+    b.pick("_paid", as_="_p")
+    numeq(b, "_in", "_p")
+    b.top("_paid").pick("newv", as_="_n").op(OP_SUB, 2, ["wd_total"])
     # new state and out0
     size_eq(b, "new_root", 32)
     substr(b, "state", 64, 4, "seq4")
@@ -296,33 +293,24 @@ def build_settle(mode, vscript=None):
     b.call(M_FORM(cx), ["_N", "_h", "_R"], ["_spk"])
     optx(b, S_OUT_SPK, "_o0", operands=(0,))
     eqv(b, "_spk", "_o0")
-    optx(b, S_OUT_AMT, "_a0", operands=(0,))
-    b.pick("newv", as_="_n")
-    numeq(b, "_a0", "_n")
-    # withdrawal payouts: outputs 1..k, pinned by wd_hash; the last output is the sponsor change
-    b.pick("wd_total", as_="_w").push(0, "_z").op(OP_ADD, 2, ["_w"]).op(OP_0NOTEQUAL, 1, ["haswd"])
+    # withdrawal payouts, pinned by wd_hash
+    b.pick("nout", as_="_n").push(2, "_2").op(OP_GREATERTHAN, 2, ["haswd"])
 
     def wd(bb):
         size_eq(bb, "wd_hash", 32)
-        optx(bb, S_NOUT, "_no")
         # at most PMAX payouts: n_out < 0xfd, so S parses as a later grandparent (§4.3, D-35)
-        bb.pick("_no", as_="_n2").push(PMAX + 2, "_m").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
-        bb.pick("_no", as_="_k").push(2, "_2").op(OP_SUB, 2, ["_k"])
+        bb.pick("nout", as_="_n2").push(PMAX + 2, "_m").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
+        bb.pick("nout", as_="_k").push(2, "_2").op(OP_SUB, 2, ["_k"])
         bb.push(1, "_st").top("_k").push(S_OUTS_RANGE, "_sel").op(OP_TX, 3, ["_outs"]).op(OP_SHA256, 1, ["_h"])
         bb.pick("wd_hash", as_="_wh")
         eqv(bb, "_h", "_wh")
-        # defence in depth (as round-2 I-1): the payouts carry exactly wd_total
-        optx(bb, S_OUT_TOTAL, "_tot")
-        bb.top("_no").op(OP_1SUB, 1, ["_ci"]).push(S_OUT_AMT, "_sel").op(OP_TX, 2, ["_chg"])
-        bb.top("_tot", "_chg").op(OP_SUB, 2, ["_s"]).pick("newv", as_="_n").op(OP_SUB, 2, ["_s"])
-        bb.pick("wd_total", as_="_w")
-        numeq(bb, "_s", "_w")
 
     def nowd(bb):
-        check_count(bb, S_NOUT, 2)
+        bb.pick("nout", as_="_n").push(2, "_2").op(OP_NUMEQUALVERIFY, 2)
         bb.pick("wd_hash", as_="_k").push(bytes(32), "_z")
         eqv(bb, "_k", "_z")
     b.if_("haswd", wd, nowd)
+    b.drop("nout")
     # T_rest
     b.top("da").op(OP_SHA256, 1, ["da_hash"])
     substr(b, "state", 32, 32, "old_root")
@@ -334,7 +322,6 @@ def build_settle(mode, vscript=None):
     b.call(u64m, ["newv"], ["n8"])
     b.top("T", "n8").op(OP_CAT, 2, ["T"]).top("seq4").op(OP_CAT, 2, ["T"])
     b.top("dep_hash").op(OP_CAT, 2, ["T"]).top("req_hash").op(OP_CAT, 2, ["T"]).top("wd_hash").op(OP_CAT, 2, ["T"])
-    b.top("wd_total")
     b.call(u64m, ["wd_total"], ["w8"])
     b.top("T", "w8").op(OP_CAT, 2, ["T"]).top("da_hash").op(OP_CAT, 2, ["T"])
     size_eq(b, "benef", 32)
@@ -373,7 +360,7 @@ def head_info(state):
 
 # ---------------------------------------------------------------------------
 # Deposits and requests (embed HEAD_ROOT)
-def build_with_head(N, item_len, idx_lo, extra=None):
+def build_with_head(N, item_len, extra=None):
     cx = Ctx()
     b = ScriptBuilder(["hstate", "item"], cx.macros)
     size_eq(b, "item", item_len)
@@ -383,7 +370,7 @@ def build_with_head(N, item_len, idx_lo, extra=None):
     substr(b, "hstate", 0, 32, "_hb")
     eqv(b, "_ib", "_hb")
     head_input0_check(b, cx, "hstate")
-    check_index(b, idx_lo, hi_from_end=2)
+    check_index(b, 1, hi_from_end=2)    # input 0 is the head, the last input the sponsor
     if extra:
         extra(b)
     b.finish()
@@ -445,10 +432,10 @@ def use_side_system(req_len, vscript=None):
     SETTLE_OP, SETTLE_ANY, SETTLE_FORCED = (build_settle(m, vscript) for m in ("op", "any", "forced"))
     HEAD_LEAVES = [("settle_op", SETTLE_OP), [("settle_any", SETTLE_ANY), ("settle_forced", SETTLE_FORCED)]]
     HEAD_ROOT = c2tree(N_HEAD, HEAD_LEAVES).merkle_root
-    DEP_COLLECT = build_with_head(N_DEP, DEP_LEN, 1, dep_min)
+    DEP_COLLECT = build_with_head(N_DEP, DEP_LEN, dep_min)
     DEP_LEAVES = [("collect", DEP_COLLECT), ("refund", DEP_REFUND)]
     DEP_ROOT = c2tree(N_DEP, DEP_LEAVES).merkle_root
-    REQ_WITH_HEAD, REQ_REFUND = build_with_head(N_REQ, REQ_LEN, 1), build_req_refund()
+    REQ_WITH_HEAD, REQ_REFUND = build_with_head(N_REQ, REQ_LEN), build_req_refund()
     REQ_LEAVES = [("with_head", REQ_WITH_HEAD), ("refund", REQ_REFUND)]
     REQ_ROOT = c2tree(N_REQ, REQ_LEAVES).merkle_root
     return HEAD_ROOT

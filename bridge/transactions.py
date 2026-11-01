@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import covenants  # also puts gsrlib on sys.path
 from gsrlib import (CTransaction, CTxIn, CTxInWitness, CTxOut, COutPoint, LEAF_VERSION_0XC2, TaprootSignatureHash,
-                    keypath_sign, leaf_witness, num, p2tr_key_spk, sha, sign_schnorr, taproot_construct, u32, u64)
+                    keypath_sign, leaf_witness, p2tr_key_spk, sha, sign_schnorr, taproot_construct, u32, u64)
 
 NONFINAL = 0xfffffffe
 DUST = 330                 # every payout is at least this (P2TR dust threshold; also used for P2WPKH/P2WSH)
@@ -287,7 +287,7 @@ class Bridge:
         DL, RL = covenants.DEP_LEN, covenants.REQ_LEN
 
         def wit(t):
-            items = [tr.da, tr.req_blob, tr.dep_blob, tr.beneficiary, num(tr.wd_total), tr.wd_hash, tr.new_root,
+            items = [tr.da, tr.req_blob, tr.dep_blob, tr.beneficiary, tr.wd_hash, tr.new_root,
                      *self.lineage_items(), self.config, hstate]
             if mode == "op":
                 items = [sign_schnorr(self.op_sk, pi, aux=bytes(32))] + items

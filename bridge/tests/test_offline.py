@@ -102,14 +102,13 @@ def main():
                                     head_nseq=bridge.T_op - 1)
     add("NEG settle_any before T_op", S2e, S2es, "UNSATISFIED_LOCKTIME")
     S2c, S2cs, _ = bridge.settle_tx(tr2, [], [rua, rum], ws["sponsor"], height=113)
-    S2c.vout[1].nValue -= 1_000
-    S2c.vout[-1].nValue += 1_000
+    S2c.vout[1].scriptPubKey = ws["sponsor"].spk
     ws["sponsor"].sign_input(S2c, S2cs, len(S2cs) - 1)
-    add("NEG payout cut by 1,000 sat, moved to the sponsor change", S2c, S2cs, "EQUALVERIFY")
-    # defence in depth (round-2 I-1): payouts that fall short of wd_total cannot leak to the change
+    add("NEG payout redirected to the sponsor (outputs no longer match wd_hash)", S2c, S2cs, "EQUALVERIFY")
+    # a program that pays out less than it takes from the head cannot leak the difference to the change
     bug = dataclasses.replace(tr2, wd_total=tr2.wd_total + 1_000, new_value=tr2.new_value - 1_000)
     S2b, S2bs, _ = bridge.settle_tx(bug, [], [rua, rum], ws["sponsor"], height=113)
-    add("NEG program bug: payouts 1,000 sat short of wd_total", S2b, S2bs, "NUMEQUALVERIFY")
+    add("NEG program bug: head lowered by 1,000 sat more than the payouts carry", S2b, S2bs, "NUMEQUALVERIFY")
     b2 = transactions.Bridge(3, 4)
     b2.config, b2.bid, b2.head = bridge.config, bridge.bid, head0
     S2x, S2xs, _ = b2.settle_tx(tr1, [du1, du2], [], ws["mallory"], height=110, mode="any",
@@ -129,6 +128,10 @@ def main():
     add("S3 settle_forced by a third party: bob's K-block-old request, plus a deposit (lineage through S2, S1)", S3, S3s)
     S3y, S3ys, _ = bridge.settle_tx(tr3, [du3], [rub], ws["mallory"], height=120, mode="forced", req_age=bridge.K - 1)
     add("NEG settle_forced with a request younger than K", S3y, S3ys, "VERIFY")
+    for bit, what in ((22, "time-based"), (31, "disabled")):
+        S3t, S3ts, _ = bridge.settle_tx(tr3, [du3], [rub], ws["mallory"], height=120, mode="forced",
+                                        req_age=1 << bit | bridge.K)
+        add(f"NEG settle_forced with a {what} request lock (nSequence bit {bit}, low bits = K)", S3t, S3ts, "VERIFY")
     S3v, S3vs, _ = bridge.settle_tx(tr3, [du3], [rub], ws["mallory"], height=120, mode="forced", version=1)
     add("NEG settle_forced in a version-1 tx (BIP 68 not enforced; review H-1)", S3v, S3vs, "VERIFY")
     rqs = side.make_request(bridge.bid, B, 1_000)

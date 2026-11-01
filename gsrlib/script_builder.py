@@ -128,14 +128,6 @@ class ScriptBuilder:
             self.roll(n)
         return self
 
-    def copy_top(self, *names):
-        """Copy the given names to the top in order (PICK)."""
-        out = []
-        for n in names:
-            self.pick(n, as_=n + "'")
-            out.append(n + "'")
-        return out
-
     def drop(self, name):
         d = self.depth(name)
         if d == 0:
@@ -170,12 +162,6 @@ class ScriptBuilder:
             del self.s[-n_in:]
         self.s.extend(outs)
         return self
-
-    def apply(self, fragment, args, outs):
-        """Bring args to the top (moving them) and run a fragment (list of opcodes/bytes) with known effect."""
-        self.top(*args)
-        code = CScript(fragment) if isinstance(fragment, list) else fragment
-        return self.op(bytes(code), len(args), outs)
 
     def call(self, macro, args, outs):
         self.top(*args)

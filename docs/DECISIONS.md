@@ -199,7 +199,7 @@ by D-29). A user with no L1 coin can exit. Named `exit_owner` until it became th
 exit (D-32); at depth 24 it is 2,753 WU (measured).
 
 ## D-26 The withdrawal payouts are summed on chain (round 2; review-2 I-1; T5)
-`OUT_TOTAL − out0 − amount(change) = wd_total` in S (D-33). Defence in depth against a
+`OUT_TOTAL − out0 − amount(change) = wd_total` in S (D-33; since D-36 the leaves compute `wd_total` this way). Defence in depth against a
 program bug whose payouts do not add up to `wd_total`: the difference would otherwise go to
 the sponsor's change.
 
@@ -298,3 +298,16 @@ Now the settle leaves check `n_out ≤ PMAX + 2` (`PMAX = 250` payouts) and that
 a transaction when it is created, not when its successor needs it.
 Rejected: parsing variable-length grandparents (a loop over CompactSize fields in Script, for a limit that real
 batches hardly need: 250 payouts is far more than the 32 requests a forced settlement can carry).
+
+## D-36 `wd_total` from the outputs; one range for the request age (2026-11-01; T5, L12)
+`wd_total` is no longer a witness item. The settle leaves compute it as `OUT_TOTAL − out0 − amount(last output)`,
+the sum of the payouts, and put it into `T_rest` as before; `new_value` is `out0`, and the leaves check
+`new_value + wd_total = old_value + Σ dep + Σ req`. Payouts exist iff `n_out > 2`. This drops the witness item,
+its canonical-number check (review L-1) and D-26's separate sum check, which now holds by construction: a program
+whose `wd_total` is not its payouts' sum proves a different `pi`, and value moved to the change breaks the value
+equation.
+`settle_forced` reads the request's nSequence with one range check, `K ≤ nSequence < 2^16`, instead of testing
+bit 31, bit 22 and the low 16 bits apart. The range also rejects bits BIP 68 ignores; that costs nothing, since
+the settler chooses the nSequence.
+The settle leaves shrink (stand-in: `settle_op` 1,696 → 1,675 B, `settle_forced` 1,752 → 1,715 B); `T_rest`, the
+program and the guest are unchanged.

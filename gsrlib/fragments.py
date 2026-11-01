@@ -1,5 +1,5 @@
 """Script pieces for Tapleaf 0xc2 covenants, on top of script_builder: OP_TX selectors, the DATATWEAK/TAPTWEAK
-macros, and small checks (substrings, sizes, minimal numbers, input index and counts, own internal key).
+macros, and small checks (substrings, sizes, input index and counts, own internal key).
 
 They know nothing about any particular covenant. A leaf makes one `Ctx` (its macro set) and passes it to the
 pieces that use macros.
@@ -64,13 +64,9 @@ def M_FORM(cx):
     return cx.m("FORM", 3, ["spk"], build)
 
 
-def M_U64(cx):
-    # [x] -> [x as u64]
-    return cx.m("U64", 1, ["u"], lambda b: b.push(bytes(8), "z").op(OP_CAT, 2, ["c"]).push(8, "e").op(OP_LEFT, 2, ["u"]))
-
-
-def M_U32(cx):
-    return cx.m("U32", 1, ["u"], lambda b: b.push(bytes(4), "z").op(OP_CAT, 2, ["c"]).push(4, "e").op(OP_LEFT, 2, ["u"]))
+def M_LE(cx, n):
+    # [x] -> [x as an n-byte little-endian field]
+    return cx.m(f"LE{n}", 1, ["u"], lambda b: b.push(bytes(n), "z").op(OP_CAT, 2, ["c"]).push(n, "e").op(OP_LEFT, 2, ["u"]))
 
 
 def substr(b, src, off, ln, out):
@@ -107,13 +103,6 @@ def eqv(b, a, c):
 
 def numeq(b, a, c):
     b.top(a, c).op(OP_NUMEQUALVERIFY, 2)
-    return b
-
-
-def canon(b, name, max_len=8):
-    """name is a minimally encoded number of at most max_len bytes (review L-1: no zero padding by third parties)."""
-    b.pick(name, as_="_c").op(OP_SIZE, 1, ["_c", "_sz"]).push(max_len + 1, "_mx").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
-    b.op(OP_DUP, 1, ["_c", "_c2"]).push(0, "_z").op(OP_ADD, 2, ["_c2"]).op(OP_EQUALVERIFY, 2)
     return b
 
 

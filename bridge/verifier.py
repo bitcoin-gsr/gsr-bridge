@@ -24,20 +24,18 @@ import json
 import re
 import struct
 import os
-import subprocess
 import sys
 from pathlib import Path
 
-import covenants  # also puts gsrlib on sys.path
+import covenants  # noqa: F401  (puts gsrlib on sys.path)
 from gsrlib import ROOT, SV
 RISC0 = Path(os.environ.get("RISC0_STOCK", ROOT / "projects/risc0-stock"))  # RISC Zero v3.0.6 + risc0-v3.0.6.patch only
 BUILD = Path(__file__).resolve().parent / "build"   # scratch (ignored by git)
 R0T = SV / "risc0-succinct/tools"
-METER = SV / "recursive-stwo/build/harness/gsr-meter"
 sys.path.insert(0, str(R0T))
 import generate as g  # noqa: E402
 import reference as ref  # noqa: E402
-from gsrlib import CTxOut, c2tree, gsr_compress, leaf_witness, new_tx, p2tr_key_spk, sha  # noqa: E402
+from gsrlib import gsr_compress, sha  # noqa: E402
 
 CACHE = BUILD / "verifier"         # gsr anchor/compress results, by the plain script's hash
 TWIN = SV / "privacy-rollup/fixtures/full-joinsplit"
@@ -109,30 +107,3 @@ def real_verifier(img, cache=CACHE):
     checkout); equal to the one generated from any receipt of the image. This is the `vscript` a side system passes
     to covenants.use_side_system."""
     return verifier(BridgeStatement(statement_receipt(img, sha(b"example journal"))), cache)[1]
-
-
-def bare_tx(vscript, items, jd):
-    """A transaction spending a leaf that is the verifier alone: witness = proof items, jd."""
-    info = c2tree(covenants.key("bare verifier")[1], [("verify", vscript)])
-    tx = new_tx([(sha(b"bare verifier").hex(), 0, 0xFFFFFFFF)], [CTxOut(9_000_000, p2tr_key_spk(covenants.key("bare")[1]))])
-    tx.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "verify", *items, jd)
-    return tx, [CTxOut(10_000_000, info.scriptPubKey)]
-
-
-def meter(leaf, tx, spent, budget):
-    """gsr-meter on input 0; budget: the transaction's varops budget (from the vector runner)."""
-    stack = tx.wit.vtxinwit[0].scriptWitness.stack
-    request = {"script": bytes(leaf).hex(), "witness": [w.hex() for w in stack[:-2]], "info": {},
-               "budget": budget, "transaction_hex": tx.serialize().hex(),
-               "spent_outputs": [{"value": o.nValue, "script_pub_key": bytes(o.scriptPubKey).hex()} for o in spent],
-               "stage_script_ends": []}
-    CACHE.mkdir(parents=True, exist_ok=True)
-    path = CACHE / "meter-request.json"
-    path.write_text(json.dumps(request))
-    p = subprocess.run([str(METER), str(path)], capture_output=True, text=True)
-    if not p.stdout:
-        raise RuntimeError(p.stderr or f"meter exit {p.returncode}")
-    e = json.loads(p.stdout)
-    return {k: e.get(k) for k in ("ok", "error", "transaction_weight", "budget", "varops", "main_pc", "pc", "sha256_calls",
-                                  "macro_references", "unrolled_bytes", "peak_entries", "peak_payload_bytes",
-                                  "final_stack_exact_true", "immediate_success")}

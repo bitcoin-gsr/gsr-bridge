@@ -51,9 +51,9 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
   fee input at the *last* index and returns change at the *last* output. Its
   value never enters the covenant accounting. Deposits and requests refuse to be
   the last input, so neither can be used as a sponsor (T4).
-- **Canonical numbers**: the one numeric witness item a leaf reads, `wd_total`, must be minimally encoded and at
-  most 8 bytes (`x == x 0 ADD`), so third parties cannot pad witnesses (review L-1). Unused lineage items must be
-  empty (§4.3, review 2b L-1).
+- **No numeric witness items**: every number a leaf uses comes from the transaction (OP_TX) or from a fixed-size
+  field of a checked item, so third parties cannot pad witnesses (review L-1; `wd_total`, once a witness item, is
+  derived from the outputs since D-36). Unused lineage items must be empty (§4.3, review 2b L-1).
 
 ## 3. Constants per code version (embedded in leaves)
 
@@ -200,7 +200,7 @@ Transaction S:
 inputs : [0] head  [1 .. d] deposits  [d+1 .. d+r] requests  [last] sponsor
 outputs: [0] head'  [1 .. k] payouts (k ≥ 0, §6)  [last] sponsor change
 settle_any:    input 0 nSequence = T_op (CSV), version 2
-settle_forced: input d+1 nSequence ≥ K (BIP 68, blocks), version 2
+settle_forced: input d+1 K ≤ nSequence < 2^16 (BIP 68, blocks), version 2
 ```
 
 Leaves `settle_op` (the operator), `settle_any` (anyone, after `T_op`) and `settle_forced` (anyone, with an old
@@ -214,18 +214,19 @@ shortest control block.
    `settle_any`: `<T_op> CHECKSEQUENCEVERIFY` on the head input (T_op blocks
    since the last settlement).
    `settle_forced`: `r ≥ 1` (so input `d+1` is a request, not the sponsor); input `d+1` has amount ≥ `REQ_MIN`;
-   tx version ≥ 2 (BIP 68 is not enforced for version 1, review H-1); its nSequence has bit 31 and bit 22 clear
-   and `nSequence & 0xffff ≥ K`. BIP 68 then guarantees the request confirmed at least `K` blocks earlier.
+   tx version ≥ 2 (BIP 68 is not enforced for version 1, review H-1); `K ≤ nSequence < 2^16` (enabled,
+   block-based, no other bits set; D-36). BIP 68 then guarantees the request confirmed at least `K` blocks
+   earlier.
 4. Deposits and requests: each input's prevout spk equals the form of the given
    preimage (`|dep| = 100`, `|req| = REQ_LEN`); amounts read with OP_TX; records hashed into
    `dep_hash`/`req_hash`. `n_in = 2 + d + r`, `d ≤ DMAX = 32`, `r ≤ RMAX = 32`. One loop iteration is
    a macro, so unused slots cost ~8 bytes each. The sponsor (input `n_in − 1`) has an empty scriptSig (D-35).
-5. Values: `in0 = old_value`; `out0 = new_value = old_value + Σ dep + Σ req − wd_total`.
+5. Values: `in0 = old_value`, `out0 = new_value`, and `wd_total = OUT_TOTAL − out0 − amount(out n_out − 1)`, the
+   sum of the payouts (D-36); `new_value + wd_total = old_value + Σ dep + Σ req`.
 6. Outputs: `out0.spk = form(N_head, H(bridge_id ‖ new_root ‖ seq+1), HEAD_ROOT)`
    (`|new_root| = 32`);
-   if `wd_total > 0`: `n_out ≤ PMAX + 2 = 252` (D-35), `H(OP_TX(outputs 1 .. n_out − 2, COLLATE, amount+spk)) = wd_hash` and
-   `OUT_TOTAL − out0 − amount(out n_out − 1) = wd_total` (defence in depth, as round-2 I-1);
-   else `n_out = 2` and `wd_hash = 0^32` (OP_TX refuses an empty range).
+   if `n_out > 2`: `n_out ≤ PMAX + 2 = 252` (D-35) and `H(OP_TX(outputs 1 .. n_out − 2, COLLATE, amount+spk)) =
+   wd_hash`; else `n_out = 2` and `wd_hash = 0^32` (OP_TX refuses an empty range).
 7. DA: `da_hash = H(da_blob)` where `da_blob` is one witness item.
 8. `pi` recomputed from all of the above.
 9. `STARK_VERIFY`: the proof's journal is `pi` (§5).
@@ -330,7 +331,7 @@ Rows that concern `freeze_timeout`, `freeze_request`, the frozen pool, `exit` or
 | M-2 cheap forced freeze | `REQ_MIN` on the freezing request; RMAX 8 → 32 (and `verify4`, removed with V by D-3) |
 | M-3 non-standard payouts | program rejects them (§4.5) |
 | M-4 depositor-chosen R | `R_FLOOR ≤ R ≤ 0xffff` in `collect`; settler policy (§4.4) |
-| L-1 witness padding | canonical numbers (§2) |
+| L-1 witness padding | canonical numbers; since D-36 no numeric witness items (§2) |
 | L-2 `new_root` size | size check (§4.6) |
 | L-3 empty-leaf exit | `bal > 0` (§7.3) |
 | L-4 genesis DA | genesis OP_RETURN with the initial leaves (§4.1) |
@@ -345,7 +346,7 @@ Round 2 (`docs/reviews/round2/REVIEW_ROUND2.md`):
 | H-1 third-party `freeze_request` captured the request bond (demonstrated) | output 1 returns the request UTXO to the requester (since 2026-10-30 to `req.dest_spk`); `n_out = 3` (§4.7) |
 | L-1 every exit needed an L1 sponsor | owner-signed exit (`exit_owner`; the only `exit` since 2026-10-30): fee from `bal`, single input (§7.3) |
 | L-2 `REQ_MIN` is recoverable by a spam attacker | economics restated (REPORT §7, THREAT_MODEL L4) |
-| I-1 no on-chain sum check on the withdrawal payouts | `OUT_TOTAL − out0 − change = wd_total` (§4.6, D-26) |
+| I-1 no on-chain sum check on the withdrawal payouts | `OUT_TOTAL − out0 − change = wd_total` (§4.6, D-26); since D-36 the leaves derive `wd_total` this way |
 | I-2 genesis OP_RETURN size / not script-enforced | one-time user verification stated (§4.1); gsr-net policy relays OP_RETURN up to 100 kB (the 64-account genesis, 3.1 kB of leaves, was accepted under standard policy) |
 | I-3 grandparent parse limited to 128 inputs | legitimate head transactions have ≤ 67 inputs; a larger grandparent cannot reach the base case |
 | I-4 transfers can create sub-dust balances | accepted at the time; **wrong**, see round 2b M-1 below |
