@@ -285,3 +285,16 @@ each time; the request stays open and costs the operator a settlement per block.
 rests on STARK soundness for exits too (T19, T20), not only for settlements.
 Rejected: keeping freezes as a fallback (it keeps the side-system coupling the change removes); making
 `settle_op` refuse to run while an old request is open (Script sees a request only when the settlement spends it).
+
+## D-35 Every settlement must parse as a later grandparent (2026-11-01; L13)
+The lineage check (SPEC §4.3) parses the grandparent `G` with fixed-width fields: one-byte input and output
+counts, 41-byte inputs (empty scriptSigs). The settle leaves did not hold the settlement they create to those
+rules, so a valid settlement with 251+ payouts (253+ outputs), or one whose sponsor was a legacy coin with a
+scriptSig, made the settlement two steps later impossible: the head, and all bridged BTC, would be stuck.
+Reproduced on the previous leaves (251 payouts: pass, pass, then `VERIFY`). An honest batch of 251 withdrawals
+was enough, and after `T_op` anyone could do it on purpose for about 83k sat of withdrawals.
+Now the settle leaves check `n_out ≤ PMAX + 2` (`PMAX = 250` payouts) and that the sponsor's scriptSig is empty
+(`OP_TX` input field `scriptSig`), 23 bytes per leaf. The rule is the UTXO linearization draft's TX-2: constrain
+a transaction when it is created, not when its successor needs it.
+Rejected: parsing variable-length grandparents (a loop over CompactSize fields in Script, for a limit that real
+batches hardly need: 250 payouts is far more than the 32 requests a forced settlement can carry).

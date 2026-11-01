@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the repository root, which holds gsrlib/
 from gsrlib import *  # noqa: E402,F401,F403
 from gsrlib.fragments import (  # noqa: E402
-    S_CUR_AMT, S_CUR_PREVIDX, S_CUR_PREVTXID, S_IN_AMT, S_IN_OUTPOINT, S_IN_SEQ, S_IN_SPK, S_NIN, S_NOUT, S_OUT_AMT,
+    S_CUR_AMT, S_CUR_PREVIDX, S_CUR_PREVTXID, S_IN_AMT, S_IN_OUTPOINT, S_IN_SCRIPTSIG, S_IN_SEQ, S_IN_SPK, S_NIN, S_NOUT, S_OUT_AMT,
     S_OUT_SPK, S_OUT_TOTAL, S_OUTS_RANGE, S_ROOT, S_VER, Ctx, M_DT, M_FORM, M_TT, M_U32, M_U64, canon, check_count,
     check_index, eqv, ge_verify, numeq, optx, own_key_check, size_eq, substr)
 from gsrlib.script_builder import Macro, ScriptBuilder, split_decls  # noqa: E402
@@ -37,6 +37,7 @@ REQ_MIN = 5_000          # minimum bond of a request that can force a settlement
 R_FLOOR = 3              # minimum deposit refund delay in blocks (review M-4; production: >= 2*T_op)
 DMAX = 32                # deposits per settlement handled by the (macro) loop
 RMAX = 32                # requests per settlement
+PMAX = 250               # payouts per settlement: S must parse as a later grandparent, whose output count is one byte (D-35)
 NIN_MAX_LOG2 = 7         # grandparent parse supports up to 2^7 = 128 inputs
 MASK_UNIT = b"\xff" * 36 + b"\x00" + b"\xff" * 4
 
@@ -208,6 +209,11 @@ def build_settle(mode, vscript=None):
     b.pick("nr", as_="_a").push(RMAX, "_m").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
     b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).push(2, "_2").op(OP_ADD, 2, ["_want"])
     check_count(b, S_NIN, "_want")
+    # the sponsor (last input) has an empty scriptSig, so S parses as a later grandparent (§4.3, D-35)
+    b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).op(OP_1ADD, 1, ["_si"])
+    b.push(S_IN_SCRIPTSIG, "_sel").op(OP_TX, 2, ["_ss"])
+    size_eq(b, "_ss", 0)
+    b.drop("_ss")
     if mode == "forced":
         # nr >= 1, so input nd + 1 is a request (the request loop checks its form); otherwise it would be the sponsor
         b.pick("nr", as_="_r")
@@ -299,6 +305,8 @@ def build_settle(mode, vscript=None):
     def wd(bb):
         size_eq(bb, "wd_hash", 32)
         optx(bb, S_NOUT, "_no")
+        # at most PMAX payouts: n_out < 0xfd, so S parses as a later grandparent (§4.3, D-35)
+        bb.pick("_no", as_="_n2").push(PMAX + 2, "_m").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
         bb.pick("_no", as_="_k").push(2, "_2").op(OP_SUB, 2, ["_k"])
         bb.push(1, "_st").top("_k").push(S_OUTS_RANGE, "_sel").op(OP_TX, 3, ["_outs"]).op(OP_SHA256, 1, ["_h"])
         bb.pick("wd_hash", as_="_wh")

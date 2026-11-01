@@ -128,6 +128,7 @@ def gp_pieces(G):
     ins_end = 5 + 41 * n_in
     for i in range(n_in):
         assert s[5 + 41 * i + 36] == 0, "grandparent input with scriptSig"
+    assert s[ins_end] < 0xfd, "grandparent with more than 252 outputs"
     return [s[:5], s[5:ins_end], s[ins_end:ins_end + 1], s[ins_end + 1:ins_end + 44], s[ins_end + 44:]]
 
 

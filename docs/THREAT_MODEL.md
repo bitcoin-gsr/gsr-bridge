@@ -91,6 +91,7 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 | L10 | Request bonds locked forever | Request `refund` leaf: the request's `refund_pk` takes the bond back after `2K` blocks **[R1: M-1]** (S§4.5) | None |
 | L11 | A non-standard or dust payout makes the settlement non-standard | The program rejects withdrawals and requests whose destination is not P2WPKH/P2WSH/P2TR, whose `dest_len > 34`, or whose amount is below 330 sat **[R1: M-3]** (S§4.5) | Program correctness (T19) |
 | L12 | Witness malleation (zero-padded numbers, padded lineage items) to change weight or pin | Canonical `wd_total`; `new_root` size check **[R1: L-1, L-2]**; empty grandparent items in the genesis case **[R2b: L-1]** (S§2, S§4.3) | Other witness items are hash-bound or size-checked |
+| L13 | A valid settlement that the lineage check of the settlement two steps later cannot parse (253+ outputs, or a sponsor input with a scriptSig), leaving the head unspendable; anyone settling after `T_op` could do it on purpose with 251 small withdrawals | The settle leaves refuse more than `PMAX = 250` payouts and a sponsor with a non-empty scriptSig, so every settlement parses as a later grandparent (D-35, S§4.3); genesis meets the same rules by construction and users check it once (S§4.1). Regression: `bridge/tests/test_offline.py` | Genesis is not checked by Script |
 
 ### 4.3 Data withholding
 

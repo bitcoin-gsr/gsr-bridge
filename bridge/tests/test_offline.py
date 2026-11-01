@@ -16,7 +16,7 @@ import example_side_system as side  # noqa: E402
 
 covenants.use_side_system(side.REQ_LEN)
 import transactions  # noqa: E402
-from gsrlib import sha, measure_txs  # noqa: E402
+from gsrlib import CScript, CTxOut, OP_1, OP_DROP, sha, measure_txs  # noqa: E402
 from transactions import Utxo, utxo_of  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -143,6 +143,35 @@ def main():
     ws["mallory"].sign_input(S3n, S3ns, len(S3ns) - 1)
     add("NEG settle_forced without a request (aged sponsor at the first request index)", S3n, S3ns, "VERIFY")
     bridge.advance(S3, *adv3)
+
+    # D-35: S must parse as the grandparent of a later settlement (§4.3): at most PMAX payouts, and a sponsor with an
+    # empty scriptSig. Crafted transitions (the stand-in signs any pi) exercise the leaves, not a side system.
+    def crafted(n_payouts):
+        h = bridge.head
+        pays = [(transactions.DUST, b"\x51\x20" + sha(b"payout %d" % i)) for i in range(n_payouts)]
+        total = sum(a for a, _ in pays)
+        return transactions.Transition(h.state[32:64], sha(b"crafted %d" % h.seq), h.utxo.value, h.utxo.value - total,
+                                       h.seq, sha(b""), sha(b""),
+                                       sha(transactions.payouts_blob(pays)) if pays else bytes(32), total, b"", OPB,
+                                       pays, b"", b"")
+    PMAX = covenants.PMAX
+    assert bridge.head.utxo.value > (PMAX + 2) * transactions.DUST
+    S5x, S5xs, _ = bridge.settle_tx(crafted(PMAX + 1), [], [], ws["sponsor"], height=130)
+    add(f"NEG {PMAX + 1} payouts: 253 outputs would not parse as a later grandparent (D-35)", S5x, S5xs, "VERIFY")
+    S5l, S5ls, _ = bridge.settle_tx(crafted(0), [], [], ws["sponsor"], height=130)
+    S5ls[-1] = CTxOut(S5ls[-1].nValue, CScript([OP_DROP, OP_1]))   # a legacy sponsor coin, spent with a scriptSig
+    S5l.vin[-1].scriptSig = CScript([OP_1])
+    S5l.wit.vtxinwit[-1].scriptWitness.stack = []
+    add("NEG sponsor with a non-empty scriptSig: S would not parse as a later grandparent (D-35)", S5l, S5ls, "EQUALVERIFY")
+    S5, S5s, adv5 = bridge.settle_tx(crafted(PMAX), [], [], ws["sponsor"], height=130)
+    add(f"settlement with PMAX = {PMAX} payouts (252 outputs)", S5, S5s)
+    bridge.advance(S5, *adv5)
+    S6, S6s, adv6 = bridge.settle_tx(crafted(0), [], [], ws["sponsor"], height=131)
+    add("next settlement (parent: the PMAX-payout settlement)", S6, S6s)
+    bridge.advance(S6, *adv6)
+    S7, S7s, adv7 = bridge.settle_tx(crafted(0), [], [], ws["sponsor"], height=132)
+    add("the one after (grandparent: the PMAX-payout settlement, 252 outputs)", S7, S7s)
+    bridge.advance(S7, *adv7)
 
     # covenant copy: a fake head with the same config collects a real deposit (lineage)
     mal = {acct("mallory"): 1_000_000}

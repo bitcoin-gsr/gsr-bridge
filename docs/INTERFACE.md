@@ -50,8 +50,10 @@ deposit and request inputs (`dep_hash`, `req_hash` over their records, in input 
    (≥ `MIN_DEP`) and `R`.
 3. **Honour or deterministically reject every request record** it is given. Exits without the operator rest on
    this: whoever settles a request decides only *when*, never *whether* it is paid.
-4. **Pay with standard outputs.** Each payout is P2WPKH, P2WSH or P2TR and at least 330 sat; `wd_hash` is the
-   hash of their `amount u64 ‖ spk_len u8 ‖ spk` concatenation (`0^32` if there are none), `wd_total` their sum.
+4. **Pay with standard outputs, at most 250 per settlement.** Each payout is P2WPKH, P2WSH or P2TR and at least
+   330 sat; `wd_hash` is the hash of their `amount u64 ‖ spk_len u8 ‖ spk` concatenation (`0^32` if there are
+   none), `wd_total` their sum. The settle leaves refuse more than `PMAX = 250` payouts (D-35), so a batch with
+   more withdrawals must be split.
 5. **Keep the value.** `new_value = old_value + Σ deposits + Σ request bonds − wd_total`, and the new state must
    account for exactly `new_value`. Script checks the arithmetic; only the program can check that its state
    holds what the head holds.

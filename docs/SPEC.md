@@ -78,7 +78,9 @@ operands: block-based, `0 < T_op < 2^16`, `2K < 2^16`.
 
 **Genesis.** Output 0 is the head with `seq = 0`; output 1 is an OP_RETURN with
 the side system's initial state, so DA replay starts from chain data. Users verify the genesis transaction once: out0 is the head form for `H(config)`, the
-OP_RETURN state hashes to `root`, and it accounts for the head value.
+OP_RETURN state hashes to `root`, and it accounts for the head value. Genesis is the grandparent of the second
+settlement, so it must also parse as one (§4.3, D-35): at most 128 inputs, all with empty scriptSigs (segwit
+coins only), and at most 252 outputs. No leaf runs on genesis, so this is the users' check, not Script's.
 
 ### 4.2 State and scriptPubKey
 
@@ -126,8 +128,12 @@ sufficient because every consumer of foreign value — deposit `collect` and req
 head-form `out0` of a valid transaction
 whose input 0 is a head-form output of the same `bridge_id` descends from the
 genesis outpoint. A copy (any head-form output created another way) fails step 3
-and 4 at its first spend. All head transactions have only segwit inputs with
-empty scriptSigs (the sponsor too), as step 4 requires.
+and 4 at its first spend.
+
+Every settlement becomes the grandparent of the one two steps later, so it must pass step 4 then: its inputs have
+empty scriptSigs and it has at most 252 outputs (`n_out < 0xfd`). The settle leaves check both when they create it
+(§4.6 steps 4 and 6, D-35); a settlement that passed now but failed step 4 later would leave the head unspendable.
+Its input count (≤ 66) is already below the parse's 128.
 
 ### 4.4 Deposits (B4, T8, T9, L8, G1)
 
@@ -213,11 +219,11 @@ shortest control block.
 4. Deposits and requests: each input's prevout spk equals the form of the given
    preimage (`|dep| = 100`, `|req| = REQ_LEN`); amounts read with OP_TX; records hashed into
    `dep_hash`/`req_hash`. `n_in = 2 + d + r`, `d ≤ DMAX = 32`, `r ≤ RMAX = 32`. One loop iteration is
-   a macro, so unused slots cost ~8 bytes each.
+   a macro, so unused slots cost ~8 bytes each. The sponsor (input `n_in − 1`) has an empty scriptSig (D-35).
 5. Values: `in0 = old_value`; `out0 = new_value = old_value + Σ dep + Σ req − wd_total`.
 6. Outputs: `out0.spk = form(N_head, H(bridge_id ‖ new_root ‖ seq+1), HEAD_ROOT)`
    (`|new_root| = 32`);
-   if `wd_total > 0`: `H(OP_TX(outputs 1 .. n_out − 2, COLLATE, amount+spk)) = wd_hash` and
+   if `wd_total > 0`: `n_out ≤ PMAX + 2 = 252` (D-35), `H(OP_TX(outputs 1 .. n_out − 2, COLLATE, amount+spk)) = wd_hash` and
    `OUT_TOTAL − out0 − amount(out n_out − 1) = wd_total` (defence in depth, as round-2 I-1);
    else `n_out = 2` and `wd_hash = 0^32` (OP_TX refuses an empty range).
 7. DA: `da_hash = H(da_blob)` where `da_blob` is one witness item.
@@ -268,8 +274,8 @@ witness item instead of the proof.
 
 S pays every withdrawal and honoured request directly: outputs 1 .. k, in the program's order (withdrawals in
 batch order, then honoured requests), pinned by `wd_hash` (§4.6). A payout is final, and in the user's wallet, when S
-confirms. Each costs 172 WU in S (P2TR; 124 WU for P2WPKH); the batcher keeps S under the 400,000 WU standardness
-limit (about 1,800 payouts if each comes from a different account; D-33).
+confirms. Each costs 172 WU in S (P2TR; 124 WU for P2WPKH). At most `PMAX = 250` payouts per settlement (D-35):
+the settlement must parse as a later grandparent, whose output count is one byte.
 
 ## 7. Side systems
 
@@ -307,6 +313,7 @@ Requirement: an archival node that serves witness data.
 | MIN_DEP | minimum deposit | 10,000 sat | 10,000 sat |
 | REQ_MIN | minimum bond of a request that can force a settlement | see REPORT §7 (request economics) | 5,000 sat |
 | DMAX, RMAX | deposits / requests per settlement | 32 / 32 | 32 / 32 |
+| PMAX | payouts per settlement (D-35) | 250 | 250 |
 | REQ_LEN | request length (side system) | — | 72 (example), 175 (rollup) |
 
 ## 11. Changes after the reviews

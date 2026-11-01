@@ -22,6 +22,7 @@ S_IN_SPK = sel(in_scope=SINGLE, inp=I_SPK)            # <i>
 S_IN_AMT = sel(in_scope=SINGLE, inp=I_AMOUNT)         # <i>
 S_IN_OUTPOINT = sel(tx=COLLATE, in_scope=SINGLE, inp=I_TXID | I_VOUT)  # <i> -> 36 bytes
 S_IN_SEQ = sel(in_scope=SINGLE, inp=I_SEQ)            # <i>
+S_IN_SCRIPTSIG = sel(in_scope=SINGLE, inp=I_SCRIPTSIG)  # <i>
 S_OUT_SPK = sel(out_scope=SINGLE, out=O_SPK)          # <i>
 S_OUT_AMT = sel(out_scope=SINGLE, out=O_AMOUNT)       # <i>
 S_OUTS_RANGE = sel(tx=COLLATE, out_scope=RANGE, out=O_AMOUNT | O_SPK)  # <start> <count>
