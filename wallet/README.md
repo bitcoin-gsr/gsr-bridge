@@ -64,3 +64,24 @@ wallets stay, off-chain balances start over, and the old bridge's head stays on 
 - the RISC Zero path imports `bridge/zkproof/verifier_leaf.py` on first use (not `regtest_one_batch` or `live_runs`).
 
 Not exposed: forced withdrawal requests, deposit refunds, `settle_any`, freezing and exits (see `bridge/runs/live_runs.py`).
+
+## Walkthrough video (`demo/`)
+
+A narrated video of one bridge's lifecycle, with the bridge's state at every step:
+
+```sh
+python3 wallet/demo/run_demo.py      # the scenario on its own regtest node (rpc 29153); --stand-in: no proof
+python3 wallet/demo/render.py        # slides + narration -> wallet/demo/out/bridge-walkthrough.mp4 (and .srt)
+```
+
+`run_demo.py` uses the wallet's bridge parameters. The Operator creates the bridge. Alice deposits 200,000 sats and
+pays Bob 50,000 off-chain. Bob has no L1 wallet and no coin: the transfer opens his account. The Operator proves the
+batch with `bridge-host` (CPU, 10 threads; about 2 minutes) and settles it. Then the Operator disappears. A
+`freeze_timeout` at age 500 is refused (CSV), and one at age `T_freeze` = 1008 is mined, posted by a watchtower's coin.
+Bob rebuilds the tree from the genesis OP_RETURN and S's witness alone, and exits to a BIP 86 address of his L2 key,
+with the fee paid from his balance. Every transaction is broadcast and mined, and weights and varops are measured (gsr's
+`test_bitcoin` through the capnp shim). The steps go to `demo/out/steps.json`.
+
+`render.py` makes one frame per narrated sentence: parties, technical notes, the step's transaction (each input's
+spending path and witness size), the bridge's outputs on L1, and the account tree on L1 and off-chain. It needs
+Google Chrome (headless screenshots), macOS `say` and `ffmpeg`.
