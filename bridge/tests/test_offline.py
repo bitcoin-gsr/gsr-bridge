@@ -16,8 +16,10 @@ import example_side_system as side  # noqa: E402
 
 covenants.use_side_system(side.REQ_LEN)
 import transactions  # noqa: E402
-from gsrlib import sha, measure_txs, HERE  # noqa: E402
+from gsrlib import sha, measure_txs  # noqa: E402
 from transactions import Utxo, utxo_of  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[2]
 
 cases = []   # (label, tx, spent, expect)
 
@@ -190,8 +192,8 @@ def main():
               f"{str(r.get('varops')):>11} / {r.get('budget')}")
     out = {"side_system": "example (tests/example_side_system.py)", "req_len": covenants.REQ_LEN, "leaf_sizes": covenants.leaf_sizes(),
            "cases": rows, "all_ok": ok_all}
-    (HERE.parent / "measurements").mkdir(exist_ok=True)
-    (HERE.parent / "measurements/offline_bridge.json").write_text(json.dumps(out, indent=1) + "\n")
+    (REPO / "measurements").mkdir(exist_ok=True)
+    (REPO / "measurements/offline_bridge.json").write_text(json.dumps(out, indent=1) + "\n")
     print(f"{len(cases)} cases:", "ALL OK" if ok_all else "MISMATCH")
     return 0 if ok_all else 1
 

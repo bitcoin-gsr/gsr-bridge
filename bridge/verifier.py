@@ -23,17 +23,21 @@ import hashlib
 import json
 import re
 import struct
+import os
 import subprocess
 import sys
+from pathlib import Path
 
-from gsrlib import BUILD, RISC0, SV  # (RISC0: v3.0.6 + risc0-v3.0.6.patch only)
+import covenants  # also puts gsrlib on sys.path
+from gsrlib import ROOT, SV
+RISC0 = Path(os.environ.get("RISC0_STOCK", ROOT / "projects/risc0-stock"))  # RISC Zero v3.0.6 + risc0-v3.0.6.patch only
+BUILD = Path(__file__).resolve().parent / "build"   # scratch (ignored by git)
 R0T = SV / "risc0-succinct/tools"
 METER = SV / "recursive-stwo/build/harness/gsr-meter"
 sys.path.insert(0, str(R0T))
 import generate as g  # noqa: E402
 import reference as ref  # noqa: E402
 from gsrlib import CTxOut, c2tree, gsr_compress, leaf_witness, new_tx, p2tr_key_spk, sha  # noqa: E402
-import covenants  # noqa: E402
 
 CACHE = BUILD / "verifier"         # gsr anchor/compress results, by the plain script's hash
 TWIN = SV / "privacy-rollup/fixtures/full-joinsplit"

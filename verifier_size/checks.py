@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "bridge"))
+sys.path.insert(0, str(HERE.parent))   # the repository root, which holds gsrlib/
 sys.path.insert(0, str(HERE))
 from gsrlib import COIN, CScript, CTxOut, NUMS, c2tree, leaf_witness, measure_txs, new_tx  # noqa: E402
 import convert  # noqa: E402

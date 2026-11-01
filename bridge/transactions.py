@@ -6,10 +6,9 @@ validates scripts against the given spent outputs) and live (broadcast).
 """
 from dataclasses import dataclass
 
-import covenants
-from covenants import u32, u64
+import covenants  # also puts gsrlib on sys.path
 from gsrlib import (CTransaction, CTxIn, CTxInWitness, CTxOut, COutPoint, LEAF_VERSION_0XC2, TaprootSignatureHash,
-                    keypath_sign, leaf_witness, num, p2tr_key_spk, sha, sign_schnorr, taproot_construct)
+                    keypath_sign, leaf_witness, num, p2tr_key_spk, sha, sign_schnorr, taproot_construct, u32, u64)
 
 NONFINAL = 0xfffffffe
 DUST = 330                 # every payout is at least this (P2TR dust threshold; also used for P2WPKH/P2WSH)

@@ -25,6 +25,7 @@ their owners.
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Design decisions and rejected alternatives; D-34 is proof-only exits |
 | [docs/VERIFIER_SIZE.md](docs/VERIFIER_SIZE.md) | Verifier size and varops: measured, estimated, cited |
 | [bridge/](bridge/README.md) | The implementation: covenant scripts, transactions, the verifier, an example side system and the tests |
+| [gsrlib/](gsrlib/README.md) | Generic GSR helpers the bridge is written with: script builder, OP_TX selectors and script pieces, nodes, consensus measurement. Knows nothing about the bridge |
 | [verifier_size/](verifier_size/README.md) | Not part of the bridge: Ekrem's STARK verifiers (RISC Zero, Stwo) ported to gsr-net Script and measured alone in a leaf, for VERIFIER_SIZE.md |
 | `measurements/` | JSON results cited in the docs |
 
@@ -39,7 +40,7 @@ the notes are at tag `research-record` (git a460d2c).
 
 | Code | Origin |
 |---|---|
-| `bridge/*.py` | Written here. Built on Bitcoin Core's functional-test framework (`test_framework`) from the gsr-net tree (`core/gsr/gsr-net/test/functional`), imported read-only. Consensus measurements run gsr's `test_bitcoin` vector runner. |
+| `bridge/*.py`, `gsrlib/` | Written here. Built on Bitcoin Core's functional-test framework (`test_framework`) from the gsr-net tree (`core/gsr/gsr-net/test/functional`), imported read-only. Consensus measurements run gsr's `test_bitcoin` vector runner. |
 | `bridge/verifier.py` | The verifier generator and covenant-mode claim builder come from gsr-stark-verifier's `risc0-succinct/tools` (`generate.py`), imported read-only from the local checkout. The `pi` binding (`BridgeStatement`, `covenants.build_settle`) is written here. Compression: gsr-tooling (`projects/gsr-tooling` @ 6bafd3b), `gsr anchor` + `gsr compress`, called by `gsrlib.gsr_compress`. |
 | `verifier_size/` | Converts the committed verifier spends of [ekrembal/gsr-stark-verifier](https://github.com/ekrembal/gsr-stark-verifier) @ e555d6c (Stwo and RISC Zero) from jmoik gsr-full @ d279905 to gsr-net. The proof data is copied byte for byte; the converter is written here. |
 

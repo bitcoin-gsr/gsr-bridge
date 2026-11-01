@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "bridge"))
+sys.path.insert(0, str(HERE.parent))   # the repository root, which holds gsrlib/
 sys.path.insert(0, str(HERE))
 import gsrlib  # noqa: E402
 from gsrlib import (COIN, CScript, CTxOut, GSRNET, GSRNET_WALLET, NUMS, Regtest, c2tree, fund,  # noqa: E402
@@ -24,7 +24,7 @@ import convert  # noqa: E402
 from tapscript import parse_tx  # noqa: E402
 
 EXT = Path(os.environ.get("VP_EXT", gsrlib.SV))                 # ekrembal/gsr-stark-verifier; only if fixtures/ is missing
-SCRATCH = Path(os.environ.get("VP_SCRATCH", gsrlib.BUILD / "vp"))  # state.json + regtest datadir
+SCRATCH = Path(os.environ.get("VP_SCRATCH", HERE.parent / "bridge/build/vp"))  # state.json + regtest datadir
 STATE = SCRATCH / "state.json"
 
 FIX = HERE / "fixtures"   # copies of the two committed spends (MIT, see fixtures/README.md)

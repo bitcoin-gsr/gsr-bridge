@@ -7,7 +7,7 @@ little-endian values (OP_0..OP_16 for small ones), so pushes satisfy MINIMALDATA
 Macro bodies (OP_MACRO, reusable macros draft) are compiled from their own
 builders and referenced with OP_CALLMACRO.
 """
-from gsrlib import (CScript, OP_0, OP_1, OP_PICK, OP_ROLL, OP_DROP, OP_DUP, OP_SWAP, OP_OVER, OP_ROT, OP_IF,
+from gsrlib import (CScript, num, OP_0, OP_1, OP_PICK, OP_ROLL, OP_DROP, OP_DUP, OP_SWAP, OP_OVER, OP_ROT, OP_IF,
                     OP_ENDIF, OP_ELSE, OP_TOALTSTACK, OP_FROMALTSTACK, OP_2DROP, OP_NIP, OP_TUCK)
 
 OP_MACRO = 0xd0
@@ -50,10 +50,6 @@ def push_bytes(b):
     if n <= 0xffff:
         return bytes([0x4d]) + n.to_bytes(2, "little") + b
     return bytes([0x4e]) + n.to_bytes(4, "little") + b
-
-
-def num(n):
-    return n.to_bytes((n.bit_length() + 7) // 8, "little")
 
 
 def push_num(n):

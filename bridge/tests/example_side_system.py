@@ -9,8 +9,8 @@ transfers.
 `run` is the program. With the stand-in verifier nothing proves it; the oracle signs whatever pi it is given.
 Not a usable side system: anyone can force any account's withdrawal (to that account's own key).
 """
-from covenants import u64
-from gsrlib import sha
+import covenants  # noqa: F401  (puts gsrlib on sys.path)
+from gsrlib import sha, u64
 from transactions import DUST, Transition, payouts_blob, record
 
 REQ_LEN = 72

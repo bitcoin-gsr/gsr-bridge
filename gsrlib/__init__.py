@@ -1,4 +1,4 @@
-"""Shared helpers for the GSR trustless-bridge prototype.
+"""Generic helpers for GSR (Tapleaf 0xc2) scripts on gsr-net. Nothing here knows the bridge.
 
 * Imports Bitcoin Core's Python test framework from the gsr-net worktree
   without writing to it (sys.dont_write_bytecode).
@@ -23,8 +23,7 @@ import tempfile
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent                                    # bridge/
-BUILD = HERE / "build"                                                    # scratch: regtest datadirs, caches
+HERE = Path(__file__).resolve().parent                                    # gsrlib/
 
 
 def _root():
@@ -38,7 +37,6 @@ ROOT = Path(os.environ.get("GSR_BITCOIN_ROOT") or _root())                # hold
 G = Path(os.environ.get("GSRNET_DIR", ROOT / "core/gsr/gsr-net"))          # gsr-net worktree (bitcoind, test_framework)
 TEST_BITCOIN = Path(os.environ.get("GSR_TEST_BITCOIN", ROOT / "core/gsr/gsr/build/bin/test_bitcoin"))  # vector runner
 SV = Path(os.environ.get("GSR_STARK_VERIFIER", ROOT / "projects/gsr-stark-verifier"))  # ekrembal/gsr-stark-verifier
-RISC0 = Path(os.environ.get("RISC0_STOCK", ROOT / "projects/risc0-stock"))  # RISC Zero v3.0.6 + risc0-v3.0.6.patch
 GSR_TOOL = Path(os.environ.get("GSR_TOOL", ROOT / "projects/gsr-tooling/target/release/gsr"))  # bitcoin-gsr/gsr-tooling
 BIN = G / "build/bin"
 sys.dont_write_bytecode = True  # never write __pycache__ into the gsr-net worktree
@@ -59,6 +57,23 @@ def sha(b):
 def num(n):
     """BIP 441 number: minimal little-endian, zero is empty."""
     return n.to_bytes((n.bit_length() + 7) // 8, "little")
+
+
+def u32(n):
+    return n.to_bytes(4, "little")
+
+
+def u64(n):
+    return n.to_bytes(8, "little")
+
+
+def form_spk(N, data, root):
+    return P2TR_PREFIX + taproot_tweak(datatweak(N, data), root)
+
+
+def taproot_tweak(P, root):
+    t = TaggedHash("TapTweak", P + root)
+    return tweak_add_pubkey(P, t)[0]
 
 
 # ---------------------------------------------------------------------------
@@ -106,11 +121,6 @@ def c2tree(internal, leaves):
 def leaf_witness(info, name, *args):
     lf = info.leaves[name]
     return [*args, bytes(lf.script), bytes([lf.version + info.negflag]) + info.internal_pubkey + lf.merklebranch]
-
-
-def key(label):
-    s = sha(("gsr-bridge key / " + label).encode())
-    return s, compute_xonly_pubkey(s)[0]
 
 
 def p2tr_key_spk(xonly):
