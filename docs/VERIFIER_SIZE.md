@@ -8,7 +8,7 @@ Labels: **measured** (run here, command in §7), **estimated** (our model, formu
 **cited** (file or source given). All weights are for gsr-net consensus
 (gsr `2154bf5514`, BIP 440 v0.3.0 varops, budget = 10,000 × weight − 500,000 per 0xc2 input).
 
-The bridge's verifier is RISC Zero's v3.0.6 succinct verifier (Ekrem's generator, `bridge/verifier.py`), the one
+The bridge's verifier is RISC Zero's v3.0.6 succinct verifier (Ekrem's generator; gsr-rollup's `rollup/zkproof/verifier.py`), the one
 verifier with a real proof of our program (D-14). Ekrem's Stwo verifier is measured for comparison only (§C7).
 
 ## Answer
@@ -43,7 +43,7 @@ verifier with a real proof of our program (D-14). Ekrem's Stwo verifier is measu
 The first column runs Ekrem's committed receipt (its own statement) through the verifier as ported, alone in a leaf
 (`measurements/measure_verifier_tx.json`); the second is the bridge's settlement of an empty batch, with the verifier
 bound to `pi` and compressed (`measurements/zkproof_v.json`; varops from the twin on a real seal,
-`bridge/zkproof/README.md`).
+gsr-rollup's `rollup/zkproof/README.md`).
 
 | | RISC Zero as ported, alone | **Bridge settlement** (`gsr anchor` + `gsr compress`, bound to `pi`) |
 |---|---:|---:|

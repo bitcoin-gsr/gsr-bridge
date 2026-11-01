@@ -4,7 +4,7 @@
 The leaf is the ported verifier (Stwo or RISC Zero, port.py) and nothing else; it ends with 01.
 The proof is Ekrem's fixed fixture, so its public input is not a bridge's pi: binding pi into the proof's
 transcript is the one piece that is not executed (it costs a few hashes). Everything else, including weight and
-varops, is measured. The bridge's own verifier is RISC Zero after `gsr anchor` + `gsr compress` (bridge/verifier.py);
+varops, is measured. The bridge's own verifier is RISC Zero after `gsr anchor` + `gsr compress` (gsr-rollup's rollup/zkproof/verifier.py);
 gsr-rollup measures it inside a settlement (rollup/zkproof/verifier_leaf.py).
 
   python3 measure_verifier_tx.py measure [v…]     consensus (vector runner); v in stwo, risc0 (as ported), stwo_c

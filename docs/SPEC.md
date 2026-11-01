@@ -57,7 +57,8 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 
 ## 3. Constants per code version (embedded in leaves)
 
-`HEAD_ROOT`, `N_*`; in the settle leaves, the side system's image ID and RISC Zero's control constants (§5);
+`HEAD_ROOT`, `N_*`; in the settle leaves, the side system's verifier with its constants (for RISC Zero, the image
+ID and the control roots; §5);
 the side system's request length `REQ_LEN` (INTERFACE.md). `DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the
 head reads them from its **config** instead of embedding them (breaks the cycle; D-4). So `bridge_id` commits to
 the side system: one bridge instance runs one program.
@@ -251,28 +252,28 @@ in which case each of its settlements forces the forced settler to re-prove on t
 
 ## 5. Verifier in the settlement
 
-`STARK_VERIFY` is RISC Zero's v3.0.6 succinct-receipt verifier in gsr-net Script (Ekrem's generator,
-gsr-stark-verifier `risc0-succinct/tools`, with the padded-SHA hash suite), compressed with `gsr anchor` and
-`gsr compress`. All three settle leaves end with it:
+`STARK_VERIFY` is the side system's verifier `vscript`, in the slot [INTERFACE.md](INTERFACE.md) defines. All
+three settle leaves end with it:
 
 ```
 settle leaf = macro declarations (verifier, then settlement) ‖ settlement checks (§4.6 steps 1–8)
             ‖ jd = H(pi) ‖ verifier main
-witness     = proof items (762 items, 227,724 B) ‖ [op_sig] ‖ settlement items   (bottom to top)
+witness     = proof items ‖ [op_sig] ‖ settlement items   (bottom to top)
 ```
 
-The settlement checks consume their own items and leave `jd` alone above the proof items, which the verifier
-reads from the bottom of the stack; the verifier ends with `01`. The guest commits journal = `pi`, so `jd` is
-the journal digest in RISC Zero's ReceiptClaim. The verifier derives the claim from `jd` and the side-system
-program's image ID, so a receipt verifies only for that program and this transition. The inner control root
-is RISC Zero's stock `a54dc85a…1f56` (`bridge/verifier.py`, REPORT §1). The image ID is a constant of the bridge instance (§3): a new
-program means new head leaves, and so a new bridge.
+The settlement checks consume their own items and leave `jd` alone above the proof items. The verifier must accept
+only a proof of the side system's program with public output `pi`, and end with `01`. It is a constant of the
+bridge instance (§3): a new program means new head leaves, and so a new bridge.
 
 Stand-in (`tests/test_offline.py`, and the rollup's stand-in runs): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom
 witness item instead of the proof.
 
-Any verifier that meets the slot contract in [INTERFACE.md](INTERFACE.md) (it takes `jd` above its proof items and
-leaves `01`) can take RISC Zero's place; RISC Zero's is the one built and measured.
+The verifier built and measured is gsr-rollup's RISC Zero v3.0.6 succinct-receipt verifier
+(`rollup/zkproof/verifier.py`: Ekrem's generator from gsr-stark-verifier `risc0-succinct/tools`, padded-SHA hash
+suite, compressed with `gsr anchor` and `gsr compress`). Its guest commits journal = `pi`, so `jd` is the journal
+digest in RISC Zero's ReceiptClaim; the verifier derives the claim from `jd` and the image ID and checks a succinct
+receipt under RISC Zero's stock inner control root `a54dc85a…1f56` (REPORT §1). It takes 762 proof items
+(227,724 B) and adds 306,605 WU to a settlement (VERIFIER_SIZE.md).
 
 ## 6. Withdrawal payouts (B5, T5)
 

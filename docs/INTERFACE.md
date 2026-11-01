@@ -34,7 +34,8 @@ ends with `main` (SPEC §5). The verifier's weight and varops add to every settl
 
 - **RISC Zero v3.0.6 (built and measured).** The guest commits journal = `pi`, so `jd` is the journal digest in
   RISC Zero's ReceiptClaim; the verifier derives the claim from `jd` and the image ID and checks a succinct receipt
-  under the stock control root `a54dc85a…1f56`. `bridge/verifier.py: real_verifier(image_id)` builds it; it adds
+  under the stock control root `a54dc85a…1f56`. gsr-rollup's `rollup/zkproof/verifier.py: real_verifier(image_id)` builds it (nothing in it is specific to the
+  rollup); it adds
   306,605 WU to a settlement.
 - **SP1 (not built here).** With public values = `pi`, SP1's committed-values digest is `jd` with its top 3 bits
   cleared. A short adapter in front of an SP1 Groth16 verifier clears them (`AND 1fff…ff`), reverses the digest to

@@ -322,3 +322,6 @@ collects. The interface named a RISC Zero guest, but the settle leaves accept an
 its proof items and leaves `01`; INTERFACE.md now states that contract, with RISC Zero as the measured instance and
 SP1 (through a digest adapter) as a documented option. The constants a side system inherits (`MIN_DEP`, the
 refund delay, the 330-sat payout floor, `DMAX`, `RMAX`, `PMAX`, `REQ_MIN`) are listed there too. No leaf changes.
+With the slot defined, the bridge repository holds no proof-system code: `bridge/verifier.py`, the RISC Zero
+adapter, moves to gsr-rollup (`rollup/zkproof/verifier.py`), its only user. It works for any RISC Zero v3.0.6
+guest that commits journal = `pi`.
