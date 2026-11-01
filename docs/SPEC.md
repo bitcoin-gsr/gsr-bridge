@@ -170,7 +170,7 @@ A request whose bond is at least `REQ_MIN` and that is still unspent `K` blocks 
 settle (`settle_forced`, §4.6, review M-2); smaller ones can still be settled. After `2K` blocks the requester
 can take the bond back with `refund_pk` (`refund`).
 
-Examples: the toy's request (`bridge/runs/toy.py`, `REQ_LEN = 72`) is `body = amount u64`; the account rollup's
+Examples: the example side system's request (`bridge/tests/example_side_system.py`, `REQ_LEN = 72`) is `body = amount u64`; the account rollup's
 (gsr-rollup, `REQ_LEN = 175`) carries an amount, a nonce, a destination and the account key's signature. Every
 program must reject a request whose payout would not be a standard output of at least 330 sat (review M-3).
 
@@ -261,7 +261,7 @@ program's image ID, so a receipt verifies only for that program and this transit
 is RISC Zero's stock `a54dc85a…1f56` (`bridge/verifier.py`, REPORT §1). The image ID is a constant of the bridge instance (§3): a new
 program means new head leaves, and so a new bridge.
 
-Stand-in (`runs/test_offline.py`, and the rollup's stand-in runs): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom
+Stand-in (`tests/test_offline.py`, and the rollup's stand-in runs): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom
 witness item instead of the proof.
 
 ## 6. Withdrawal payouts (B5, T5)
@@ -273,8 +273,8 @@ limit (about 1,800 payouts if each comes from a different account; D-33).
 
 ## 7. Side systems
 
-What a side system provides and must follow is in [INTERFACE.md](INTERFACE.md). The bridge's tests use the toy in
-`bridge/runs/toy.py`; the account rollup (gsr-rollup) is the full example: a Merkle-sum account tree, signed
+What a side system provides and must follow is in [INTERFACE.md](INTERFACE.md). The bridge's tests use the example side system in
+`bridge/tests/example_side_system.py`; the account rollup (gsr-rollup) is a full one: a Merkle-sum account tree, signed
 transfers and withdrawals, a dust floor that keeps every balance withdrawable.
 
 ## 8. Data availability (B6, D1–D3)
@@ -307,7 +307,7 @@ Requirement: an archival node that serves witness data.
 | MIN_DEP | minimum deposit | 10,000 sat | 10,000 sat |
 | REQ_MIN | minimum bond of a request that can force a settlement | see REPORT §7 (request economics) | 5,000 sat |
 | DMAX, RMAX | deposits / requests per settlement | 32 / 32 | 32 / 32 |
-| REQ_LEN | request length (side system) | — | 72 (toy), 175 (rollup) |
+| REQ_LEN | request length (side system) | — | 72 (example), 175 (rollup) |
 
 ## 11. Changes after the reviews
 

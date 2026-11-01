@@ -3,7 +3,7 @@
 The bridge holds BTC in one head UTXO and moves it only through settlements that carry a proof. It does not know
 what the side system is: an account rollup, a note pool, anything whose state transition a RISC Zero guest can
 prove. This file is everything a side system must provide and follow. The byte layouts are in
-[SPEC.md](SPEC.md); `bridge/runs/toy.py` is a complete side system in 60 lines (balances, no transfers), used by
+[SPEC.md](SPEC.md); `bridge/tests/example_side_system.py` is a complete side system in 60 lines (balances, no transfers), used by
 the bridge's own tests.
 
 ## What the side system provides
@@ -58,7 +58,7 @@ deposit and request inputs (`dep_hash`, `req_hash` over their records, in input 
 6. **Publish enough DA.** The DA blob must let anyone rebuild the new state from chain data, because anyone who
    wants to settle without the operator has to prove from it.
 
-The bridge does not care what `beneficiary` means. The rollup and the toy credit the request bonds to it, which
+The bridge does not care what `beneficiary` means. The rollup and the example side system credit the request bonds to it, which
 pays whoever settles a request.
 
 ## What the bridge guarantees

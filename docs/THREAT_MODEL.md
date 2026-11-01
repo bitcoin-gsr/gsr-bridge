@@ -1,8 +1,8 @@
 # Threat model: GSR trustless bridge (workstream A)
 
 Status: final (after rounds 1, 2 and 2b). The round-1 adversarial review (`docs/reviews/round1/REVIEW_ROUND1.md`) found 3 high, 4 medium and
-4 low findings; all were fixed and each fix has a regression test (offline: `bridge/runs/test_offline.py`,
-live with standard policy: `bridge/runs/live_runs.py regtest`). Rows changed by the review are marked
+4 low findings; all were fixed and each fix has a regression test (offline: `bridge/tests/test_offline.py`,
+live with standard policy: gsr-rollup's `rollup/runs/live_runs.py regtest`). Rows changed by the review are marked
 **[R1: finding]**. The round-2 review (`docs/reviews/round2/REVIEW_ROUND2.md`) found one more high finding (bond
 theft through `freeze_request`, demonstrated) and two lows; all fixed and tested, marked **[R2: finding]**.
 A third review of the round-2 fixes (`docs/reviews/round2/REVIEW_ROUND2B.md`) found one medium (a sub-dust leaf traps
@@ -13,7 +13,7 @@ Every design choice in `SPEC.md` and `DECISIONS.md` cites the attack IDs below.
 
 On 2026-10-31 exits became proof-only (D-34): the freezes and the frozen pool are gone, and `settle_forced` lets
 anyone settle an old request. Rows about freezes, exits and splits were rewritten or marked moot; that change has
-not been reviewed. The bridge's suite is `bridge/runs/test_offline.py` (toy side system); the rollup's suites and
+not been reviewed. The bridge's suite is `bridge/tests/test_offline.py` (example side system); the rollup's suites and
 live runs are in gsr-rollup. References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record`
 (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup
 repository, which uses this one as a submodule.

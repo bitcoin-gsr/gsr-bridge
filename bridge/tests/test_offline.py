@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline check of the bridge with gsr-net's consensus code, on the toy side system (runs/toy.py).
+"""Offline check of the bridge with gsr-net's consensus code, on the example side system (example_side_system.py).
 
 Builds every transaction of a lifecycle in memory (no node), then validates each spend with the vector runner
 (GetTransactionVaropsBudget + VerifyScript, the same code consensus runs) and prints weight / varops. Also runs
@@ -12,9 +12,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bridge/
 import covenants  # noqa: E402
-import toy  # noqa: E402
+import example_side_system as side  # noqa: E402
 
-covenants.use_side_system(toy.REQ_LEN)
+covenants.use_side_system(side.REQ_LEN)
 import transactions  # noqa: E402
 from gsrlib import sha, measure_txs, HERE  # noqa: E402
 from transactions import Utxo, utxo_of  # noqa: E402
@@ -40,7 +40,7 @@ def wallets():
 
 
 def acct(n):
-    return covenants.key("toy " + n)[1]
+    return covenants.key("example " + n)[1]
 
 
 def recs(*utxos_items):
@@ -52,7 +52,7 @@ def main():
     A, B, C, OPB = acct("alice"), acct("bob"), acct("carol"), acct("beneficiary")
     bridge = transactions.Bridge(T_op=3, K=4)
     bal0 = {acct("creator"): 10_000}
-    g, gs = bridge.genesis(ws["creator"], toy.root(bal0), 10_000, toy.state_bytes(bal0), side=bal0)
+    g, gs = bridge.genesis(ws["creator"], side.root(bal0), 10_000, side.state_bytes(bal0), side=bal0)
     add("genesis (key path)", g, gs)
     head0 = bridge.head
 
@@ -60,7 +60,7 @@ def main():
     d1, d1s, dep1 = bridge.deposit_tx(ws["alice"], A, 200_000, R=5)
     d2, d2s, dep2 = bridge.deposit_tx(ws["bob"], B, 150_000, R=5)
     du1, du2 = utxo_of(d1, 0), utxo_of(d2, 0)
-    bal1, tr1, _ = toy.run(bridge.bid, bal0, 0, recs((du1, dep1), (du2, dep2)), [], OPB)
+    bal1, tr1, _ = side.run(bridge.bid, bal0, 0, recs((du1, dep1), (du2, dep2)), [], OPB)
     S1, S1s, adv1 = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110, side=bal1)
     add("S1 settle_op: 2 deposits", S1, S1s)
     S1l, S1ls, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110, side=bal1)
@@ -80,19 +80,19 @@ def main():
     for R, expect in ((covenants.R_FLOOR - 1, "VERIFY"), (covenants.R_FLOOR, "pass")):
         d, _, dep = bridge.deposit_tx(ws["carol"], C, 50_000, R=R)
         du = utxo_of(d, 0)
-        _, tr, _ = toy.run(bridge.bid, bal0, 0, recs((du, dep)), [], OPB)
+        _, tr, _ = side.run(bridge.bid, bal0, 0, recs((du, dep)), [], OPB)
         S, Ss, _ = bridge.settle_tx(tr, [du], [], ws["sponsor"], height=110)
         add(f"{'NEG' if expect != 'pass' else 'control:'} settlement collects a deposit with R = {R} "
             f"(R_FLOOR = {covenants.R_FLOOR})", S, Ss, expect)
     bridge.advance(S1, *adv1)
 
     # S2: after T_op without a settlement anyone settles; alice's request is honoured, mallory's rejected
-    rqa = toy.make_request(bridge.bid, A, 20_000)
-    rqm = toy.make_request(bridge.bid, acct("mallory"), 1_000_000)
+    rqa = side.make_request(bridge.bid, A, 20_000)
+    rqm = side.make_request(bridge.bid, acct("mallory"), 1_000_000)
     ra, ras = bridge.request_tx(ws["alice"], rqa, bond=1_000)
     rm, rms = bridge.request_tx(ws["mallory"], rqm, bond=1_000)
     rua, rum = utxo_of(ra, 0), utxo_of(rm, 0)
-    bal2, tr2, res2 = toy.run(bridge.bid, bal1, 1, [], recs((rua, rqa), (rum, rqm)), OPB)
+    bal2, tr2, res2 = side.run(bridge.bid, bal1, 1, [], recs((rua, rqa), (rum, rqm)), OPB)
     assert res2 == [True, False] and tr2.payouts == [(20_000, b"\x51\x20" + A)]
     S2, S2s, adv2 = bridge.settle_tx(tr2, [], [rua, rum], ws["mallory"], height=113, mode="any", side=bal2)
     add("S2 settle_any by a third party after T_op: 1 request honoured, 1 rejected", S2, S2s)
@@ -118,10 +118,10 @@ def main():
     # S3: the operator censors bob's request; K blocks later anyone settles it (proof-only exit)
     d3, _, dep3 = bridge.deposit_tx(ws["carol"], C, 100_000, R=5)
     du3 = utxo_of(d3, 0)
-    rqb = toy.make_request(bridge.bid, B, 150_000)
+    rqb = side.make_request(bridge.bid, B, 150_000)
     rb, _ = bridge.request_tx(ws["bob"], rqb, bond=covenants.REQ_MIN)
     rub = utxo_of(rb, 0)
-    bal3, tr3, res3 = toy.run(bridge.bid, bal2, 2, recs((du3, dep3)), recs((rub, rqb)), OPB)
+    bal3, tr3, res3 = side.run(bridge.bid, bal2, 2, recs((du3, dep3)), recs((rub, rqb)), OPB)
     assert res3 == [True]
     S3, S3s, adv3 = bridge.settle_tx(tr3, [du3], [rub], ws["mallory"], height=120, mode="forced", side=bal3)
     add("S3 settle_forced by a third party: bob's K-block-old request, plus a deposit (lineage through S2, S1)", S3, S3s)
@@ -129,13 +129,13 @@ def main():
     add("NEG settle_forced with a request younger than K", S3y, S3ys, "VERIFY")
     S3v, S3vs, _ = bridge.settle_tx(tr3, [du3], [rub], ws["mallory"], height=120, mode="forced", version=1)
     add("NEG settle_forced in a version-1 tx (BIP 68 not enforced; review H-1)", S3v, S3vs, "VERIFY")
-    rqs = toy.make_request(bridge.bid, B, 1_000)
+    rqs = side.make_request(bridge.bid, B, 1_000)
     rs, _ = bridge.request_tx(ws["mallory"], rqs, bond=covenants.REQ_MIN - 1)
     rus = utxo_of(rs, 0)
-    _, trs, _ = toy.run(bridge.bid, bal2, 2, [], recs((rus, rqs)), OPB)
+    _, trs, _ = side.run(bridge.bid, bal2, 2, [], recs((rus, rqs)), OPB)
     S3s_, S3ss, _ = bridge.settle_tx(trs, [], [rus], ws["mallory"], height=120, mode="forced")
     add("NEG settle_forced with a bond below REQ_MIN (review M-2)", S3s_, S3ss, "VERIFY")
-    _, tr0, _ = toy.run(bridge.bid, bal2, 2, recs((du3, dep3)), [], OPB)
+    _, tr0, _ = side.run(bridge.bid, bal2, 2, recs((du3, dep3)), [], OPB)
     S3n, S3ns, _ = bridge.settle_tx(tr0, [du3], [], ws["mallory"], height=120, mode="forced")
     S3n.vin[-1].nSequence = bridge.K       # an aged sponsor sits where the first request would be
     ws["mallory"].sign_input(S3n, S3ns, len(S3ns) - 1)
@@ -144,7 +144,7 @@ def main():
 
     # covenant copy: a fake head with the same config collects a real deposit (lineage)
     mal = {acct("mallory"): 1_000_000}
-    fake_state = covenants.head_state(bridge.bid, toy.root(mal), 0)
+    fake_state = covenants.head_state(bridge.bid, side.root(mal), 0)
     mcoin = ws["mallory"].take()
     fake_g = transactions.mk([(mcoin, 0xffffffff)], [(1_000_000, covenants.head_info(fake_state).scriptPubKey),
                                                       (0, ws["mallory"].spk)])
@@ -154,7 +154,7 @@ def main():
     fb.head = transactions.Head(fake_state, utxo_of(fake_g, 0), fake_g, None, b"", 0, 0)
     d4, _, dep4 = bridge.deposit_tx(ws["carol"], C, 100_000, R=5)
     du4 = utxo_of(d4, 0)
-    _, trf, _ = toy.run(fb.bid, mal, 0, recs((du4, dep4)), [], OPB)
+    _, trf, _ = side.run(fb.bid, mal, 0, recs((du4, dep4)), [], OPB)
     S4, S4s, _ = fb.settle_tx(trf, [du4], [], ws["mallory"], height=200, mode="any")
     add("NEG covenant copy collects a real deposit (lineage)", S4, S4s, "EQUALVERIFY")
 
@@ -163,15 +163,15 @@ def main():
     add("deposit refund after R", RD, RDs)
     RDe, RDes = bridge.refund_tx(du4, dep4, ws["carol"], R=4)
     add("NEG deposit refund before R", RDe, RDes, "UNSATISFIED_LOCKTIME")
-    sk_c = covenants.key("toy carol")[0]
-    rqc = toy.make_request(bridge.bid, C, 5_000)
+    sk_c = covenants.key("example carol")[0]
+    rqc = side.make_request(bridge.bid, C, 5_000)
     rc, _ = bridge.request_tx(ws["carol"], rqc, bond=covenants.REQ_MIN)
     ruc = utxo_of(rc, 0)
     RF, RFs = bridge.req_refund_tx(ruc, rqc, sk_c, bytes(ws["carol"].spk))
     add("request bond refund after 2K blocks", RF, RFs)
     RFe, RFes = bridge.req_refund_tx(ruc, rqc, sk_c, bytes(ws["carol"].spk), age=2 * bridge.K - 1)
     add("NEG request bond refund before 2K blocks", RFe, RFes, "UNSATISFIED_LOCKTIME")
-    RFm, RFms = bridge.req_refund_tx(ruc, rqc, covenants.key("toy mallory")[0], bytes(ws["mallory"].spk))
+    RFm, RFms = bridge.req_refund_tx(ruc, rqc, covenants.key("example mallory")[0], bytes(ws["mallory"].spk))
     add("NEG request bond refund signed by someone else", RFm, RFms, "SCHNORR_SIG")
 
     res = measure_txs([(tx, sp) for _, tx, sp, _ in cases])
@@ -188,7 +188,7 @@ def main():
                      "varops": r.get("varops"), "budget": r.get("budget"), "n_in": len(tx.vin), "n_out": len(tx.vout)})
         print(f"{'ok' if ok else 'XX'} {label[:80]:80} {got:22} {tx.get_weight():7} WU "
               f"{str(r.get('varops')):>11} / {r.get('budget')}")
-    out = {"side_system": "toy (runs/toy.py)", "req_len": covenants.REQ_LEN, "leaf_sizes": covenants.leaf_sizes(),
+    out = {"side_system": "example (tests/example_side_system.py)", "req_len": covenants.REQ_LEN, "leaf_sizes": covenants.leaf_sizes(),
            "cases": rows, "all_ok": ok_all}
     (HERE.parent / "measurements").mkdir(exist_ok=True)
     (HERE.parent / "measurements/offline_bridge.json").write_text(json.dumps(out, indent=1) + "\n")

@@ -19,15 +19,15 @@ builds the leaves for one; `verifier.py` makes `vscript` from a guest's image ID
 | `transactions.py` | Transaction builders and the `Bridge` object that tracks the head; the deposit record, `Transition` (T_rest, pi) and the stand-in prover |
 | `verifier.py` | The RISC Zero verifier for a guest image (`real_verifier`), bound to `pi` (SPEC §5): Ekrem's generator, then `gsr anchor` and `gsr compress` |
 
-| Runs (`runs/`) | What it does |
+| Tests (`tests/`) | What it does |
 |---|---|
-| `toy.py` | A toy side system: balances, deposits and forced withdrawals, no transfers (`REQ_LEN = 72`) |
-| `test_offline.py` | The bridge on the toy: 23 consensus cases (lifecycle, all three settle leaves, attacks, review regressions, refunds) → `measurements/offline_bridge.json` |
+| `example_side_system.py` | An example side system: balances, deposits and forced withdrawals, no transfers (`REQ_LEN = 72`) |
+| `test_offline.py` | The bridge on the example side system: 23 consensus cases (lifecycle, all three settle leaves, attacks, review regressions, refunds) → `measurements/offline_bridge.json` |
 
 The measurements of Ekrem's ported verifiers for VERIFIER_SIZE.md are in `../verifier_size/`, outside the bridge.
 
 `transactions.prove()` and the settle leaves `covenants.use_side_system` builds without a verifier are a stand-in: an
 oracle signature over `pi`, checked inside the settlement (SPEC §5, D-14). Its keys are derived from public strings,
-so it trusts anyone with this code. `runs/test_offline.py` uses it. With `vscript = verifier.real_verifier(image_id)`
+so it trusts anyone with this code. `tests/test_offline.py` uses it. With `vscript = verifier.real_verifier(image_id)`
 the leaves carry the real RISC Zero verifier; gsr-rollup's `regtest_one_batch.py` settles that way with a real
 receipt.

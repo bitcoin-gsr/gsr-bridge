@@ -1,5 +1,5 @@
 {
- "side_system": "toy (runs/toy.py)",
+ "side_system": "example (tests/example_side_system.py)",
  "req_len": 72,
  "leaf_sizes": {
   "settle_op": 1673,

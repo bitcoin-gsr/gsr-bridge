@@ -1,4 +1,4 @@
-"""A toy side system for the bridge's own tests (docs/INTERFACE.md): balances keyed by 32-byte accounts, no
+"""An example side system for the bridge's own tests (docs/INTERFACE.md): balances keyed by 32-byte accounts, no
 transfers.
 
 - State: `(account ‖ balance u64)*`, sorted, no zero balances. `root = H(state)`; the DA blob is the whole state.

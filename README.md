@@ -24,12 +24,12 @@ their owners.
 | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Attack matrix (T-, D-, M-, L-, G- IDs) |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Design decisions and rejected alternatives; D-34 is proof-only exits |
 | [docs/VERIFIER_SIZE.md](docs/VERIFIER_SIZE.md) | Verifier size and varops: measured, estimated, cited |
-| [bridge/](bridge/README.md) | The implementation: covenant scripts, transactions, the verifier, a toy side system and its tests |
+| [bridge/](bridge/README.md) | The implementation: covenant scripts, transactions, the verifier, an example side system and the tests |
 | [verifier_size/](verifier_size/README.md) | Not part of the bridge: Ekrem's STARK verifiers (RISC Zero, Stwo) ported to gsr-net Script and measured alone in a leaf, for VERIFIER_SIZE.md |
 | `measurements/` | JSON results cited in the docs |
 
 **Side systems.** The account rollup, with its RISC Zero guest, live runs, real-proof run and a web wallet, is the
-gsr-rollup repository, which uses this one as a submodule. The bridge's own tests run on `bridge/runs/toy.py`.
+gsr-rollup repository, which uses this one as a submodule. The bridge's own tests run on `bridge/tests/example_side_system.py`.
 
 **History.** Until 2026-10-31 this repository held the bridge and the rollup together, and a stopped bridge froze
 so that users left with Script-only Merkle exits. That design, its research report, the adversarial reviews and
@@ -49,7 +49,7 @@ Requirements, all used read-only: the gsr and gsr-net builds under `core/gsr/`; 
 gsr-stark-verifier (`risc0-succinct/tools`), `projects/risc0-stock` and gsr-tooling.
 
 ```sh
-python3 bridge/runs/test_offline.py        # the bridge on the toy side system: 23 consensus cases, no node
+python3 bridge/tests/test_offline.py       # the bridge on the example side system: 23 consensus cases, no node
 python3 bridge/covenants.py 72             # leaf sizes for REQ_LEN = 72
 ```
 

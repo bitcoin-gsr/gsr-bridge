@@ -274,7 +274,7 @@ config loses `T_freeze` and `D` (145 → 140 B); `REQ_LEN` becomes a parameter o
 (`covenants.use_side_system`), and the request record fixes only `bridge_id ‖ refund_pk`.
 Why: the frozen pool was the one place where Script read the side system's state (an account tree, its depth,
 its leaf format). Without it the bridge checks a proof and value arithmetic only, so any side system with a RISC
-Zero guest settles through the same leaves (`docs/INTERFACE.md`; the bridge's suite runs on a toy side system).
+Zero guest settles through the same leaves (`docs/INTERFACE.md`; the bridge's suite runs on an example side system).
 It also removes six leaves' worth of review surface (D-6, D-13, D-19, D-24, D-25, D-29, D-32) and the
 all-or-nothing freeze: one censored user no longer halts everyone (L2); their request is simply settled.
 Lost: exiting without the operator now needs a prover and the chain's data. A forced settlement costs one
