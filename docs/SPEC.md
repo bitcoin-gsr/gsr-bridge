@@ -361,7 +361,10 @@ transitions are proven together: the second spends the first's head and its own 
 Costs with the stand-in (`measurements/offline_bridge.json`): V is 1,213 WU for one claim plus ≈ 323 WU per further
 claim (11,225 WU for 32), before the aggregation verifier; a shared settlement is 1,361 WU heavier than the same
 settlement with the stand-in proof when V has five outputs, plus 43 WU per further output of V. With a real
-verifier, its weight is paid once per V instead of once per settlement; gsr-rollup measures it.
+verifier, its weight is paid once per V instead of once per settlement. gsr-rollup's run with real proofs (branch
+`scale`, `rollup/zkproof/regtest_shared.py`; stock RISC Zero v3.0.6 and gsr-stark-verifier's verifier, as on `main`)
+mined one V of 282,728 WU for two bridges' settlements of 6,739 and 5,845 WU; the first, with its own verifier,
+weighs 286,805 WU. At 32 claims per V the same settlement costs about 17,168 WU, its share of V included (derived).
 
 ## 6. Withdrawal payouts (B5, T5)
 
