@@ -259,6 +259,11 @@ class Demo:
         self.mine(1)
         self.outs.append({"kind": "deposit", "label": "Deposit · Alice", "txid": dtx.txid_hex, "vout": 0,
                           "value": DEPOSIT, "note": f"refund after {DEP_R} blocks"})
+        # the Operator credits the confirmed deposit in its next batch: Alice's account exists off-chain from now on
+        batch = ledger.Batch(beneficiary=self.l2["operator"][1])
+        batch.deposits.append((dep_utxo.outpoint36, dep_utxo.value, dep))
+        self.pending, _ = ledger.run_program(br.bid, br.head.tree, br.head.utxo.value, br.head.seq, batch)
+        ia = self.pending.by_pk[a_pk]
         self.step("deposit", f"Alice deposits {DEPOSIT:,} sats", [
             ["Alice deposits two hundred thousand sats from her L1 wallet.", ["in0"]],
             ["The deposit does not touch the head. It creates its own covenant output, which waits next to the "
@@ -267,23 +272,22 @@ class Demo:
              f"and a refund delay of {DEP_R} blocks.", ["out0", "tech"]],
             ["Its collect leaf can only be spent by a settlement that also spends this bridge's head. If no "
              f"settlement comes, Alice takes her coins back through the refund leaf, after {DEP_R} blocks.", ["out0"]],
-            ["One block later the deposit is confirmed. But Alice has no account yet: the tree on L1 still holds "
-             "only the Operator.", ["tree"]],
+            ["One block later the deposit is confirmed. The Operator credits it to Alice in its next batch, so "
+             "off-chain she now has an account with two hundred thousand sats, and can spend them right away.",
+             ["pending", "p-alice"]],
+            ["On L1 nothing has changed yet: the tree there still holds only the Operator, until that batch is "
+             "settled.", ["tree"]],
         ], [
             f"deposit record ({len(dep)} B) = bid ‖ recipient L2 key ‖ refund key ‖ R = {DEP_R}",
             "deposit output: P2TR, internal key tweaked by H(record)",
             f"leaf collect ({leaf_size(dinfo, 'collect'):,} B): only beside this bridge's head, in a settlement",
             f"leaf refund ({leaf_size(dinfo, 'refund'):,} B): Alice's signature, CSV {DEP_R} blocks",
+            f"next batch: the deposit credits leaf {ia}, Alice (off-chain until settled)",
         ], tx=drec)
 
         # 4 ------------------------------------------------------------ off-chain transfer
         a_sk = self.l2["alice"][0]
-        batch = ledger.Batch(beneficiary=self.l2["operator"][1])
-        batch.deposits.append((dep_utxo.outpoint36, dep_utxo.value, dep))
-        t = br.head.tree.copy()
-        ledger.credit(t, a_pk, DEPOSIT)
-        ia = t.by_pk[a_pk]
-        _, bal, nonce = t.leaves[ia]
+        _, bal, nonce = self.pending.leaves[ia]
         msg = ledger.transfer_msg(br.bid, ia, bob_pk, PAY, nonce)
         sig = sign_schnorr(a_sk, msg, aux=bytes(32))
         batch.transfers.append((ia, bob_pk, PAY, nonce, sig))
@@ -296,8 +300,7 @@ class Demo:
              "She hands it to the Operator, who puts it in the next batch.", ["msg"]],
             [f"Bob's key is not in the tree. The transfer itself creates his account, leaf {ib}. So Bob joins the "
              "bridge without ever owning an L1 coin.", ["pending", "p-bob"]],
-            ["Alice's deposit is credited first, in the same batch, so she can spend it before it is settled.",
-             ["pending"]],
+            ["The batch now holds Alice's deposit and, after it, her transfer, which spends from it.", ["pending"]],
             ["Until the Operator settles, this is only a promise. The head on L1 still commits to the old root.",
              ["tree", "l1"]],
         ], [
