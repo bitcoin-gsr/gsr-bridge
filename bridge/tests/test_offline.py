@@ -16,7 +16,7 @@ import example_side_system as side  # noqa: E402
 
 covenants.use_side_system(side.REQ_LEN)
 import transactions  # noqa: E402
-from gsrlib import CScript, CTxOut, OP_1, OP_DROP, leaf_witness, sha, measure_txs, state_node, taproot_construct, LEAF_VERSION_0XC2  # noqa: E402
+from gsrlib import CScript, CTxOut, OP_1, OP_DROP, leaf_witness, sha, sign_schnorr, measure_txs, state_node, taproot_construct, LEAF_VERSION_0XC2  # noqa: E402
 from transactions import Utxo, utxo_of  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -36,7 +36,7 @@ def wallets():
     ws = {}
     for n in ("creator", "alice", "bob", "carol", "sponsor", "mallory"):
         ws[n] = transactions.Wallet("L1 " + n)
-        for k in range(30):
+        for k in range(40):
             fake_coin(ws[n], 2_000_000, f"{n}-{k}")
     return ws
 
@@ -50,7 +50,7 @@ def recs(*utxos_items):
 
 
 def low_root_instance(which, gen, operator_pk, root0):
-    """An Instance in which the root of tree `which` (0 head, 1 deposit, 2 request) has its top bit clear, and in
+    """An Instance in which the root of tree `which` (0 head, 1 deposit, 2 request, 3 certificate) has its top bit clear, and in
     which the genesis head and the next one for side root root0 can still be built (their state nodes sort below
     the head tree's root), so the first settlement fails by the settle leaf's check and nothing else."""
     honest = covenants.sorted_above_nodes
@@ -68,8 +68,8 @@ def low_root_instance(which, gen, operator_pk, root0):
             inst = covenants.Instance(gen, operator_pk, 3, 4)
         finally:
             covenants.sorted_above_nodes = honest
-        roots = (inst.head_root, inst.dep_root, inst.req_root)
-        assert [bool(r[0] & 0x80) for r in roots] == [k != which for k in range(3)]
+        roots = (inst.head_root, inst.dep_root, inst.req_root, inst.cert_root)
+        assert [bool(r[0] & 0x80) for r in roots] == [k != which for k in range(4)]
         if all(state_node(covenants.TAG_HEAD, sha(covenants.head_state(inst.bid, root0, seq))) < inst.head_root
                for seq in (0, 1)):
             return inst
@@ -184,7 +184,7 @@ def main():
     add("NEG first settlement of a genesis whose head has another internal key", S, Ss, "EQUALVERIFY")
     # an instance in which the root of one tree has its top bit clear fails at the first settlement, whichever tree it
     # is, before a state node can sort above that root and lock the output it is in
-    for k, tree in enumerate(("head", "deposit", "request")):
+    for k, tree in enumerate(("head", "deposit", "request", "certificate")):
         lb = transactions.Bridge(T_op=3, K=4)
         lcoin = ws["creator"].take()
         lb.inst = low_root_instance(k, lcoin.outpoint36, lb.op_pk, side.root(bal0))
@@ -255,6 +255,94 @@ def main():
     ws["mallory"].sign_input(S3n, S3ns, len(S3ns) - 1)
     add("NEG settle_forced without a request (aged sponsor at the first request index)", S3n, S3ns, "VERIFY")
     bridge.advance(S3, *adv3)
+
+    # Shared verifier (SPEC §5.1): one V certifies the claims of two bridges, two of them consecutive settlements of
+    # one bridge, and pays each a certificate; each settlement spends its certificate instead of carrying a proof
+    other = transactions.Bridge(T_op=3, K=4, operator_label="operator 2")
+    obal0 = {acct("creator"): 20_000}
+    og, ogs = other.genesis(ws["creator"], side.root(obal0), 20_000, side.state_bytes(obal0), side=obal0)
+    add("second bridge: genesis", og, ogs)
+    d7, _, dep7 = bridge.deposit_tx(ws["alice"], A, 60_000, R=R)
+    du7 = utxo_of(d7, 0)
+    bal4, trA, _ = side.run(bridge.bid, bal3, 3, recs((du7, dep7)), [], OPB)
+    d6, _, dep6 = other.deposit_tx(ws["bob"], B, 70_000, R=R)
+    du6 = utxo_of(d6, 0)
+    obal1, trB1, _ = side.run(other.bid, obal0, 0, recs((du6, dep6)), [], OPB)
+    rqo = side.make_request(other.bid, B, 30_000)
+    ro, _ = other.request_tx(ws["bob"], rqo, bond=covenants.REQ_MIN)
+    ruo = utxo_of(ro, 0)
+    obal2, trB2, reso = side.run(other.bid, obal1, 1, [], recs((ruo, rqo)), OPB)
+    assert reso == [True]
+    prover = transactions.Prover()
+    Gv, Gvs = prover.funding_tx(ws["sponsor"], 50_000)
+    add("prover funds a VSPK (G_v)", Gv, Gvs)
+    CR, CRo = bridge.inst.cert_root, other.inst.cert_root    # each bridge has its own certificate root
+    foreign = (sha(b"a claim of another bridge"), sha(b"its certificate root"))
+    claims = [(bridge.claim(trA), CR), (other.claim(trB1), CRo), (other.claim(trB2), CRo), foreign]
+    V, Vs = prover.verifier_tx(Gv, claims, ws["sponsor"].spk)
+    add("V (verify4): 4 claims of 3 bridges, 4 certificates", V, Vs)
+    cert = lambda vout: (V, Gv, vout, prover.pk)  # noqa: E731
+    for m in (1, 32):
+        Vk, Vks = prover.verifier_tx(Gv, [(sha(b"claim %d" % j), CR) for j in range(m)], ws["sponsor"].spk)
+        add(f"V (verify{m}): {m} certificate{'s' if m > 1 else ''}", Vk, Vks)
+    Vb, Vbs = prover.verifier_tx(Gv, claims, ws["sponsor"].spk, proof=[transactions.prove(sha(b"another journal"))])
+    add("NEG V with the proof of another journal", Vb, Vbs, "SCHNORR_SIG")
+    vinfo = covenants.v_info(prover.pk)
+
+    def resign_v(tx, spent, sk):
+        tx.wit.vtxinwit[0].scriptWitness.stack[1] = sign_schnorr(
+            sk, transactions.script_sighash(tx, spent, 0, vinfo, "verify4"), aux=bytes(32))
+    Vm, Vms = prover.verifier_tx(Gv, claims, ws["mallory"].spk)
+    resign_v(Vm, Vms, covenants.key("mallory")[0])
+    add("NEG V signed by someone other than the prover", Vm, Vms, "SCHNORR_SIG")
+    Vv, Vvs = prover.verifier_tx(Gv, claims, ws["sponsor"].spk)
+    Vv.vout[0].nValue += 1
+    Vv.vout[-1].nValue -= 1
+    resign_v(Vv, Vvs, prover.sk)
+    add("NEG V pays a certificate other than CERT_VALUE", Vv, Vvs, "NUMEQUALVERIFY")
+
+    SA, SAs, advA = bridge.settle_tx(trA, [du7], [], ws["mallory"], height=125, mode="any", side=bal4, cert=cert(0))
+    add("SA settle_any_shared: a deposit, with V's certificate instead of a proof", SA, SAs)
+    SAo, SAos, _ = bridge.settle_tx(trA, [du7], [], ws["mallory"], height=125, mode="any")
+    add("control: SA's transition with its own (stand-in) proof, settle_any", SAo, SAos)
+    SAx, SAxs, _ = bridge.settle_tx(trA, [du7], [], ws["sponsor"], height=125, cert=cert(1))
+    add("NEG shared settlement with another settlement's certificate", SAx, SAxs, "EQUALVERIFY")
+    # a forged certificate: mallory pays the certificate output herself, from a coin that is no VSPK
+    mc = ws["mallory"].take()
+    Gm = transactions.mk([(mc, 0xffffffff)], [(40_000, ws["mallory"].spk), (0, ws["mallory"].spk)])
+    transactions.finalize(Gm, [mc.txout()], ws["mallory"], 0, 1.0, lambda t: None)
+    F = transactions.mk([(utxo_of(Gm, 0), 0xffffffff)],
+                        [(covenants.CERT_VALUE, bridge.inst.cert_spk(bridge.claim(trA))), (0, ws["mallory"].spk)])
+    transactions.finalize(F, [utxo_of(Gm, 0).txout()], ws["mallory"], 0, 1.0, lambda t: None)
+    SAf, SAfs, _ = bridge.settle_tx(trA, [du7], [], ws["mallory"], height=125, cert=(F, Gm, 0, ws["mallory"].pk))
+    add("NEG forged certificate (paid by a transaction that spends no VSPK)", SAf, SAfs, "EQUALVERIFY")
+    # the prover puts an unproven claim's certificate on V's change, which V's leaf does not check
+    trA2 = dataclasses.replace(trA, beneficiary=acct("mallory"))
+    V2, _ = prover.verifier_tx(Gv, [foreign], bridge.inst.cert_spk(bridge.claim(trA2)))
+    SAc, SAcs, _ = bridge.settle_tx(trA2, [du7], [], ws["mallory"], height=125, cert=(V2, Gv, 1, prover.pk))
+    add("NEG shared settlement with a certificate on V's change (an unproven claim)", SAc, SAcs, "VERIFY")
+    # nobody can burn a certificate: it is spent only beside a head at input 0
+    mc2, mc3, hA = ws["mallory"].take(), ws["mallory"].take(), bridge.claim(trA)
+    Bc = transactions.mk([(mc2, 0xffffffff), (utxo_of(V, 0), 0xffffffff), (mc3, 0xffffffff)], [(0, ws["mallory"].spk)])
+    Bcs = [mc2.txout(), utxo_of(V, 0).txout(), mc3.txout()]
+
+    def bwit(t):
+        t.wit.vtxinwit[1].scriptWitness.stack = transactions.leaf_witness(bridge.inst.cert_info(hA), "with_head",
+                                                                         bridge.head.state, hA)
+        ws["mallory"].sign_input(t, Bcs, 0)
+    transactions.finalize(Bc, Bcs, ws["mallory"], 2, 1.0, bwit)
+    add("NEG certificate spent without its settlement (no head at input 0)", Bc, Bcs, "EQUALVERIFY")
+    bridge.advance(SA, *advA)
+    SB1, SB1s, advB1 = other.settle_tx(trB1, [du6], [], ws["sponsor"], height=125, side=obal1, cert=cert(1))
+    add("SB1 settle_op_shared: the second bridge, same V", SB1, SB1s)
+    other.advance(SB1, *advB1)
+    SB2, SB2s, advB2 = other.settle_tx(trB2, [], [ruo], ws["mallory"], height=129, mode="forced", side=obal2,
+                                       cert=cert(2))
+    add("SB2 settle_forced_shared: the next settlement of that bridge, same V", SB2, SB2s)
+    other.advance(SB2, *advB2)
+    _, trB3, _ = side.run(other.bid, obal2, 2, [], [], OPB)
+    SB3, SB3s, _ = other.settle_tx(trB3, [], [], ws["sponsor"], height=130)
+    add("SB3 settle_op after two shared settlements (grandparent SB1 spent a certificate)", SB3, SB3s)
 
     # D-35: S must parse as the grandparent of a later settlement (§4.3): at most PMAX payouts, and a sponsor with an
     # empty scriptSig. Crafted transitions (the stand-in signs any pi) exercise the leaves, not a side system.

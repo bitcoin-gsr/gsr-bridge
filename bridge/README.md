@@ -15,12 +15,12 @@ sets one, and `covenants.Instance` builds one bridge's leaves around the side sy
 | Module | What it does |
 |---|---|
 | `covenants.py` | All covenant leaves (SPEC §4–§6) and spk/taptree helpers. `python3 covenants.py [REQ_LEN]` prints leaf sizes |
-| `transactions.py` | Transaction builders and the `Bridge` object that tracks the head; the deposit record, `Transition` (T_rest, pi) and the stand-in prover |
+| `transactions.py` | Transaction builders, the `Bridge` object that tracks the head and the shared `Prover` (V); the deposit record, `Transition` (T_rest, pi) and the stand-in prover |
 
 | Tests (`tests/`) | What it does |
 |---|---|
 | `example_side_system.py` | An example side system: balances, deposits and forced withdrawals, no transfers (`REQ_LEN = 104`) |
-| `test_offline.py` | The bridge on the example side system: 50 consensus cases (lifecycle, all three settle leaves, attacks, review regressions, refunds) → `measurements/offline_bridge.json` |
+| `test_offline.py` | The bridge on the example side system: 68 consensus cases (lifecycle, all six settle leaves, the shared verifier transaction V, attacks, review regressions, refunds) → `measurements/offline_bridge.json` |
 
 `transactions.prove()` and the settle leaves built without a verifier are a stand-in: an
 oracle signature over `pi`, checked inside the settlement (SPEC §5, D-14). Its keys are derived from public strings,

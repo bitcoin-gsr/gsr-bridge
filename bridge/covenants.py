@@ -10,9 +10,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the repository root, which holds gsrlib/
 from gsrlib import *  # noqa: E402,F401,F403
 from gsrlib.fragments import (  # noqa: E402
-    S_CUR_AMT, S_CUR_PREVIDX, S_CUR_PREVTXID, S_IN_AMT, S_IN_OUTPOINT, S_IN_SCRIPTSIG, S_IN_SEQ, S_IN_SPK, S_NIN, S_NOUT, S_OUT_AMT,
-    S_OUT_SPK, S_OUT_TOTAL, S_OUTS_RANGE, S_CUR_SPK, S_VER, Ctx, M_FORM, M_LE, check_count,
-    check_index, eqv, ge_verify, numeq, optx, own_node_check, size_eq, substr)
+    S_CUR_AMT, S_CUR_PREVIDX, S_CUR_PREVTXID, S_IN_AMT, S_IN_OUTPOINT, S_IN_SCRIPTSIG, S_IN_SEQ, S_IN_SPK, S_IN_TXID,
+    S_IN_VOUT, S_NIN, S_NOUT, S_OUT_AMT, S_OUT_SPK, S_OUT_TOTAL, S_OUTS_RANGE, S_CUR_SPK, S_VER, Ctx, M_FORM, M_LE,
+    check_count, check_index, eqv, ge_verify, numeq, optx, own_node_check, size_eq, substr)
 from gsrlib.script_builder import Macro, ScriptBuilder, split_decls  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -31,26 +31,29 @@ def key(label):
     return s, compute_xonly_pubkey(s)[0]
 
 
-TAG_HEAD, TAG_DEP, TAG_REQ = (tag(n) for n in ("head", "deposit", "request"))
+TAG_HEAD, TAG_DEP, TAG_REQ, TAG_CERT, TAG_VER = (tag(n) for n in ("head", "deposit", "request", "cert", "verifier"))
 ORACLE_SK, ORACLE_PK = key("proof-oracle (stand-in for the STARK verifier)")
 MIN_DEP = 10_000
 REQ_MIN = 5_000          # minimum bond of a request that can force a settlement (review M-2)
 DMAX = 32                # deposits per settlement handled by the (macro) loop
 RMAX = 32                # requests per settlement
 PMAX = 250               # payouts per settlement: S must parse as a later grandparent, whose output count is one byte (D-35)
+CERT_VALUE = 330         # a certificate of the shared verifier transaction V (SPEC §5.1)
 NIN_MAX_LOG2 = 7         # grandparent parse supports up to 2^7 = 128 inputs
 MAX_CHANGE_SPK = 34      # the sponsor's change: P carries it into the next two settlements' witnesses
 MASK_UNIT = b"\xff" * 36 + b"\x00" + b"\xff" * 4
 
-CONFIG_LEN = 64          # DEP_ROOT || REQ_ROOT (D-4)
+CONFIG_LEN = 96          # DEP_ROOT || REQ_ROOT || CERT_ROOT (D-4)
 STATE_LEN = 68           # bid || root || seq (review H-2: no absolute timer in the state)
 DEP_LEN = 100
 REQ_PREFIX = 64          # bid || refund_h; the side system defines the rest of the request record
 REQ_LEN = None           # the side system's request length, set by use_side_system()
+PROGRAM_ID = None        # the side system's program as the shared verifier's claims name it, set by use_side_system()
 
 # Offsets in config
 C_DEPROOT = (0, 32)
 C_REQROOT = (32, 32)
+C_CERTROOT = (64, 32)
 
 
 def head_input0_check(b, cx, hstate_name, head_root):
@@ -65,6 +68,48 @@ def head_input0_check(b, cx, hstate_name, head_root):
 
 # ---------------------------------------------------------------------------
 # Head
+def tx_pieces(b, pieces, out):
+    """SPEC §4.3 step 4: a transaction given in pieces (names of its first 5 bytes, inputs, output count, output 0
+    and the rest) whose inputs all have an empty scriptSig, with a one-byte output count and a P2TR output 0. Works
+    on copies; leaves the transaction, the pieces concatenated, as out."""
+    h5, ins, nout, out0, rest = pieces
+    b.pick(h5, as_="_g").pick(ins, as_="_x").op(OP_CAT, 2, ["_g"]).pick(nout, as_="_x").op(OP_CAT, 2, ["_g"])
+    b.pick(out0, as_="_x").op(OP_CAT, 2, ["_g"]).pick(rest, as_="_x").op(OP_CAT, 2, [out])
+    # version and input count; every input has an empty scriptSig (the mask keeps all but the scriptSig byte)
+    size_eq(b, h5, 5)
+    substr(b, h5, 4, 1, "_nin")
+    b.pick("_nin", as_="_n'").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
+    b.pick(ins, as_="_x").op(OP_SIZE, 1, ["_x", "_sz"]).drop("_x")
+    b.pick("_nin", as_="_n'").push(41, "_41").op(OP_MUL, 2, ["_want"]).op(OP_NUMEQUALVERIFY, 2)
+    b.push(MASK_UNIT, "_m")
+    for _ in range(NIN_MAX_LOG2):
+        b.op(OP_DUP, 1, ["_m", "_m2"]).op(OP_CAT, 2, ["_m"])
+    b.top("_nin").push(41, "_41").op(OP_MUL, 2, ["_ml"])
+    b.top("_m", "_ml").op(OP_LEFT, 2, ["_mask"])
+    b.pick(ins, as_="_x").op(OP_AND, 2, ["_and"])
+    b.pick(ins, as_="_x")
+    eqv(b, "_and", "_x")
+    # one-byte output count; output 0 is a P2TR
+    size_eq(b, nout, 1)
+    b.pick(nout, as_="_x").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
+    size_eq(b, out0, 43)
+    substr(b, out0, 8, 3, "_pfx")
+    b.push(bytes.fromhex("225120"), "_w")
+    eqv(b, "_pfx", "_w")
+    return out
+
+
+def parse_grandparent(b, cx, pieces, prefix, want):
+    """tx_pieces, and output 0's scriptPubKey is want(b) (which pushes prefix + "want"). Returns the name of the
+    txid it leaves on the stack."""
+    tx = tx_pieces(b, pieces, prefix + "X")
+    substr(b, pieces[3], 9, 34, prefix + "spk")
+    want(b)
+    eqv(b, prefix + "spk", prefix + "want")
+    b.top(tx).op(OP_HASH256, 1, [prefix + "txid"])
+    return prefix + "txid"
+
+
 def lineage(b, cx, names):
     """SPEC §4.3. names: P, g5, gi, gn, go, gr, gstate, gen (36 B), bid, hroot. Consumes the lineage items.
     The pieces g5 ‖ gi ‖ gn ‖ go ‖ gr are the grandparent G or, when P is the genesis transaction, P itself. Both
@@ -79,29 +124,7 @@ def lineage(b, cx, names):
     substr(b, P, 4, 1, "_pn")
     b.top("_pn").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
     substr(b, P, 5, 36, "pprev")
-    b.pick(g5, as_="_g").pick(gi, as_="_x").op(OP_CAT, 2, ["_g"]).pick(gn, as_="_x").op(OP_CAT, 2, ["_g"])
-    b.pick(go, as_="_x").op(OP_CAT, 2, ["_g"]).pick(gr, as_="_x").op(OP_CAT, 2, ["X"])
-    # version and input count; every input has an empty scriptSig (the mask keeps all but the scriptSig byte)
-    size_eq(b, g5, 5)
-    substr(b, g5, 4, 1, "_nin")
-    b.pick("_nin", as_="_n'").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
-    b.pick(gi, as_="_x").op(OP_SIZE, 1, ["_x", "_sz"]).drop("_x")
-    b.pick("_nin", as_="_n'").push(41, "_41").op(OP_MUL, 2, ["_want"]).op(OP_NUMEQUALVERIFY, 2)
-    b.push(MASK_UNIT, "_m")
-    for _ in range(NIN_MAX_LOG2):
-        b.op(OP_DUP, 1, ["_m", "_m2"]).op(OP_CAT, 2, ["_m"])
-    b.top("_nin").push(41, "_41").op(OP_MUL, 2, ["_ml"])
-    b.top("_m", "_ml").op(OP_LEFT, 2, ["_mask"])
-    b.pick(gi, as_="_x").op(OP_AND, 2, ["_and"])
-    b.pick(gi, as_="_x")
-    eqv(b, "_and", "_x")
-    # one-byte output count; output 0 is a P2TR
-    size_eq(b, gn, 1)
-    b.pick(gn, as_="_x").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
-    size_eq(b, go, 43)
-    substr(b, go, 8, 3, "_pfx")
-    b.push(bytes.fromhex("225120"), "_w")
-    eqv(b, "_pfx", "_w")
+    tx_pieces(b, (g5, gi, gn, go, gr), "X")
     b.pick("pprev", as_="_pp").pick(gen, as_="_gen").op(OP_EQUAL, 2, ["isbase"]).op(OP_NOT, 1, ["notbase"])
 
     def notbase(bb):
@@ -131,6 +154,36 @@ def lineage(b, cx, names):
         size_eq(bb, gstate, 0)
     b.if_("notbase", notbase, base)
     for n in ("X", "pprev", P, g5, gi, gn, go, gr, gstate):
+        b.drop(n)
+    return b
+
+
+V_ITEMS = ["V", "v5", "vi", "vn", "vo", "vr", "ppk"]
+
+
+def cert_auth(b, cx, cix):
+    """SPEC §5.1: the certificate at input cix was paid by a verifier transaction V whose only input spends output 0
+    of G_v, a VSPK (of any prover key ppk), and is not V's last output (the change, which V's leaf leaves free).
+    Witness items V_ITEMS: V (non-witness serialization), G_v's pieces and ppk. Consumes them and cix."""
+    b.pick("V", as_="_v").op(OP_HASH256, 1, ["_vtxid"])
+    optx(b, S_IN_TXID, "_ctx", operands=(cix,))
+    eqv(b, "_vtxid", "_ctx")
+    for off, ln, want in ((4, 1, b"\x01"), (37, 4, bytes(4)), (41, 1, b"\x00")):   # one input, G_v:0, no scriptSig
+        substr(b, "V", off, ln, "_f")
+        b.push(want, "_w")
+        eqv(b, "_f", "_w")
+    substr(b, "V", 46, 1, "_vnout")
+    optx(b, S_IN_VOUT, "_c", operands=(cix,))
+    b.top("_c").op(OP_1ADD, 1, ["_c1"]).top("_vnout").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
+
+    def want(bx):
+        size_eq(bx, "ppk", 32)
+        bx.push(TAG_VER, "_N").pick("ppk", as_="_pk").push(VERIFY_ROOT, "_R")
+        bx.call(M_FORM(cx), ["_N", "_pk", "_R"], ["vwant"])
+    t = parse_grandparent(b, cx, ("v5", "vi", "vn", "vo", "vr"), "v", want)
+    substr(b, "V", 5, 32, "_gvt")
+    eqv(b, t, "_gvt")
+    for n in (*V_ITEMS, cix):
         b.drop(n)
     return b
 
@@ -172,25 +225,30 @@ def old_request_check(b, idx, K):
 
 
 SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_hash", "new_root", *LINEAGE_ITEMS, "config", "state", "hroot"]
+SHARED_ITEMS = SETTLE_ITEMS[:6] + V_ITEMS + SETTLE_ITEMS[6:]
+MODES = ("op", "any", "forced")
 
 
-def build_settle(mode, inst, vscript=None, nonce=None):
+def build_settle(mode, inst, vscript=None, nonce=None, shared=False):
     """mode 'op': CSFS over pi with inst.operator_pk; 'any': anyone, after inst.T_op blocks without settlement;
     'forced': anyone, if the first request input is at least inst.K blocks old with a bond of at least REQ_MIN
     (proof-only exits, SPEC §4.6). The lineage starts at inst.gen.
     vscript: the side system's verifier (INTERFACE.md, the verifier slot). Its proof items sit below the settlement items, and it ends the leaf with pi's SHA-256 as its one extra item on
     top.
     None: stand-in, CSFS(osig, pi, ORACLE_PK) with osig as the bottom witness item.
-    nonce: pushed and dropped first (sorted_above_nodes)."""
+    nonce: pushed and dropped first (sorted_above_nodes).
+    shared: no verifier; the settlement spends a certificate of a shared verifier transaction V for its claim
+    H(PROGRAM_ID ‖ pi) at input nd + nr + 1, just before the sponsor (SPEC §5.1)."""
     cx = Ctx()
-    if vscript is not None:
+    if vscript is not None and not shared:
         bodies, vmain = split_decls(vscript)
         for k, body in enumerate(bodies):     # the verifier's macros come first, the settlement's follow
             mm = Macro(f"v{k}", body, 0, 0)
             mm.index = k
             cx.macros.append(mm)
     u64m, u32m = M_LE(cx, 8), M_LE(cx, 4)
-    start = (["osig"] if vscript is None else []) + (["opsig"] if mode == "op" else []) + SETTLE_ITEMS
+    start = (["osig"] if vscript is None and not shared else []) + (["opsig"] if mode == "op" else []) + \
+        (SHARED_ITEMS if shared else SETTLE_ITEMS)
     b = ScriptBuilder(start, cx.macros)
     use_nonce(b, nonce)
     head_prologue(b, cx)
@@ -207,13 +265,19 @@ def build_settle(mode, inst, vscript=None, nonce=None):
     b.top("rsz").push(REQ_LEN, "_L").op(OP_DIV, 2, ["nr"])
     b.pick("nd", as_="_a").push(DMAX, "_m").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
     b.pick("nr", as_="_a").push(RMAX, "_m").op(OP_LESSTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
-    b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).push(2, "_2").op(OP_ADD, 2, ["_want"])
+    b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).push(3 if shared else 2, "_2").op(OP_ADD, 2, ["_want"])
     check_count(b, S_NIN, "_want")
     # the sponsor (last input) has an empty scriptSig, so S parses as a later grandparent (§4.3, D-35)
-    b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).op(OP_1ADD, 1, ["_si"])
+    b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"])
+    if shared:
+        b.push(2, "_2").op(OP_ADD, 2, ["_si"])
+    else:
+        b.op(OP_1ADD, 1, ["_si"])
     b.push(S_IN_SCRIPTSIG, "_sel").op(OP_TX, 2, ["_ss"])
     size_eq(b, "_ss", 0)
     b.drop("_ss")
+    if shared:
+        b.pick("nd", as_="_a").pick("nr", as_="_b").op(OP_ADD, 2, ["_s"]).op(OP_1ADD, 1, ["cix"])
     if mode == "forced":
         # nr >= 1, so input nd + 1 is a request (the request loop checks its form); otherwise it would be the sponsor
         b.pick("nr", as_="_r")
@@ -225,7 +289,9 @@ def build_settle(mode, inst, vscript=None, nonce=None):
     # the roots of the three trees sort above every state node (SPEC §2): each has its top bit set. Without this an
     # instance whose roots do not would settle until a state node sorts above its root, and lock there
     b.pick("hroot", as_="_a").pick("deproot", as_="_b").op(OP_AND, 2, ["_a"])
-    b.pick("reqroot", as_="_b").op(OP_AND, 2, ["_a"]).push(1, "_1").op(OP_LEFT, 2, ["_a"])
+    b.pick("reqroot", as_="_b").op(OP_AND, 2, ["_a"])
+    substr(b, "config", C_CERTROOT[0], 32, "_b")
+    b.op(OP_AND, 2, ["_a"]).push(1, "_1").op(OP_LEFT, 2, ["_a"])
     b.push(b"\x80", "_m").op(OP_AND, 2, ["_a"]).push(b"\x80", "_m")
     eqv(b, "_a", "_m")
 
@@ -361,6 +427,17 @@ def build_settle(mode, inst, vscript=None, nonce=None):
         # T_op blocks since the head was created (relative, review H-2)
         b.push(inst.T_op, "top")
         b.op(OP_CHECKSEQUENCEVERIFY, 1, ["top"]).drop("top")
+    if shared:
+        # the certificate for H(PROGRAM_ID ‖ pi), paid by V (SPEC §5.1)
+        b.push(PROGRAM_ID, "_pid").top("pi").op(OP_CAT, 2, ["_c"]).op(OP_SHA256, 1, ["_h"])
+        b.push(TAG_CERT, "_N").top("_h")
+        substr(b, "config", C_CERTROOT[0], 32, "_R")
+        b.call(M_FORM(cx), ["_N", "_h", "_R"], ["_cspk"])
+        optx(b, S_IN_SPK, "_ispk", operands=("cix",))
+        eqv(b, "_cspk", "_ispk")
+        cert_auth(b, cx, "cix")
+        b.finish()
+        return b.script()
     # STARK_VERIFY: the proof's journal is pi
     if vscript is None:
         b.top("osig", "pi").push(ORACLE_PK, "_opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
@@ -372,6 +449,89 @@ def build_settle(mode, inst, vscript=None, nonce=None):
     b.finish(keep_true=False)
     b.opc(OP_FROMALTSTACK)
     b.raw(vmain)                              # leaves exactly 01
+    return b.script()
+
+
+# ---------------------------------------------------------------------------
+# Shared verifier transaction V (SPEC §5.1). One aggregation proof certifies the claims h_j = H(program_id_j ‖ pi_j)
+# of several settlements, of any bridges and side systems; V pays each a certificate that its settlement spends.
+VERIFY_MS = (1, 2, 4, 8, 16, 32)
+
+
+def build_verify(m, vscript=None, nonce=None):
+    """V's leaf for m claims. Witness: osig, psig, (h_j, croot_j) for j < m, ppk. The journal is h_1 ‖ … ‖ h_m;
+    output j is the certificate form(TAG_cert, h_j, croot_j) of CERT_VALUE, output m the change. croot_j, the
+    certificate root of claim j's bridge, comes from the witness, so one V serves every bridge.
+    vscript: the aggregation program's verifier (the verifier slot of INTERFACE.md, with jd the journal's SHA-256);
+    its proof items replace osig at the bottom. None: the stand-in, CSFS(osig, jd, ORACLE_PK)."""
+    cx = Ctx()
+    if vscript is not None:
+        bodies, vmain = split_decls(vscript)
+        for k, body in enumerate(bodies):
+            mm = Macro(f"v{k}", body, 0, 0)
+            mm.index = k
+            cx.macros.append(mm)
+    claims = [x for j in range(m) for x in (f"h{j}", f"r{j}")]
+    b = ScriptBuilder((["osig"] if vscript is None else []) + ["psig", *claims, "ppk"], cx.macros)
+    use_nonce(b, nonce)
+    size_eq(b, "ppk", 32)
+    own_node_check(b, cx, TAG_VER, "ppk", hashed=True)
+    check_count(b, S_NIN, 1)
+    check_count(b, S_NOUT, m + 1)
+    b.push(b"", "J")
+    for j in range(m):
+        size_eq(b, f"h{j}", 32)
+        size_eq(b, f"r{j}", 32)
+        b.pick(f"h{j}", as_="_h").top("J", "_h").op(OP_CAT, 2, ["J"])
+        b.push(TAG_CERT, "_N").top(f"h{j}").top(f"r{j}")
+        b.call(M_FORM(cx), ["_N", f"h{j}", f"r{j}"], ["_spk"])
+        optx(b, S_OUT_SPK, "_o", operands=(j,))
+        eqv(b, "_spk", "_o")
+        optx(b, S_OUT_AMT, "_a", operands=(j,))
+        b.push(CERT_VALUE, "_cv")
+        numeq(b, "_a", "_cv")
+    b.top("J").op(OP_SHA256, 1, ["jd"])
+    if vscript is None:
+        b.top("osig", "jd").push(ORACLE_PK, "_opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
+        b.top("psig", "ppk").op(OP_CHECKSIG, 2, ["ok"])
+        return b.script()
+    b.top("psig", "ppk").op(OP_CHECKSIG, 2, ["_ok"]).op(OP_VERIFY, 1)
+    b.top("jd")
+    b.opc(OP_TOALTSTACK)
+    b.s.pop()
+    b.finish(keep_true=False)
+    b.opc(OP_FROMALTSTACK)
+    b.raw(vmain)                              # leaves exactly 01
+    return b.script()
+
+
+def flat_leaves(tree):
+    return [tree] if isinstance(tree, tuple) else [lf for sub in tree for lf in flat_leaves(sub)]
+
+
+def use_shared_verifier(vscript=None):
+    """V's leaves around the aggregation program's verifier (None: the stand-in). The shared settle leaves embed
+    VERIFY_ROOT (cert_auth), so every Instance built afterwards uses it."""
+    global VERIFY_LEAVES, VERIFY_ROOT
+    rest = [(f"verify{m}", build_verify(m, vscript)) for m in VERIFY_MS[1:]]
+    VERIFY_LEAVES, VERIFY_ROOT = sorted_above_nodes(lambda nonce: [
+        [("verify1", build_verify(1, vscript, nonce)), rest[0]], [rest[1:3], rest[3:]]])
+
+
+def build_cert_with_head(head_root, nonce):
+    """Witness: hstate, h. A certificate is spent only beside a head of this bridge at input 0, and neither there nor
+    as the last input (the sponsor). Each head leaf checks every input it spends beside, and only the shared settle
+    leaves take a certificate, for their own claim: a certificate is spent by its settlement or not at all."""
+    cx = Ctx()
+    b = ScriptBuilder(["hstate", "h"], cx.macros)
+    use_nonce(b, nonce)
+    size_eq(b, "h", 32)
+    size_eq(b, "hstate", STATE_LEN)
+    own_node_check(b, cx, TAG_CERT, "h", hashed=True)
+    b.drop("h")
+    head_input0_check(b, cx, "hstate", head_root)
+    check_index(b, 1, hi_from_end=2)
+    b.finish()
     return b.script()
 
 
@@ -456,24 +616,29 @@ def build_req_refund(K, nonce):
     return b.script()
 
 
+use_shared_verifier()
+
 # ---------------------------------------------------------------------------
 # Side system and bridge instance
 VSCRIPT = None
 
 
-def use_side_system(req_len, vscript=None):
-    """Set the side system: its request length and the verifier of its program (None: the stand-in). Every
-    Instance built afterwards embeds both."""
-    global REQ_LEN, VSCRIPT
+def use_side_system(req_len, vscript=None, program_id=bytes(32)):
+    """Set the side system: its request length, the verifier of its program (None: the stand-in) and the program's
+    identity as the shared verifier names it (program_id; RISC Zero: the image ID). Every Instance built afterwards
+    embeds all three."""
+    global REQ_LEN, VSCRIPT, PROGRAM_ID
     if req_len < REQ_PREFIX:  # a shorter record would truncate refund_h
         raise ValueError("the request record must hold bridge_id and refund_h")
-    REQ_LEN, VSCRIPT = req_len, vscript
+    if len(program_id) != 32:
+        raise ValueError("the program identity is 32 bytes")
+    REQ_LEN, VSCRIPT, PROGRAM_ID = req_len, vscript, program_id
 
 
 class Instance:
     """One bridge: its leaves, built from the genesis outpoint (txid LE ‖ vout u32), the operator key and the timers
-    (SPEC §3). The deposit and request leaves embed head_root, so the config, DEP_ROOT ‖ REQ_ROOT, and with it
-    bridge_id = H(config) commit to every leaf."""
+    (SPEC §3). The deposit, request and certificate leaves embed head_root, so the config, DEP_ROOT ‖ REQ_ROOT ‖
+    CERT_ROOT, and with it bridge_id = H(config) commit to every leaf."""
 
     def __init__(self, gen, operator_pk, T_op, K):
         # relative timers are CSV operands: block-based, below 2^16 (the request refund waits 2K, a deposit's R at
@@ -483,18 +648,25 @@ class Instance:
             raise ValueError("bridge instance parameters out of range")
         self.gen, self.operator_pk, self.T_op, self.K = gen, operator_pk, T_op, K
         op, forced = (build_settle(m, self, VSCRIPT) for m in ("op", "forced"))
+        op_s, any_s, forced_s = (build_settle(m, self, shared=True) for m in MODES)
         self.head_leaves, self.head_root = sorted_above_nodes(lambda nonce: [
-            ("settle_op", op), [("settle_any", build_settle("any", self, VSCRIPT, nonce)), ("settle_forced", forced)]])
+            [("settle_op", op), ("settle_op_shared", op_s)],
+            [[("settle_any", build_settle("any", self, VSCRIPT, nonce)), ("settle_any_shared", any_s)],
+             [("settle_forced", forced), ("settle_forced_shared", forced_s)]]])
         collect, with_head = (build_with_head(t, n, self.head_root) for t, n in ((TAG_DEP, DEP_LEN), (TAG_REQ, REQ_LEN)))
         self.dep_leaves, self.dep_root = sorted_above_nodes(lambda nonce: [
             ("collect", collect), ("refund", build_dep_refund(nonce))])
         self.req_leaves, self.req_root = sorted_above_nodes(lambda nonce: [
             ("with_head", with_head), ("refund", build_req_refund(K, nonce))])
-        self.settle_op, (self.settle_any, self.settle_forced) = (
-            self.head_leaves[0][1], (lf[1] for lf in self.head_leaves[1]))
+        self.cert_leaves, self.cert_root = sorted_above_nodes(lambda nonce: [
+            ("with_head", build_cert_with_head(self.head_root, nonce))])
+        (self.settle_op, self.settle_op_shared), ((self.settle_any, self.settle_any_shared),
+                                                  (self.settle_forced, self.settle_forced_shared)) = (
+            (lf[1] for lf in self.head_leaves[0]), ((lf[1] for lf in pair) for pair in self.head_leaves[1]))
         (self.dep_collect, self.dep_refund), (self.req_with_head, self.req_refund) = (
             (lf[1] for lf in leaves) for leaves in (self.dep_leaves, self.req_leaves))
-        self.config = self.dep_root + self.req_root
+        self.cert_with_head = self.cert_leaves[0][1]
+        self.config = self.dep_root + self.req_root + self.cert_root
         self.bid = sha(self.config)
 
     def head_info(self, state):
@@ -512,11 +684,38 @@ class Instance:
     def req_info(self, req):
         return c2tree(self.req_leaves, state_node(TAG_REQ, sha(req)))
 
+    def cert_spk(self, h):
+        return cert_spk(h, self.cert_root)
+
+    def cert_info(self, h):
+        return c2tree(self.cert_leaves, state_node(TAG_CERT, h))
+
     def leaf_sizes(self):
         return {"settle_op": len(self.settle_op), "settle_any": len(self.settle_any),
                 "settle_forced": len(self.settle_forced), "dep_collect": len(self.dep_collect),
                 "dep_refund": len(self.dep_refund), "req_with_head": len(self.req_with_head),
-                "req_refund": len(self.req_refund)}
+                "req_refund": len(self.req_refund), "settle_op_shared": len(self.settle_op_shared),
+                "settle_any_shared": len(self.settle_any_shared),
+                "settle_forced_shared": len(self.settle_forced_shared), "cert_with_head": len(self.cert_with_head),
+                **{f"verify{m}": len(lf[1]) for m, lf in zip(VERIFY_MS, flat_leaves(VERIFY_LEAVES))}}
+
+
+def claim(pi):
+    """A settlement's claim for the shared verifier (SPEC §5.1)."""
+    return sha(PROGRAM_ID + pi)
+
+
+def cert_spk(h, croot):
+    """A certificate for claim h under the certificate root croot of its bridge (V pays any bridge's)."""
+    return form_spk(TAG_CERT, h, croot)
+
+
+def vspk(ppk):
+    return form_spk(TAG_VER, ppk, VERIFY_ROOT)
+
+
+def v_info(ppk):
+    return c2tree(VERIFY_LEAVES, state_node(TAG_VER, ppk))
 
 
 if __name__ == "__main__":

@@ -20,6 +20,8 @@ S_CUR_PREVTXID = sel(in_scope=CURRENT, inp=I_TXID)
 S_CUR_PREVIDX = sel(in_scope=CURRENT, inp=I_VOUT)
 S_IN_SPK = sel(in_scope=SINGLE, inp=I_SPK)            # <i>
 S_IN_AMT = sel(in_scope=SINGLE, inp=I_AMOUNT)         # <i>
+S_IN_TXID = sel(in_scope=SINGLE, inp=I_TXID)          # <i>
+S_IN_VOUT = sel(in_scope=SINGLE, inp=I_VOUT)          # <i>
 S_IN_OUTPOINT = sel(tx=COLLATE, in_scope=SINGLE, inp=I_TXID | I_VOUT)  # <i> -> 36 bytes
 S_IN_SEQ = sel(in_scope=SINGLE, inp=I_SEQ)            # <i>
 S_IN_SCRIPTSIG = sel(in_scope=SINGLE, inp=I_SCRIPTSIG)  # <i>
@@ -133,11 +135,14 @@ def check_count(b, selector, n_name_or_int):
     return b
 
 
-def own_node_check(b, cx, tag, data_name):
-    """The node of H(data) == the last 32 bytes of the control block, the Merkle root's other child (data kept)."""
-    b.pick(data_name, as_="_d").op(OP_SHA256, 1, ["_h"])
-    b.push(tag, "_T").top("_h")
-    b.call(M_NODE(cx), ["_T", "_h"], ["_n"])
+def own_node_check(b, cx, tag, data_name, hashed=False):
+    """The node of H(data) == the last 32 bytes of the control block, the Merkle root's other child (data kept).
+    hashed: data is 32 bytes that stand for themselves, and the node is that of data."""
+    b.pick(data_name, as_="_d")
+    if not hashed:
+        b.op(OP_SHA256, 1, ["_d"])
+    b.push(tag, "_T").top("_d")
+    b.call(M_NODE(cx), ["_T", "_d"], ["_n"])
     optx(b, S_CB, "_cb")
     b.op(OP_SIZE, 1, ["_cb", "_sz"]).push(32, "_32").op(OP_SUB, 2, ["_off"]).push(32, "_l").op(OP_SUBSTR, 3, ["_tail"])
     eqv(b, "_n", "_tail")

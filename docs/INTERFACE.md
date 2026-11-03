@@ -13,11 +13,22 @@ the bridge's own tests.
 | Program | A zkVM program whose public output is exactly `pi` (32 B, below) | Its proof is the settlement's proof |
 | Verifier (`vscript`) | A Script verifier for that program, meeting the contract below, with the program's identity (for RISC Zero, the image ID) compiled in | Compiled into the settle leaves, so `bridge_id` commits to it: one bridge instance runs one program |
 | `REQ_LEN` | Length of its request record, at least 64 | The request leaves and the settle loop check it |
+| `program_id` | The program's identity as the shared verifier names it (32 B; RISC Zero: the image ID) | The shared settle leaves' claim `H(program_id ‖ pi)` (SPEC §5.1) |
 | Genesis | Initial `root` (32 B), value, and a DA blob | The genesis transaction: head with `seq = 0`, the DA blob in an OP_RETURN |
 
-`covenants.use_side_system(REQ_LEN, vscript)` sets the side system, and `covenants.Instance(genesis outpoint,
-operator_pk, T_op, K)` builds one bridge's leaves around it (SPEC §3); `vscript = None` gives the test stand-in, an
-oracle signature over `pi`.
+`covenants.use_side_system(REQ_LEN, vscript, program_id)` sets the side system, and `covenants.Instance(genesis
+outpoint, operator_pk, T_op, K)` builds one bridge's leaves around it (SPEC §3); `vscript = None` gives the test
+stand-in, an oracle signature over `pi`.
+
+### The shared verifier
+
+A settlement can also skip its own verifier and spend a certificate from a shared verifier transaction V, whose one
+aggregation proof covers up to 32 settlements of any bridges (SPEC §5.1). The aggregation program certifies the
+claim `H(program_id ‖ pi)` only after it has verified a proof of program `program_id` with public output `pi`. So
+`program_id` must name the program `vscript` verifies: the bridge then accepts a transition through either path
+only with a proof of that program. For RISC Zero, the aggregation program is a guest that checks each settlement
+receipt by composition (`env::verify(image_id, pi)`); gsr-rollup builds it. A side system needs nothing else to
+use it: the prover collects claims, proves the aggregation and publishes V before the settlements.
 
 ### The verifier slot
 
@@ -111,7 +122,8 @@ request age that opens `settle_forced`; the bond refund waits `2K`).
 
 ## What the bridge guarantees
 
-- The head moves only by a valid proof for its own `bridge_id`, `seq` and `old_root`. Lineage (SPEC §4.3) stops
+- The head moves only by a valid proof for its own `bridge_id`, `seq` and `old_root`, checked in the settlement
+  or by the shared verifier's aggregation proof. Lineage (SPEC §4.3) stops
   copies of the head from collecting deposits or consuming requests.
 - Deposits are credited by a settlement or sent back to their refund script after `R` blocks.
 - **Exits are proof-only.** A user posts a request. The operator includes it in a settlement (`settle_op`). If it
