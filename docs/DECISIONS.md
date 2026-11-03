@@ -297,3 +297,23 @@ Cost (measured): the settle leaves grow by 10 B and `collect` shrinks from 250 t
 weighs 309,975 WU (was 309,764). The capacity figures of D-3 shift by under 0.3%.
 Rejected: leaving genesis to the users' one-time check (L13's former residual). The checklist was easy to get
 wrong, and the first settlement already holds genesis as `P`.
+
+## D-40 Shared verifier transaction V (2026-11-02; branch `scale`; T3, T19)
+The verifier is almost all of a settlement's weight (≈ 307 kWU of ≈ 310 kWU with RISC Zero), and it is the same
+for every settlement. On `scale`, one aggregation proof in a verifier transaction V certifies the claims of up to
+32 settlements and pays each a 330-sat certificate; each settlement spends its certificate instead of carrying the
+proof (SPEC §5.1). This is the research record's Q13/Q14 (`scale-monolith`, commits 667b351 and dce70bd), ported
+to the proof-only bridge with these changes:
+- **All three settle leaves have a shared twin**, `settle_forced_shared` included, so a forced exit can share a V too.
+- **The certificate leaf takes `hstate ‖ h`**, not `hstate ‖ bid ‖ th`. The monolith bound the certificate to its
+  bridge so that a fake head's two-input `freeze_timeout` could not take it (review H-3). With the freezes gone
+  every head leaf is a settlement that checks each of its inputs, and only a shared leaf takes a certificate, for
+  its own claim; the binding added nothing. The leaf no longer embeds the program's identity, so `CERT_ROOT`
+  depends only on `HEAD_ROOT`.
+- **`program_id` joins the interface.** The claim must name the program, or one aggregation proof could certify
+  `pi` for any program; the bridge does not know the proof system, so the side system supplies it with `vscript`.
+- **A stale certificate stays unspent.** If the head moves before a certificate's settlement, its claim names an old
+  `seq` and `old_root`, and no leaf spends it: 330 sat and a UTXO lost by the prover. A refund leaf (to the prover
+  after a timeout) would need the prover's key in the certificate and a second leaf; not worth it at 330 sat.
+- **The config gains `CERT_ROOT`** (64 → 96 B). The certificate leaf embeds `HEAD_ROOT`, so the shared settle
+  leaves read `CERT_ROOT` from the config, as they do `DEP_ROOT` and `REQ_ROOT` (D-4).

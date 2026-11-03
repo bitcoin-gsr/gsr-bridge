@@ -16,6 +16,15 @@ with a prover settles it once it is `K` blocks old (`settle_forced`), and anyone
 blocks without a settlement (`settle_any`). Deposits nobody collects, and requests nobody settles, go back to
 their owners.
 
+## Branch `scale`
+
+`main` is the minimal bridge; `scale` adds what makes it cheaper per settlement. The difference is
+`git diff main..scale`.
+
+| Change | What it does |
+|---|---|
+| Shared verifier transaction V (SPEC §5.1, D-40) | One aggregation proof in V certifies up to 32 settlements of any bridges; each settlement spends a 330-sat certificate instead of carrying its own ≈ 307 kWU verifier. Adds `program_id` to the side-system interface and `CERT_ROOT` to the config |
+
 ## Layout
 
 | Path | What it is |
@@ -50,7 +59,7 @@ Requirements, all used read-only: the gsr and gsr-net builds under `core/gsr/`; 
 gsr-stark-verifier and gsr-tooling.
 
 ```sh
-python3 bridge/tests/test_offline.py       # the bridge on the example side system: 34 consensus cases, no node
+python3 bridge/tests/test_offline.py       # the bridge on the example side system: 51 consensus cases, no node
 python3 bridge/covenants.py 72             # leaf sizes for REQ_LEN = 72
 ```
 

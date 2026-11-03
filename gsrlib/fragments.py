@@ -20,6 +20,8 @@ S_CUR_PREVTXID = sel(in_scope=CURRENT, inp=I_TXID)
 S_CUR_PREVIDX = sel(in_scope=CURRENT, inp=I_VOUT)
 S_IN_SPK = sel(in_scope=SINGLE, inp=I_SPK)            # <i>
 S_IN_AMT = sel(in_scope=SINGLE, inp=I_AMOUNT)         # <i>
+S_IN_TXID = sel(in_scope=SINGLE, inp=I_TXID)          # <i>
+S_IN_VOUT = sel(in_scope=SINGLE, inp=I_VOUT)          # <i>
 S_IN_OUTPOINT = sel(tx=COLLATE, in_scope=SINGLE, inp=I_TXID | I_VOUT)  # <i> -> 36 bytes
 S_IN_SEQ = sel(in_scope=SINGLE, inp=I_SEQ)            # <i>
 S_IN_SCRIPTSIG = sel(in_scope=SINGLE, inp=I_SCRIPTSIG)  # <i>
@@ -142,6 +144,15 @@ def own_key_check(b, cx, N, data_name):
     b.pick(data_name, as_="_d").op(OP_SHA256, 1, ["_h"])
     b.push(N, "_N").top("_h")
     b.call(M_DT(cx), ["_N", "_h"], ["_K"])
+    optx(b, S_IKEY, "_ik")
+    eqv(b, "_K", "_ik")
+    return b
+
+
+def own_key_check_raw(b, cx, N, data_name):
+    """DATATWEAK(N, data) == current internal key, for 32-byte data that is already a hash (data kept)."""
+    b.push(N, "_N").pick(data_name, as_="_d")
+    b.call(M_DT(cx), ["_N", "_d"], ["_K"])
     optx(b, S_IKEY, "_ik")
     eqv(b, "_K", "_ik")
     return b

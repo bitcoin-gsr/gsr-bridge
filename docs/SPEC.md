@@ -45,7 +45,7 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - `form(N, d, ROOT) = 0x5120 ‖ TAPTWEAK(DATATWEAK(N, d), ROOT)`: a P2TR
   scriptPubKey whose internal key carries the 32-byte data `d` under base key `N`.
 - Base keys: `N_X = DATATWEAK(NUMS, "gsr-bridge/v1/" ‖ X)` for
-  X ∈ {head, deposit, request}; NUMS is BIP 341's
+  X ∈ {head, deposit, request, cert, verifier}; NUMS is BIP 341's
   `H` point. Nobody knows their discrete logs (but see R-PQ).
 - **Sponsor pattern**: every covenant spend that needs a fee takes exactly one
   fee input at the *last* index and returns change at the *last* output. Its
@@ -57,24 +57,26 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 
 ## 3. Constants embedded in leaves
 
-- Per code version: `N_*` and the limits of §10 (`MIN_DEP`, `REQ_MIN`, `DMAX`, `RMAX`, `PMAX`, `MAX_CHANGE_SPK`).
+- Per code version: `N_*`, the shared verifier's `VERIFY_ROOT` (§5.1) and the limits of §10 (`MIN_DEP`,
+  `REQ_MIN`, `DMAX`, `RMAX`, `PMAX`, `MAX_CHANGE_SPK`).
 - Per side system: in the settle leaves, its verifier with its constants (for RISC Zero, the image ID and the
-  control roots; §5); its request length `REQ_LEN` (INTERFACE.md).
+  control roots; §5); in the shared settle leaves, its `PROGRAM_ID` (§5.1); its request length `REQ_LEN`
+  (INTERFACE.md).
 - Per bridge instance (D-38): the genesis outpoint (the lineage base case, §4.3), `operator_pk` (`settle_op`),
   `T_op` (`settle_any`, and `2·T_op` as the shortest deposit refund delay) and `K` (`settle_forced` and the
   request `refund`). The leaves, and with them
   `HEAD_ROOT`, are built once the genesis coin is chosen.
 
-`DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the head reads them from its **config** instead of embedding them
-(breaks the cycle; D-4). So `bridge_id` commits to every leaf: one bridge instance runs one program, with one
-operator and one pair of timers.
+`DEP_ROOT`, `REQ_ROOT` and `CERT_ROOT` embed `HEAD_ROOT`, so the head reads them from its **config** instead of
+embedding them (breaks the cycle; D-4). So `bridge_id` commits to every leaf: one bridge instance runs one program,
+with one operator and one pair of timers.
 
 ## 4. Head
 
 ### 4.1 Config and identity
 
 ```
-config (64 B) = DEP_ROOT(32) ‖ REQ_ROOT(32)
+config (96 B) = DEP_ROOT(32) ‖ REQ_ROOT(32) ‖ CERT_ROOT(32)
 bridge_id     = H(config)
 ```
 
@@ -132,8 +134,8 @@ HEAD_ROOT leaves (the internal key has no known discrete log). The leaves compar
 `gstate`'s output against `CURRENT_TAPTREE_ROOT`, not a constant (a leaf cannot
 embed its own root), so the induction covers outputs of the *current* root; an
 attacker's output with a different root proves nothing about HEAD_ROOT. This is
-sufficient because every consumer of foreign value — deposit `collect` and request
-`with_head` — pins input 0 to the constant `HEAD_ROOT` form (review I-3). Every head leaf runs this check. So a
+sufficient because every consumer of foreign value — deposit `collect`, request
+`with_head` and certificate `with_head` (§5.1) — pins input 0 to the constant `HEAD_ROOT` form (review I-3). Every head leaf runs this check. So a
 head-form `out0` of a valid transaction
 whose input 0 is a head-form output of the same `bridge_id` descends from the
 genesis outpoint. A copy (any head-form output created another way) fails step 4
@@ -213,8 +215,9 @@ settle_forced: input d+1 K ≤ nSequence < 2^16 (BIP 68, blocks), version 2
 ```
 
 Leaves `settle_op` (the operator), `settle_any` (anyone, after `T_op`) and `settle_forced` (anyone, with an old
-request). The head's taptree is `[settle_op, [settle_any, settle_forced]]`, so the operator's path has the
-shortest control block.
+request), each with a `_shared` twin that takes a certificate of the shared verifier instead of a proof (§5.1). The
+head's taptree is `[[settle_op, settle_op_shared], [[settle_any, settle_any_shared], [settle_forced,
+settle_forced_shared]]]`, so the operator's paths have the shortest control block.
 
 1. State: `DATATWEAK(N_head, H(state)) = CURRENT_INTERNAL_KEY`; config from
    witness with `H(config) = state[0:32]`.
@@ -240,7 +243,7 @@ shortest control block.
    transaction in their witness (§4.3), and nothing else bounds the one output a third party chooses (D-39).
 7. DA: `da_hash = H(da_blob)` where `da_blob` is one witness item.
 8. `pi` recomputed from all of the above.
-9. `STARK_VERIFY`: the proof's journal is `pi` (§5).
+9. `STARK_VERIFY`: the proof's journal is `pi` (§5). The shared leaves check a certificate instead (§5.1).
 
 The proof binds no outpoint of the head, so a settlement can be
 rebuilt on top of any head with the same `old_root` and `seq` (reorgs, M2)
@@ -284,6 +287,52 @@ suite, compressed with `gsr anchor` and `gsr compress`). Its guest commits journ
 digest in RISC Zero's ReceiptClaim; the verifier derives the claim from `jd` and the image ID and checks a succinct
 receipt under RISC Zero's stock inner control root `a54dc85a…1f56` (REPORT §1). It takes 762 proof items
 (227,724 B) and adds 306,605 WU to a settlement (VERIFIER_SIZE.md).
+
+### 5.1 Shared verifier transaction V
+
+A settlement may instead spend a certificate from a verifier transaction V, which one aggregation proof pays for
+on behalf of up to 32 settlements of any bridges and side systems. Every head has the shared leaves, so a bridge
+can take either path at each settlement and falls back to its own verifier when no V includes it. The prover can
+leave a settlement out; it cannot certify one that has no proof.
+
+```
+claim       h   = H(program_id ‖ pi)          (program_id: the side system's program, INTERFACE.md)
+G_v out0        = VSPK = form(N_verifier, prover_pk, VERIFY_ROOT)
+V               : in  = G_v:0 (leaf verify_m, m ∈ {1, 2, 4, 8, 16, 32})
+                  out = cert_1 … cert_m, change;  cert_j = form(N_cert, h_j, cert_root_j), CERT_VALUE = 330 sat
+V's witness     = proof items ‖ prover_sig ‖ (h_j ‖ cert_root_j)_{j ≤ m} ‖ prover_pk
+journal         = h_1 ‖ … ‖ h_m              (the aggregation verifier runs on jd = H(journal))
+```
+
+- **The aggregation program** takes m records `program_id ‖ pi`, verifies for each a proof of program
+  `program_id` with public output `pi`, and commits `H(program_id ‖ pi)`. V's leaves end with its verifier, in the
+  same slot as a side system's (INTERFACE.md). `VERIFY_ROOT` is a constant of the bridge code, so every bridge of
+  that code trusts the same aggregation program.
+- **V's leaf** checks the prover's key (internal key `DATATWEAK(N_verifier, prover_pk)`) and signature (a copied
+  proof cannot redirect the change), one input, m + 1 outputs, and each certificate's scriptPubKey and value.
+  `cert_root_j` comes from the witness, so one V serves any bridges; a wrong root only makes that
+  certificate useless. The change (output m) is free.
+- **The certificate's leaf** `with_head` (`CERT_ROOT`, in the config: it embeds `HEAD_ROOT`) takes `hstate ‖ h`,
+  checks `h` against its own key, that input 0 spends a head of this bridge (`form(N_head, H(hstate), HEAD_ROOT)`)
+  and that the certificate is neither input 0 nor the last input. Every head leaf checks each input it spends
+  beside, and only a shared leaf takes a certificate, for its own claim; so a certificate is spent by its own
+  settlement or not at all, and nobody can burn it.
+- **The shared settle leaves** run §4.6 steps 1–8 with the certificate at input `d + r + 1`, just before the
+  sponsor (`n_in = d + r + 3`). Instead of the verifier they check that the certificate's scriptPubKey is
+  `form(N_cert, H(PROGRAM_ID ‖ pi), config.CERT_ROOT)` and authenticate it: the witness carries V's non-witness
+  serialization, G_v's pieces (as G's in §4.3) and `prover_pk`, after `new_root`. S checks `H256d(V)` against the
+  certificate's prevout txid; that V has one input, spending `G_v:0` with an empty scriptSig; that the certificate
+  is not V's last output (the change); and that `G_v`'s output 0 is `VSPK(prover_pk)`. Without this anyone could
+  pay to the certificate form (T3).
+
+A certificate whose settlement never happens (the head moved first, so its claim is stale) stays unspent: 330 sat
+and a UTXO-set entry, lost by the prover (D-40). Consecutive settlements of one bridge can share a V when their
+transitions are proven together: the second spends the first's head and its own certificate.
+
+Costs with the stand-in (`measurements/offline_bridge.json`): V is 1,114 WU for one claim plus ≈ 323 WU per further
+claim (11,130 WU for 32), before the aggregation verifier; a shared settlement is 1,266 WU heavier than the same
+settlement with the stand-in proof when V has five outputs, plus 43 WU per further output of V. With a real
+verifier, its weight is paid once per V instead of once per settlement; gsr-rollup measures it.
 
 ## 6. Withdrawal payouts (B5, T5)
 
@@ -330,6 +379,7 @@ Requirement: an archival node that serves witness data.
 | DMAX, RMAX | deposits / requests per settlement | 32 / 32 | 32 / 32 |
 | PMAX | payouts per settlement (D-35) | 250 | 250 |
 | MAX_CHANGE_SPK | longest scriptPubKey of a settlement's change output (D-39) | 34 B | 34 B |
+| CERT_VALUE | value of a shared-verifier certificate (§5.1) | 330 sat | 330 sat |
 | REQ_LEN | request length (side system) | — | 72 (example), 175 (rollup) |
 
 ## 11. Changes after the reviews
