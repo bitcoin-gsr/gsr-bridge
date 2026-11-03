@@ -18,8 +18,10 @@ verifier with a real proof of our program (D-14). Ekrem's Stwo verifier is measu
   - **306,605 WU** of a 309,784 WU settlement with an empty batch;
   - 1.857 B of 3.096 B varops (60%) on a real seal.
 
-  The settlement is standard (< 400 kWU), with ≈ 90 kWU left for the batch. As a separate verifier transaction
-  (before D-3) the same verifier was mined on regtest under standard policy with real receipts (REPORT §5).
+  One settlement may fill a 4 MWU block, so ≈ 3.69 MWU are left for the batch (≈ 90 kWU under gsr-net's 400 kWU
+  relay limit, which the settlement also meets). The settle leaf unrolls to 3.39 MB of the 4 MB consensus limit
+  for a 0xc2 leaf. As a separate verifier transaction (before D-3) the same verifier was mined on regtest under
+  standard policy with real receipts (REPORT §5).
   **Weight binds, not varops.**
 - **How it got there (measured).** Ekrem's RISC Zero verifier, ported to gsr-net, is 390,426 WU alone in a leaf.
   gsr-tooling's `gsr anchor` + `gsr compress` take it to **306,605 WU (−21%)** without touching the proof.
@@ -86,7 +88,7 @@ anchoring plus compression removes. Hashing and field arithmetic take few commit
 | Fewer queries, traded for grinding | ≈ −4.2 kWU per query dropped (4,172 B of seal per query) | estimated from the measured per-query bytes | RISC Zero's recursion circuit has no grinding today; conjectured FRI soundness |
 | Merkle multiproof dedup | up to −40% of path bytes claimed for Plonky3-style pruning (cited, ekrem:next-verifiers.md:51) | cited | prover format change |
 | Smaller final wrapper circuit | "the only lever that touches all four phases at once" (cited, risc0-verifier-sizing.md:157-162) | cited | new circuit |
-| Multi-transaction verification (split the verifier into k standard transactions carrying a state hash) | removes the 400 kWU ceiling | not needed: the settlement fits | k × fixed overhead; more race surface |
+| Multi-transaction verification (split the verifier into k transactions carrying a state hash) | lifts the 4 MB unrolled-script limit of one leaf | not needed: the settle leaf unrolls to 85% of it | k × fixed overhead; more race surface |
 
 The varops floor (≈ 186k WU) is below today's verifier, so weight still binds after the prover-side levers.
 Going much lower needs a smaller final circuit; from there, arithmetic and hashing prices start to matter (C3).
@@ -155,25 +157,27 @@ Inputs (measured):
   | transfer to a new account (DA) | +49 |
   | withdrawal (its P2TR payout output) | +173 |
 
-Settlement fixed cost: 309.8k WU, leaving ≈ 90 kWU under the 400 kWU standard limit (D-3).
+Settlement fixed cost: 309.8k WU. One settlement may fill a 4 MWU block, leaving ≈ 3.69 MWU for the batch;
+gsr-net's 400 kWU relay limit leaves ≈ 90 kWU (D-3).
 
 | Transfers per settlement | WU per transfer | vB per transfer |
 |---:|---:|---:|
 | 10 | 31,027 | 7,757 |
 | 100 | 3,147 | 787 |
 | 1,000 | 359 | 90 |
-| 1,843 (full) | 217 | 54 |
+| 1,843 (fills the 400 kWU relay limit) | 217 | 54 |
+| 75,408 (fills a 4 MWU block) | 53 | 13 |
 
 - **Deposit.** The user's deposit transaction is 616 WU. The settlement adds 800 WU plus a share of the fixed cost.
 - **Withdrawal.** About 173 WU each (its output in S), plus a share of the fixed cost.
 - **Several bridges.** Each bridge settles with its own proof. One proof for several bridges or settlements needs
   the two-transaction design (`docs/notes/two-transaction-settlement.md`).
 - **Floor.** A plain on-chain payment is ≈ 440 WU, so the bridge's per-transfer footprint falls below an L1 payment
-  at about 790 transfers per settlement (derived); a full settlement reaches 217 WU per transfer.
+  at about 790 transfers per settlement (derived); a block-filling settlement reaches 53 WU per transfer.
 
 ## C6. Decision table
 
-| Option | Verifier weight | Varops (used / budget) | Standard? | Prover | Trust | PQ | Status |
+| Option | Verifier weight | Varops (used / budget) | Relay-standard? | Prover | Trust | PQ | Status |
 |---|---:|---:|---|---|---|---|---|
 | RISC Zero as ported (alone in a leaf) | 390,426 WU | 1.77 B / 3.90 B | yes | RISC Zero + padded SHA suite | none beyond STARK | yes (hash-only) | measured |
 | **RISC Zero, `gsr anchor` + `gsr compress`, bound to `pi`, in the settlement** | **306,605 WU** | 1.86 B / 3.10 B | **yes** (consensus pass on a real seal; mined on regtest as V before D-3) | same; proves our program | same | yes | **measured; chosen** (D-14, D-23) |

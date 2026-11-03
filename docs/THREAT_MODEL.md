@@ -1,20 +1,14 @@
 # Threat model: GSR trustless bridge (workstream A)
 
-Status: final (after rounds 1, 2 and 2b). The round-1 adversarial review (`docs/reviews/round1/REVIEW_ROUND1.md`) found 3 high, 4 medium and
-4 low findings; all were fixed and each fix has a regression test (offline: `bridge/tests/test_offline.py`,
-live with standard policy: gsr-rollup's `rollup/tests/live_runs.py regtest`). Rows changed by the review are marked
-**[R1: finding]**. The round-2 review (`docs/reviews/round2/REVIEW_ROUND2.md`) found one more high finding (bond
-theft through `freeze_request`, demonstrated) and two lows; all fixed and tested, marked **[R2: finding]**.
-A third review of the round-2 fixes (`docs/reviews/round2/REVIEW_ROUND2B.md`) found one medium (a sub-dust leaf traps
-its last co-tenant in a frozen output, demonstrated under standard policy), one low (lineage padding in
-the genesis case) and six informational items; all fixed or documented and tested, marked **[R2b: finding]**.
-A fix-verification pass (`docs/reviews/round2/REVIEW_ROUND2C.md`) caught one regression in the first dust fix (fixed).
-Every design choice in `SPEC.md` and `DECISIONS.md` cites the attack IDs below.
+Status: three adversarial reviews (rounds 1, 2 and 2b, `docs/reviews/`) and a fix-verification pass, all before
+2026-10-31. Every fix has a regression test (offline: `bridge/tests/test_offline.py`, on an example side system;
+live with standard policy: gsr-rollup's `rollup/tests/live_runs.py regtest`); rows a review changed are marked
+**[R1: finding]**, **[R2: finding]** or **[R2b: finding]**. On 2026-10-31 exits became proof-only (D-34): the
+freezes and the frozen pool are gone, and `settle_forced` lets anyone settle an old request. That change has not
+been reviewed. Rows for removed designs (T6 double exit from the frozen tree, L9 destroyed certificate, G4 exit-fee
+theft) are in the research record. Every design choice in `SPEC.md` and `DECISIONS.md` cites the attack IDs below.
 
-On 2026-10-31 exits became proof-only (D-34): the freezes and the frozen pool are gone, and `settle_forced` lets
-anyone settle an old request. Rows about freezes, exits and splits were rewritten or marked moot; that change has
-not been reviewed. The bridge's suite is `bridge/tests/test_offline.py` (example side system); the rollup's suites and
-live runs are in gsr-rollup. References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record`
+References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record`
 (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup
 repository, which uses this one as a submodule.
 
@@ -41,7 +35,7 @@ brief's list; it is called out as R-PQ below).
 | User | Holds an L2 account key and an L1 wallet | Deposits, signs L2 transfers, posts requests, exits | Any subset may be malicious or offline |
 | Operator / sequencer | Orders L2 transactions, settles in the priority window | Operator signature on settlements; chooses batch contents and order | Fully malicious, or disappears |
 | Prover | Produces STARK proofs for batches | Can prove any valid transition | Any party; may be the operator; may disappear |
-| Settler | Broadcasts verifier and settlement transactions, pays fees | Chooses fee, timing, competing batches | Any party (fallback mode is permissionless) |
+| Settler | Broadcasts settlements, pays fees | Chooses fee, timing, competing batches | Any party (fallback mode is permissionless) |
 | Watcher | Monitors requests, settles old ones (a settler with a prover) | `settle_forced`, `settle_any` | Optional; a user can be its own watcher |
 | Miner | Orders and includes L1 transactions | Censorship, reorgs, transaction replacement, MEV | Honest majority for consensus; individual miners may censor or be bribed |
 | Covenant copier | Creates outputs with the bridge's scripts | Can pay to any scriptPubKey, including head-form, deposit-form, request-form | Malicious |
@@ -69,7 +63,6 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 | T3 | Settlement with a fake proof, or with the proof of another transition | The settle leaf computes `pi` from the transaction itself and verifies the proof of exactly that `pi` in the same script, so no other transaction or output can stand in for the verifier (S§5, D-3) | Relies on verifier-script correctness (T19) |
 | T4 | Value leak: head spend that routes deposit or head value to fees or foreign outputs | Exact input and output counts per leaf; `out0 = in0 + Σ deposits + Σ request bonds − wd_total`; `wd_total` is the sum of the payout outputs, read from S (D-36); fees come only from the sponsor input at the last index, whose value never enters covenant accounting (S§2, D-11) | None |
 | T5 | Withdrawal theft or reshuffle | S's payout outputs hash (OP_TX COLLATE) to `wd_hash` in T, and `wd_total` is their sum **[R2: I-1, D-33, D-36]** (S§4.6, S§6) | None |
-| T6 | Double exit from the frozen tree | Moot since D-34: there is no frozen tree; every exit is a withdrawal in a proven settlement (T1) | None |
 | T7 | Exit pays the wrong party or the wrong amount | Exits are payouts of a proven settlement, pinned by `wd_hash` (T5); the program pays a request only to its signed destination (S§4.5) | Program correctness (T19) |
 | T8 | Deposit captured by a different bridge or a copy | Deposit commits to `bridge_id`; the collect leaf requires input 0 head-form for that id (lineage-checked by the head) (S§4.4) | None |
 | T9 | Deposit refunded and also credited | Credit happens only when the deposit UTXO is spent by a settlement; refund spends it otherwise; one UTXO, one spend | None |
@@ -82,12 +75,11 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 | L1 | Operator disappears | Anyone settles `T_op` blocks after the last settlement (`settle_any`, CSV on the head input, so the operator cannot choose the timer **[R1: H-2]**), and anyone settles an old request at once (`settle_forced`) (S§4.6, S§4.7, D-34) | Exits need a prover and the chain's data (R-PROVE, D1) |
 | L2 | Operator censors one user | Forced request UTXO; once it is `K` blocks old anyone may settle it (`settle_forced`: tx version ≥ 2 so BIP 68 applies **[R1: H-1]**; bond ≥ `REQ_MIN` **[R1: M-2]**) (S§4.5, S§4.6, D-34) | A live operator can keep settling without the request; each of its settlements makes the forced settler re-prove on the new head (accepted, D-34). No freeze: other users are unaffected |
 | L3 | Prover disappears | Anyone with the chain's data can prove; the user can prove its own exit (R-PROVE) | Proving cost for whoever settles (R-PROVE) |
-| L4 | Request spam to force settlements or to crowd out real requests | Only requests with bond ≥ `REQ_MIN` open `settle_forced`; bonds of *processed* requests are credited to the settling beneficiary, so each processed spam request pays its processor; unprocessed bonds return to the attacker after `2K` **[R2: L-2]**. Capacity: 32 requests per settlement (RMAX) and one settlement per block per bridge (D-3), so at most 32 requests per block; the marginal cost of one request is ≈ 10.7 kWU (1,049 WU in S plus 1/32 of an empty settlement; derived from measured weights) **[R1: M-2]** (S§4.5, D-7, REPORT §7) | With `REQ_MIN` ≥ (10.7 kWU / 4) × fee rate (sat/vB) every processed request pays its settler. An attacker who posts more than 32 requests per block delays honest requests behind its own (FIFO is the settler's choice), at the cost of the bonds of the processed ones |
+| L4 | Request spam to force settlements or to crowd out real requests | Only requests with bond ≥ `REQ_MIN` open `settle_forced`; bonds of *processed* requests are credited to the settling beneficiary, so each processed spam request pays its processor; unprocessed bonds return to the attacker after `2K` **[R2: L-2]**. Capacity: 32 requests per settlement (RMAX); one settlement per block per bridge through the mempool, up to 11 by consensus (D-3, M7), so 32 to 352 requests per block; the marginal cost of one request is ≈ 10.7 kWU (1,049 WU in S plus 1/32 of an empty settlement; derived from measured weights) **[R1: M-2]** (S§4.5, D-7, REPORT §7) | With `REQ_MIN` ≥ (10.7 kWU / 4) × fee rate (sat/vB) every processed request pays its settler. An attacker who posts more requests than that delays honest requests behind its own (FIFO is the settler's choice), at the cost of the bonds of the processed ones |
 | L5 | Timer griefing | The head is spent only by settlements, and `T_op` is relative to the head UTXO (CSV), so deposits, requests and failed attempts never reset it; no state field holds a time **[R1: H-2]**. A request's age is its own UTXO's (BIP 68) | None |
 | L6 | Fallback settlers race and waste proofs | Operator window removes races in normal mode; in fallback mode first-to-confirm wins; optional lock-and-bond mutex rejected for the base design (D-8) | Wasted proving work in fallback mode (economic only); racing settlements conflict on the head, so the losers pay no fees |
-| L7 | Head contention / settlement starved by spam spends of the head | Only settlements spend the head; deposits and requests are consumed by settlement, not folded; a settlement fits one mempool cluster with its CPFP child, but not with a second unconfirmed settlement of the same bridge, so a bridge settles at most once per block (D-3, D-5) | Miner censorship (M1) |
+| L7 | Head contention / settlement starved by spam spends of the head | Only settlements spend the head; deposits and requests are consumed by settlement, not folded; a settlement fits one mempool cluster with its CPFP child, but not with a second unconfirmed settlement of the same bridge, so through the mempool a bridge settles once per block (D-3, D-5, M7) | Miner censorship (M1) |
 | L8 | Deposit griefing: depositor refunds while the prover works, making the proof stale | Refund only after CSV `R`, with `R_FLOOR ≤ R ≤ 0xffff` enforced by `collect` **[R1: M-4]**; settler policy: include deposits with ≥ margin blocks of `R` left (S§4.4) | A settler that ignores the policy wastes its own proof and fee (economic only) |
-| L9 | Certificate destroyed before the settlement uses it | Moot since D-3: the verifier runs in the settlement, so no certificate exists. Before, the cert leaf refused the last input index **[R1: H-3]** | None |
 | L10 | Request bonds locked forever | Request `refund` leaf: the request's `refund_pk` takes the bond back after `2K` blocks **[R1: M-1]** (S§4.5) | None |
 | L11 | A non-standard or dust payout makes the settlement non-standard | The program rejects withdrawals and requests whose destination is not P2WPKH/P2WSH/P2TR, whose `dest_len > 34`, or whose amount is below 330 sat **[R1: M-3]** (S§4.5) | Program correctness (T19) |
 | L12 | Witness malleation (zero-padded numbers, padded lineage items) to change weight or pin | No numeric witness items (`wd_total` is read from the outputs, D-36); `new_root` size check **[R1: L-1, L-2]**; empty grandparent items in the genesis case **[R2b: L-1]** (S§2, S§4.3) | Other witness items are hash-bound or size-checked |
@@ -111,7 +103,7 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 | M4 | Fee spike: exits become uneconomic | An exit is a request (≈ 616 WU) plus a share of a settlement: 1/32 of ≈ 310 kWU plus 1,049 WU when 32 requests share one (derived, REPORT §7) | Small balances are not worth exiting during the spike (accepted) |
 | M5 | Fee spike: the operator cannot settle in time | Every covenant spend carries a sponsor input chosen by the broadcaster (D-11), so the fee is set at signing time and can be raised by RBF (the sponsor re-signs) or CPFP on the sponsor change | Unbumpable bursts delay settlements; anyone may settle old requests (L2) |
 | M6 | Transaction pinning of settlements | Sponsor pattern with cluster-mempool RBF; fixed-size witness items prevent witness padding (L12) | Pinning of the large non-TRUC settlement (≈ 310 kWU) costs the attacker fees (accepted) |
-| M7 | Mempool cluster limit (404 kWU) blocks chaining | A settlement (309,784 WU for an empty batch, measured) fits one cluster with its CPFP child; two unconfirmed settlements of one bridge do not, so a bridge settles at most once per block (D-3) | Throughput: one settlement per block per bridge (D-3), so a mass exit pays at most 32 requests per block (RMAX) |
+| M7 | Relay policy limits chaining: gsr-net's 404 kWU cluster limit relays one unconfirmed settlement per bridge | Consensus allows chaining (`settle_op` and `settle_forced` may spend an unconfirmed head): up to 12 settlements per block, 11 with 32 requests each (D-3); a settler that needs more than one per block submits to a miner directly | Through the mempool, one settlement per block per bridge, so a mass exit pays 32 requests per block (RMAX) |
 | M8 | Annex non-standard; OP_RETURN costs 4 WU/B | DA in witness items (1 WU/B, standard for 0xc2, no item-size policy) (D-9) | None |
 
 ### 4.5 Proof system and software
@@ -132,7 +124,6 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 | G2 | Attacker front-runs a forced settlement to make its proof stale | Only the operator (`settle_op`) or another valid settlement can spend the head; each must process every request it spends | The forced settler re-proves on the new head (L2) |
 | G5 | User has no L1 coin to post a request | A request needs an L1 coin for its bond and fee; the rollup's signed withdrawal through the operator needs none | Users without L1 coins depend on the operator (accepted) |
 | G3 | Dust-remainder attacks (a sub-330-sat balance that cannot be paid out) | The account rollup keeps every balance at 0 or ≥ 330 sat (a debit that would leave dust sweeps the whole balance), so every balance can be withdrawn as a standard output **[R2b: M-1]** (gsr-rollup) | Relies on program correctness (T19/T20) |
-| G4 | Exit fee theft by a third party | Moot since D-34: there is no exit transaction; payouts are pinned by `wd_hash` (T5) | None |
 
 ## 5. Properties checklist
 

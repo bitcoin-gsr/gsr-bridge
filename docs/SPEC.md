@@ -97,7 +97,7 @@ head is spent only by settlements, so the head UTXO's age is exactly the time si
 nLockTime was attacker-chosen, because nLockTime is not enforced when every
 input is final and the operator's signature did not cover it).
 
-### 4.3 Lineage (T2, L9)
+### 4.3 Lineage (T2)
 
 Every settle leaf (each produces a head-form output and consumes foreign inputs)
 authenticates the spent head back to genesis:
@@ -239,7 +239,7 @@ because `seq` and `old_root` change (L6).
 
 ### 4.7 Exits without the operator (L1, L2; D-34)
 
-There is no freeze and no frozen pool. A user who wants out posts a request (§4.5). If the operator does not
+A user who wants out posts a request (§4.5). If the operator does not
 settle it, anyone with a prover settles it once it is `K` blocks old (`settle_forced`). If the operator is gone,
 anyone settles anything `T_op` blocks after the last settlement (`settle_any`). Either way the settler rebuilds
 the state from chain data (§8), runs the program and proves the transition; one settlement pays up to `RMAX`
@@ -299,11 +299,11 @@ Requirement: an archival node that serves witness data.
 ## 9. Blast-radius controls (B7) — optional parameters
 
 - `MAX_WD` per settlement (Script check `wd_total ≤ MAX_WD`) bounds loss per
-  settlement under a verifier bug (T19); one settlement per block at most.
+  settlement under a verifier bug (T19).
 - Two proof systems: a second verifier for the same `pi` needs two independent
-  bugs (T19, T20), but two RISC Zero-size verifiers exceed the 400 kWU standard
-  limit in one settlement; it needs a much smaller second verifier or the
-  two-transaction design (`docs/notes/two-transaction-settlement.md`).
+  bugs (T19, T20), but a second RISC Zero-size verifier does not fit the settle leaf, which already unrolls to
+  3.39 MB of the 4 MB consensus limit for a 0xc2 leaf (gsr-rollup `rollup/zkproof/README.md`). It needs a much
+  smaller second verifier or the two-transaction design (`docs/notes/two-transaction-settlement.md`).
 - Sharding: several bridges with distinct `bridge_id` and TVL caps, each settling
   with its own proof.
 
@@ -323,51 +323,34 @@ Requirement: an archival node that serves witness data.
 
 ## 11. Changes after the reviews
 
-Rows that concern `freeze_timeout`, `freeze_request`, the frozen pool, `exit` or `split` describe code removed on
-2026-10-31 (D-34).
+The reviews covered the design before D-34. Findings about removed code (the freezes, the frozen pool and its
+`exit` and `split` leaves, the certificate) and their fixes are in the research record; the rows below still shape
+main.
+
+Round 1 (`docs/reviews/round1/REVIEW_ROUND1.md`):
 
 | Finding | Change |
 |---|---|
-| H-1 version-1 `freeze_request` | tx version ≥ 2 required (§4.5) |
-| H-2 attacker-chosen `last_settle_height` | state has no time field; `settle_any` and `freeze_timeout` use CSV on the head input (§4.2, §4.6, §4.7) |
-| H-3 cert destroyed via fake head | cert refused the last input index; moot since the certificate was removed (D-3) |
-| M-1 bonds locked after a freeze | request `refund` leaf after 2K (§4.5) |
-| M-2 cheap forced freeze | `REQ_MIN` on the freezing request; RMAX 8 → 32 (and `verify4`, removed with V by D-3) |
+| H-1 BIP 68 ignored for version-1 transactions (then in `freeze_request`) | `settle_forced` requires tx version ≥ 2 (§4.6) |
+| H-2 attacker-chosen `last_settle_height` | state has no time field; `settle_any` uses CSV on the head input (§4.2, §4.6) |
+| M-1 request bonds locked | request `refund` leaf after 2K (§4.5) |
+| M-2 cheap forced settlement (then a forced freeze) | `REQ_MIN` on the request that opens `settle_forced`; RMAX 8 → 32 |
 | M-3 non-standard payouts | program rejects them (§4.5) |
 | M-4 depositor-chosen R | `R_FLOOR ≤ R ≤ 0xffff` in `collect`; settler policy (§4.4) |
 | L-1 witness padding | canonical numbers; since D-36 no numeric witness items (§2) |
 | L-2 `new_root` size | size check (§4.6) |
-| L-3 empty-leaf exit | `bal > 0` (§7.3) |
-| L-4 genesis DA | genesis OP_RETURN with the initial leaves (§4.1) |
+| L-4 genesis DA | genesis OP_RETURN with the initial state (§4.1) |
 | I-1 public stand-in keys | stated in REPORT; the stand-in is trusted by definition |
-| I-2 SPEC/code mismatches | fixed in this file |
 | I-3 lineage against the current root | argument stated (§4.3) |
 
-Round 2 (`docs/reviews/round2/REVIEW_ROUND2.md`):
+Round 2 (`docs/reviews/round2/REVIEW_ROUND2.md`) and round 2b, a review of its fixes (`REVIEW_ROUND2B.md`):
 
 | Finding | Change |
 |---|---|
-| H-1 third-party `freeze_request` captured the request bond (demonstrated) | output 1 returns the request UTXO to the requester (since 2026-10-30 to `req.dest_spk`); `n_out = 3` (§4.7) |
-| L-1 every exit needed an L1 sponsor | owner-signed exit (`exit_owner`; the only `exit` since 2026-10-30): fee from `bal`, single input (§7.3) |
-| L-2 `REQ_MIN` is recoverable by a spam attacker | economics restated (REPORT §7, THREAT_MODEL L4) |
-| I-1 no on-chain sum check on the withdrawal payouts | `OUT_TOTAL − out0 − change = wd_total` (§4.6, D-26); since D-36 the leaves derive `wd_total` this way |
-| I-2 genesis OP_RETURN size / not script-enforced | one-time user verification stated (§4.1); gsr-net policy relays OP_RETURN up to 100 kB (the 64-account genesis, 3.1 kB of leaves, was accepted under standard policy) |
-| I-3 grandparent parse limited to 128 inputs | legitimate head transactions have ≤ 67 inputs; a larger grandparent cannot reach the base case |
-| I-4 transfers can create sub-dust balances | accepted at the time; **wrong**, see round 2b M-1 below |
-
-Round 2b (`docs/reviews/round2/REVIEW_ROUND2B.md`, a review of the round-2 fixes):
-
-| Finding | Change |
-|---|---|
-| M-1 a sub-330-sat leaf traps the last co-tenant of a frozen output; permissionless splits let an attacker pick the victim (demonstrated under standard policy) | program dust floor: every balance 0 or ≥ 330 after every batch; a withdrawal or request that would leave dust pays out the whole balance; genesis checked (§2). Script-side burning of a sub-dust remainder was not added: with the floor no such remainder can exist |
-| L-1 lineage items unchecked in the genesis base case (wtxid malleation, pinning of S1 / genesis-head `freeze_request`) | base case requires the six items to be empty (§4.3) |
-| I-1 the exit signature binds `pk`, not the leaf | message adds `bal u64 ‖ nonce u32` (§7.3) |
-| I-2 exit version/locktime/nSequence unsigned (v3 re-wrap) | `version = 2` (§7.3); locktime and nSequence variants are identical in effect |
-| I-3 `idx` bits above depth ignored | `idx = 0` after the path loop (§2) |
-| I-4 a sum check could lock under-funded payouts | not applicable: S pins and sums its payouts in the transaction that pays them (D-30) |
-| I-5 raw-key payouts need untweaked signing | moot since 2026-10-30: no output pays a raw key (D-32) |
-| I-6 `REQ_MIN` ≥ 330 | asserted (§10) |
-
-Fix verification (`docs/reviews/round2/REVIEW_ROUND2C.md`): items L-1 and I-1 to I-6 sound. The first M-1 fix
-rejected a request whose remainder would be dust; a 1-sat credit from anyone then turned a forced
-full-balance request into "rejected" (demonstrated). Changed to the sweep rule above; tested.
+| 2 L-2 `REQ_MIN` is recoverable by a spam attacker | economics restated (REPORT §7, THREAT_MODEL L4) |
+| 2 I-1 no on-chain sum check on the withdrawal payouts | `OUT_TOTAL − out0 − change = wd_total` (§4.6, D-26); since D-36 the leaves derive `wd_total` this way |
+| 2 I-2 genesis OP_RETURN size / not script-enforced | one-time user verification stated (§4.1); gsr-net relays OP_RETURN up to 100 kB |
+| 2 I-3 grandparent parse limited to 128 inputs | a settlement has at most 66 inputs (§4.3); a larger grandparent cannot reach the base case |
+| 2b M-1 sub-330-sat balances (then trapped in a frozen output) | the account rollup's dust floor: every balance 0 or ≥ 330 after every batch; a withdrawal or request that would leave dust pays out the whole balance (D-27). The first fix rejected such a request instead; the fix verification (`REVIEW_ROUND2C.md`) showed that a 1-sat credit from anyone then defeats a forced full-balance request |
+| 2b L-1 lineage items unchecked in the genesis base case (wtxid malleation, pinning of S1) | base case requires the six items to be empty (§4.3) |
+| 2b I-4 a sum check could lock under-funded payouts | not applicable: S pins and sums its payouts in the transaction that pays them (D-30) |
