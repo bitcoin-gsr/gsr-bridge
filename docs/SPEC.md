@@ -27,7 +27,7 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - **head**: one UTXO holding all bridged BTC; internal key carries the state.
 - **S**: settlement transaction: head + deposits + requests + fee sponsor → new
   head + one output per withdrawal + change. Its settle leaf runs the STARK
-  verifier on the proof of the transition (§5), so S weighs 309,764 WU for an empty batch
+  verifier on the proof of the transition (§5), so S weighs 309,975 WU for an empty batch
   (measured) plus 48–1,049 WU per item (D-3).
 - **Exits** are withdrawals in a settlement. The operator settles (`settle_op`); without it anyone settles a
   request that is `K` blocks old (`settle_forced`), or anything once `T_op` blocks pass without a settlement
@@ -57,11 +57,12 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 
 ## 3. Constants embedded in leaves
 
-- Per code version: `N_*` and the limits of §10 (`MIN_DEP`, `REQ_MIN`, `R_FLOOR`, `DMAX`, `RMAX`, `PMAX`).
+- Per code version: `N_*` and the limits of §10 (`MIN_DEP`, `REQ_MIN`, `DMAX`, `RMAX`, `PMAX`, `MAX_CHANGE_SPK`).
 - Per side system: in the settle leaves, its verifier with its constants (for RISC Zero, the image ID and the
   control roots; §5); its request length `REQ_LEN` (INTERFACE.md).
 - Per bridge instance (D-38): the genesis outpoint (the lineage base case, §4.3), `operator_pk` (`settle_op`),
-  `T_op` (`settle_any`) and `K` (`settle_forced` and the request `refund`). The leaves, and with them
+  `T_op` (`settle_any`, and `2·T_op` as the shortest deposit refund delay) and `K` (`settle_forced` and the
+  request `refund`). The leaves, and with them
   `HEAD_ROOT`, are built once the genesis coin is chosen.
 
 `DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the head reads them from its **config** instead of embedding them
@@ -83,10 +84,12 @@ block-based, `0 < T_op < 2^16`, `2K < 2^16`.
 
 **Genesis.** Output 0 is the head with `seq = 0`; output 1 is an OP_RETURN with
 the side system's initial state, so DA replay starts from chain data. Users verify the genesis transaction once: they build the leaves from the instance's constants (§3); the
-transaction spends the genesis outpoint, out0 is the head form for `H(config)`, the OP_RETURN state hashes to
-`root`, and it accounts for the head value. Genesis is the grandparent of the second
-settlement, so it must also parse as one (§4.3, D-35): at most 128 inputs, all with empty scriptSigs (segwit
-coins only), and at most 252 outputs. No leaf runs on genesis, so this is the users' check, not Script's.
+transaction spends the genesis outpoint at input 0, out0 is the head form for `H(config)`, the OP_RETURN state
+hashes to `root`, and it accounts for the head value. Genesis is the grandparent of the second settlement, so it
+must also parse as one (§4.3, D-35): at most 128 inputs, all with empty scriptSigs (native segwit or taproot coins,
+not P2SH-wrapped ones), and at most 252 outputs. No leaf runs on genesis, but the first settlement parses it (§4.3
+steps 3 and 4, D-39): a genesis that fails the parse, or spends the genesis outpoint at another input, can never be
+settled, so it collects nothing and loses only the creator's genesis value.
 
 ### 4.2 State and scriptPubKey
 
@@ -111,18 +114,18 @@ authenticates the spent head back to genesis:
    the spent head. Check `H256d(P)` = current input's prevout txid
    (`OP_TX` selector `00 00 00 10 01 00`) and prevout index = 0.
 2. Read `P.in[0].prevout = P[5:41]` (requires `P[4] < 0xfd`).
-3. **Base case**: `P.in[0].prevout` = the genesis outpoint (a constant, §3) → the six
-   grandparent items (`g_head, g_ins, g_nout, g_out0, g_rest, gstate`) must be
-   empty, then done (review 2b L-1: otherwise anyone could pad them and change the wtxid).
-4. Otherwise the prevout index must be 0 and the witness gives the grandparent
-   `G` in pieces `G = g_head(5) ‖ g_ins ‖ g_nout(1) ‖ g_out0(43) ‖ g_rest`:
-   - `H256d(G) = P.in[0].prevout.txid`;
+3. The witness gives a transaction `X` in pieces `X = g_head(5) ‖ g_ins ‖ g_nout(1) ‖ g_out0(43) ‖ g_rest`,
+   which must parse:
    - `n_in = g_head[4] < 0xfd`, `|g_ins| = 41·n_in`, and `g_ins AND M = g_ins`
      where `M` repeats `ff×36 ‖ 00 ‖ ff×4`: every input has an empty scriptSig,
      so each is exactly 41 bytes and the parse is unambiguous;
-   - `g_nout < 0xfd`; `g_out0 = amount(8) ‖ 22 5120 ‖ Q`;
-   - `Q = TAPTWEAK(DATATWEAK(N_head, H(gstate)), HEAD_ROOT)` with `gstate`
-     from the witness and `gstate[0:32] = bridge_id`.
+   - `g_nout < 0xfd`; `g_out0 = amount(8) ‖ 22 5120 ‖ Q`.
+4. **Base case**: `P.in[0].prevout` = the genesis outpoint (a constant, §3), so `P` is genesis: `X = P` and
+   `gstate` must be empty (review 2b L-1: otherwise anyone could pad it and change the wtxid). Genesis thus
+   passes at the first settlement the parse the second applies to it (D-39).
+5. Otherwise `X` is the grandparent `G`: the prevout index must be 0, `H256d(G) = P.in[0].prevout.txid`, and
+   `Q = TAPTWEAK(DATATWEAK(N_head, H(gstate)), HEAD_ROOT)` with `gstate` from the witness and
+   `gstate[0:32] = bridge_id`.
 
 Induction: a head-form output with root `HEAD_ROOT` can only be spent through
 HEAD_ROOT leaves (the internal key has no known discrete log). The leaves compare
@@ -133,13 +136,15 @@ sufficient because every consumer of foreign value — deposit `collect` and req
 `with_head` — pins input 0 to the constant `HEAD_ROOT` form (review I-3). Every head leaf runs this check. So a
 head-form `out0` of a valid transaction
 whose input 0 is a head-form output of the same `bridge_id` descends from the
-genesis outpoint. A copy (any head-form output created another way) fails step 3
-and 4 at its first spend.
+genesis outpoint. A copy (any head-form output created another way) fails step 4
+and 5 at its first spend.
 
-Every settlement becomes the grandparent of the one two steps later, so it must pass step 4 then: its inputs have
+Every settlement becomes the grandparent of the one two steps later, so it must pass step 3 then: its inputs have
 empty scriptSigs and it has at most 252 outputs (`n_out < 0xfd`). The settle leaves check both when they create it
-(§4.6 steps 4 and 6, D-35); a settlement that passed now but failed step 4 later would leave the head unspendable.
-Its input count (≤ 66) is already below the parse's 128.
+(§4.6 steps 4 and 6, D-35); a settlement that passed now but failed step 3 later would leave the head unspendable.
+Its input count (≤ 66) is already below the parse's 128. Genesis, which no leaf creates, is parsed by the first
+settlement instead (step 4). The witness carries `P` in full, so the settle leaves also cap the one output a
+third party can choose, the sponsor's change (§4.6 step 6).
 
 ### 4.4 Deposits (B4, T8, T9, L8, G1)
 
@@ -149,16 +154,15 @@ deposit spk = form(N_deposit, H(dep), DEP_ROOT)
 leaves:
   collect: [dep, head_state] -> own internal key = DATATWEAK(N_deposit, H(dep));
            input 0 prevout spk = form(N_head, H(head_state), HEAD_ROOT);
-           head_state[0:32] = dep[0:32]; 1 ≤ my index ≤ n_in − 2; amount ≥ MIN_DEP;
-           R_FLOOR ≤ R ≤ 0xffff (block-based, no CSV flag bits; review M-4)
+           head_state[0:32] = dep[0:32]; 1 ≤ my index ≤ n_in − 2
   refund:  [sig, dep] -> key check; <R> CSV; refund_pk CHECKSIG
 ```
 
 `recipient` is the side system's (the account rollup's account key). Deposits commit to the bridge
 identity, not to a head outpoint, so they survive head changes. They are credited when a settlement spends them; the proof binds
-the record `outpoint ‖ amount u64 ‖ dep`. A malformed deposit (wrong id, wrong
-encoding, below MIN_DEP, R outside [R_FLOOR, 0xffff]) can never be collected and
-is refunded after `R`.
+the record `outpoint ‖ amount u64 ‖ dep`. The settle leaves check every deposit input, whichever leaf spends it:
+amount ≥ MIN_DEP and `2·T_op ≤ R < 2^16` (block-based, no CSV flag bits; review M-4, D-39). A malformed deposit
+(wrong id, wrong encoding, below MIN_DEP, R outside that range) can never be collected and is refunded after `R`.
 
 **Settler policy** (off-chain, protects the settler's fee, not user funds): include a
 deposit only if it has at least `margin` blocks of its refund delay left, so the
@@ -223,15 +227,17 @@ shortest control block.
    block-based, no other bits set; D-36). BIP 68 then guarantees the request confirmed at least `K` blocks
    earlier.
 4. Deposits and requests: each input's prevout spk equals the form of the given
-   preimage (`|dep| = 100`, `|req| = REQ_LEN`); amounts read with OP_TX; records hashed into
-   `dep_hash`/`req_hash`. `n_in = 2 + d + r`, `d ≤ DMAX = 32`, `r ≤ RMAX = 32`. One loop iteration is
+   preimage (`|dep| = 100`, `|req| = REQ_LEN`); amounts read with OP_TX; each deposit has amount ≥ MIN_DEP and
+   `2·T_op ≤ R < 2^16` (§4.4); records hashed into `dep_hash`/`req_hash`. `n_in = 2 + d + r`, `d ≤ DMAX = 32`, `r ≤ RMAX = 32`. One loop iteration is
    a macro, so unused slots cost ~8 bytes each. The sponsor (input `n_in − 1`) has an empty scriptSig (D-35).
 5. Values: `in0 = old_value`, `out0 = new_value`, and `wd_total = OUT_TOTAL − out0 − amount(out n_out − 1)`, the
    sum of the payouts (D-36); `new_value + wd_total = old_value + Σ dep + Σ req`.
 6. Outputs: `out0.spk = form(N_head, H(bridge_id ‖ new_root ‖ seq+1), HEAD_ROOT)`
    (`|new_root| = 32`);
    if `n_out > 2`: `n_out ≤ PMAX + 2 = 252` (D-35) and `H(OP_TX(outputs 1 .. n_out − 2, COLLATE, amount+spk)) =
-   wd_hash`; else `n_out = 2` and `wd_hash = 0^32` (OP_TX refuses an empty range).
+   wd_hash`; else `n_out = 2` and `wd_hash = 0^32` (OP_TX refuses an empty range). The sponsor's change
+   (out `n_out − 1`) has a scriptPubKey of at most `MAX_CHANGE_SPK = 34` B: the next two settlements carry this
+   transaction in their witness (§4.3), and nothing else bounds the one output a third party chooses (D-39).
 7. DA: `da_hash = H(da_blob)` where `da_blob` is one witness item.
 8. `pi` recomputed from all of the above.
 9. `STARK_VERIFY`: the proof's journal is `pi` (§5).
@@ -317,17 +323,18 @@ Requirement: an archival node that serves witness data.
 |---|---|---|---|
 | T_op | blocks without settlement before `settle_any` | 144 | 3 |
 | K | request age that opens `settle_forced`; the bond refund waits `2K` | 144 | 4 |
-| R | deposit refund delay (depositor's choice) | 288 | 5 |
-| R_FLOOR | minimum R accepted by `collect` | 2·T_op | 3 |
+| R | deposit refund delay (depositor's choice) | 288 | 6 |
+| R_FLOOR | minimum R a settlement accepts | 2·T_op | 6 |
 | MIN_DEP | minimum deposit | 10,000 sat | 10,000 sat |
 | REQ_MIN | minimum bond of a request that can force a settlement | see REPORT §7 (request economics) | 5,000 sat |
 | DMAX, RMAX | deposits / requests per settlement | 32 / 32 | 32 / 32 |
 | PMAX | payouts per settlement (D-35) | 250 | 250 |
+| MAX_CHANGE_SPK | longest scriptPubKey of a settlement's change output (D-39) | 34 B | 34 B |
 | REQ_LEN | request length (side system) | — | 72 (example), 175 (rollup) |
 
 ## 11. Changes after the reviews
 
-The reviews covered the design before D-34. Findings about removed code (the freezes, the frozen pool and its
+Rounds 1 and 2 covered the design before D-34, review 3 the changes D-34 to D-38. Findings about removed code (the freezes, the frozen pool and its
 `exit` and `split` leaves, the certificate) and their fixes are in the research record; the rows below still shape
 main.
 
@@ -340,7 +347,7 @@ Round 1 (`docs/reviews/round1/REVIEW_ROUND1.md`):
 | M-1 request bonds locked | request `refund` leaf after 2K (§4.5) |
 | M-2 cheap forced settlement (then a forced freeze) | `REQ_MIN` on the request that opens `settle_forced`; RMAX 8 → 32 |
 | M-3 non-standard payouts | program rejects them (§4.5) |
-| M-4 depositor-chosen R | `R_FLOOR ≤ R ≤ 0xffff` in `collect`; settler policy (§4.4) |
+| M-4 depositor-chosen R | `R_FLOOR ≤ R ≤ 0xffff`, since D-39 in the settle leaves with `R_FLOOR = 2·T_op`; settler policy (§4.4) |
 | L-1 witness padding | canonical numbers; since D-36 no numeric witness items (§2) |
 | L-2 `new_root` size | size check (§4.6) |
 | L-4 genesis DA | genesis OP_RETURN with the initial state (§4.1) |
@@ -356,5 +363,18 @@ Round 2 (`docs/reviews/round2/REVIEW_ROUND2.md`) and round 2b, a review of its f
 | 2 I-2 genesis OP_RETURN size / not script-enforced | one-time user verification stated (§4.1); gsr-net relays OP_RETURN up to 100 kB |
 | 2 I-3 grandparent parse limited to 128 inputs | a settlement has at most 66 inputs (§4.3); a larger grandparent cannot reach the base case |
 | 2b M-1 sub-330-sat balances (then trapped in a frozen output) | the account rollup's dust floor: every balance 0 or ≥ 330 after every batch; a withdrawal or request that would leave dust pays out the whole balance (D-27). The first fix rejected such a request instead; the fix verification (`REVIEW_ROUND2C.md`) showed that a 1-sat credit from anyone then defeats a forced full-balance request |
-| 2b L-1 lineage items unchecked in the genesis base case (wtxid malleation, pinning of S1) | base case requires the six items to be empty (§4.3) |
+| 2b L-1 lineage items unchecked in the genesis base case (wtxid malleation, pinning of S1) | base case requires `gstate` to be empty and, since D-39, the five pieces to be genesis itself (§4.3) |
 | 2b I-4 a sum check could lock under-funded payouts | not applicable: S pins and sums its payouts in the transaction that pays them (D-30) |
+
+Review 3 (2026-11-03; D-34 to D-38, three independent reviewers running their attacks on gsr-net's consensus code;
+no theft path found; fixes in D-39):
+
+| Finding | Change |
+|---|---|
+| A genesis input with a scriptSig (a P2SH-wrapped segwit coin) passed the users' check; the first settlement collected deposits and every later one failed | the first settlement parses genesis as a grandparent (§4.3 step 4) |
+| A genesis that spends the genesis outpoint at another input than 0 can never be settled | the users' check names input 0 (§4.1); such a genesis collects nothing |
+| The sponsor's change scriptPubKey was unbounded: a re-sponsored settlement could add hundreds of kWU to the next two | change scriptPubKey ≤ 34 B (§4.6 step 6) |
+| A deposit spent by its own `refund` leaf inside a settlement skipped the R check | the settle leaves check `MIN_DEP` and R for every deposit input; `collect` no longer does (§4.4) |
+| `R_FLOOR` was 3 blocks for every `T_op` | `R ≥ 2·T_op` with the instance's `T_op` (§4.4) |
+| The instance bounds were a Python `assert` (gone under `python -O`) | `covenants.Instance` raises `ValueError` |
+| THREAT_MODEL L6 still claimed an operator window | L6 corrected |

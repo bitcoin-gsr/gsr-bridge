@@ -121,14 +121,10 @@ def script_sighash(tx, spent, idx, info, leaf):
 
 
 def gp_pieces(G):
-    """Grandparent pieces (SPEC §4.3): g_head5, g_ins, g_nout, g_out0, g_rest."""
+    """Grandparent pieces (SPEC §4.3): g_head5, g_ins, g_nout, g_out0, g_rest. The settle leaves check that they
+    parse (every input with an empty scriptSig, one-byte counts)."""
     s = nowit(G)
-    n_in = s[4]
-    assert n_in < 0xfd
-    ins_end = 5 + 41 * n_in
-    for i in range(n_in):
-        assert s[5 + 41 * i + 36] == 0, "grandparent input with scriptSig"
-    assert s[ins_end] < 0xfd, "grandparent with more than 252 outputs"
+    ins_end = 5 + 41 * s[4]
     return [s[:5], s[5:ins_end], s[ins_end:ins_end + 1], s[ins_end + 1:ins_end + 44], s[ins_end + 44:]]
 
 
@@ -208,10 +204,10 @@ class Bridge:
         return self.inst.head_info(self.head.state)
 
     def lineage_items(self):
+        """P, then the grandparent's pieces and state; for the first settlement, P's own pieces (genesis) and an
+        empty state."""
         h = self.head
-        if h.G is None:
-            return [nowit(h.P), b"", b"", b"", b"", b"", b""]
-        return [nowit(h.P), *gp_pieces(h.G), h.gstate]
+        return [nowit(h.P), *gp_pieces(h.P if h.G is None else h.G), h.gstate]
 
     # ------------------------------------------------------------------
     def deposit_tx(self, user, recipient, amount, R, feerate=1.0, bid=None):

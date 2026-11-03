@@ -20,7 +20,7 @@ sets one, and `covenants.Instance` builds one bridge's leaves around the side sy
 | Tests (`tests/`) | What it does |
 |---|---|
 | `example_side_system.py` | An example side system: balances, deposits and forced withdrawals, no transfers (`REQ_LEN = 72`) |
-| `test_offline.py` | The bridge on the example side system: 30 consensus cases (lifecycle, all three settle leaves, attacks, review regressions, refunds) → `measurements/offline_bridge.json` |
+| `test_offline.py` | The bridge on the example side system: 34 consensus cases (lifecycle, all three settle leaves, attacks, review regressions, refunds) → `measurements/offline_bridge.json` |
 
 The measurements of Ekrem's ported verifiers for VERIFIER_SIZE.md are in `../verifier_size/`, outside the bridge.
 

@@ -15,8 +15,8 @@ verifier with a real proof of our program (D-14). Ekrem's Stwo verifier is measu
 
 - **The bridge's verifier (measured).** RISC Zero's verifier, bound to `pi` and compressed with gsr-tooling, runs
   inside the settlement (D-3):
-  - **306,605 WU** of a 309,764 WU settlement with an empty batch;
-  - 1.857 B of 3.096 B varops (60%) on a real seal.
+  - **306,605 WU** of a 309,975 WU settlement with an empty batch;
+  - 1.857 B of 3.097 B varops (60%) on a real seal.
 
   One settlement may fill a 4 MWU block, so ≈ 3.69 MWU are left for the batch (≈ 90 kWU under gsr-net's 400 kWU
   relay limit, which the settlement also meets). The settle leaf unrolls to 3.39 MB of the 4 MB consensus limit
@@ -49,15 +49,15 @@ gsr-rollup's `rollup/zkproof/README.md`).
 
 | | RISC Zero as ported, alone | **Bridge settlement** (`gsr anchor` + `gsr compress`, bound to `pi`) |
 |---|---:|---:|
-| Weight | 390,426 | **309,764** (verifier 306,605) |
+| Weight | 390,426 | **309,975** (verifier 306,605) |
 | Proof items (witness, unchanged) | 227,724 B (762 items) | same |
 | ↳ of which per-query | 50 × 4,172 = 208,600 B (seal) | same |
-| Verifier script | 160,600 B | 77,140 B (settle leaf 78,991 B in all) |
+| Verifier script | 160,600 B | 77,140 B (settle leaf 79,001 B in all) |
 | ↳ macro declarations | 13,356 B (14) | 14,777 B (678) |
 | ↳ main script | 147,244 B | 62,363 B |
-| Varops used / budget | 1.767 B / 3.904 B (45%) | 1.857 B / 3.096 B (60%) |
+| Varops used / budget | 1.767 B / 3.904 B (45%) | 1.857 B / 3.097 B (60%) |
 | ↳ unrolling charge | 223.7 M | 286.2 M |
-| Unrolled script (4 MB limit) | 3,361,215 B (84%) | 3,391,185 B (85%) |
+| Unrolled script (4 MB limit) | 3,361,215 B (84%) | 3,391,691 B (85%) |
 | Varops floor (varops / 10,000) | 177k WU | 186k WU |
 
 `gsr anchor` rewrote 8,479 reads at depth ≥ 320 (`<d> PICK` → `OP_DEPTH <H−d> OP_SUB OP_PICK`, H fixed by the
@@ -146,29 +146,29 @@ definition rules out.
 ## C5. Amortization (derived from measured weights; gsr-rollup `rollup/measure/amortize.py`)
 
 Inputs (measured):
-- settlement S with the RISC Zero verifier, empty batch: 309,764 WU (the verifier 306,605 WU of it; with the
-  stand-in, 3,159 WU).
+- settlement S with the RISC Zero verifier, empty batch: 309,975 WU (the verifier 306,605 WU of it; with the
+  stand-in, 3,370 WU).
 - marginal costs inside S:
 
   | Item | WU each |
   |---|---:|
-  | deposit | +800 |
+  | deposit | +772 |
   | request | +1,049 |
   | transfer to a new account (DA) | +49 |
   | withdrawal (its P2TR payout output) | +173 |
 
-Settlement fixed cost: 309.8k WU. One settlement may fill a 4 MWU block, leaving ≈ 3.69 MWU for the batch;
+Settlement fixed cost: 310.0k WU. One settlement may fill a 4 MWU block, leaving ≈ 3.69 MWU for the batch;
 gsr-net's 400 kWU relay limit leaves ≈ 90 kWU (D-3).
 
 | Transfers per settlement | WU per transfer | vB per transfer |
 |---:|---:|---:|
-| 10 | 31,025 | 7,756 |
-| 100 | 3,147 | 787 |
+| 10 | 31,047 | 7,762 |
+| 100 | 3,149 | 787 |
 | 1,000 | 359 | 90 |
-| 1,843 (fills the 400 kWU relay limit) | 217 | 54 |
-| 75,409 (fills a 4 MWU block) | 53 | 13 |
+| 1,839 (fills the 400 kWU relay limit) | 218 | 54 |
+| 75,404 (fills a 4 MWU block) | 53 | 13 |
 
-- **Deposit.** The user's deposit transaction is 616 WU. The settlement adds 800 WU plus a share of the fixed cost.
+- **Deposit.** The user's deposit transaction is 616 WU. The settlement adds 772 WU plus a share of the fixed cost.
 - **Withdrawal.** About 173 WU each (its output in S), plus a share of the fixed cost.
 - **Several bridges.** Each bridge settles with its own proof. One proof for several bridges or settlements needs
   the two-transaction design (`docs/notes/two-transaction-settlement.md`).

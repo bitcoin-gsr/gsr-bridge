@@ -29,14 +29,14 @@ only settlement transaction: head + deposits + requests + sponsor in, new head +
 Why: it removes a transaction type (V and its funding transaction G_v), an output type (the certificate), the
 prover key, the certificate check in S (reflecting V and G_v) and review fix H-3. Racing `settle_any`
 settlements conflict on the head, so a loser pays nothing (before, its V still confirmed).
-Cost (measured: an empty settlement is 309,764 WU, the verifier 306,605 WU of it; the rest derived from the
+Cost (measured: an empty settlement is 309,975 WU, the verifier 306,605 WU of it; the rest derived from the
 measured per-item weights, gsr-rollup's `measurements/amortization.json`):
 - one settlement may fill a 4 MWU block: ≈ 3.69 MWU of room for the batch, about 75,000 transfers to new accounts
   (49 WU each; proving is the next limit). Deposits and requests stay capped at DMAX = RMAX = 32, payouts at
   PMAX = 250 (D-35);
 - `settle_op` and `settle_forced` may spend an unconfirmed head, so by consensus one bridge can chain up to 12
   settlements per block (11 with 32 requests each: 352 requests per block);
-- gsr-net's relay policy is tighter: its 400 kWU transaction limit leaves ≈ 90 kWU for the batch (1,843 transfers
+- gsr-net's relay policy is tighter: its 400 kWU transaction limit leaves ≈ 90 kWU for the batch (1,839 transfers
   to new accounts), and two unconfirmed settlements of one bridge exceed its 404 kWU cluster limit, so a bridge
   whose settlements go through the mempool settles once per block (THREAT_MODEL M7);
 - no proof shared between bridges or settlements, and no TRUC for S (over 40 kWU).
@@ -272,3 +272,28 @@ guest are unchanged.
 Lost: the leaves can no longer be built before the genesis coin is chosen, and each instance has its own
 `HEAD_ROOT`, `DEP_ROOT` and `REQ_ROOT` (`covenants.Instance`). Wallets take the deposit and request roots from
 the config.
+
+## D-39 Review 3: genesis parsed at the first settlement, the change capped, deposits checked by the settle leaves (2026-11-03; L6, L8, L13, M6)
+Review 3, three independent reviews of D-34 to D-38 that ran their attacks on gsr-net's consensus code, found no
+theft path and seven smaller issues (SPEC §11). The fixes:
+- **Genesis is parsed at the first settlement.** In the base case the lineage items are genesis's own pieces: they
+  must equal `P` and pass the parse a later settlement applies to a grandparent (empty scriptSigs, one-byte
+  counts, a P2TR output 0). Before, a genesis with a P2SH-wrapped segwit input passed the users' check and the
+  first settlement, which collected deposits; every later settlement then failed, which locked them. Now such a
+  genesis fails at the first settlement, before it collects anything. `gstate` stays empty in the base case
+  (review 2b L-1).
+- **The sponsor's change scriptPubKey is at most 34 B.** `pi` does not pin the sponsor, so anyone can re-sponsor a
+  settlement, and the next two settlements carry it in their witness: a 200 kB change added 200 kWU to each
+  (measured), and within relay policy about 22 kB fits.
+- **The settle leaves check every deposit input**, whichever leaf spends it: amount ≥ `MIN_DEP` and
+  `2·T_op ≤ R < 2^16`, with the instance's `T_op`. `collect` no longer checks them, since it only runs inside a
+  settlement. Before, a deposit spent by its own `refund` leaf inside a settlement skipped the R check (harmless,
+  since it needs the depositor's signature), and `R_FLOOR` was 3 blocks for every `T_op`.
+- **`covenants.Instance` raises `ValueError`** for out-of-range parameters. It used an `assert`, which `python -O`
+  strips; a `T_op` with bit 31 set then turned `settle_any`'s CSV into a no-op.
+- THREAT_MODEL L6 no longer claims an operator window (`settle_forced` lets anyone settle an old request).
+Cost (measured): the settle leaves grow by 10 B and `collect` shrinks from 250 to 222 B, so a settlement gains
+10 WU and saves 28 WU per deposit. The first settlement carries genesis twice: with the real verifier an empty one
+weighs 309,975 WU (was 309,764). The capacity figures of D-3 shift by under 0.3%.
+Rejected: leaving genesis to the users' one-time check (L13's former residual). The checklist was easy to get
+wrong, and the first settlement already holds genesis as `P`.

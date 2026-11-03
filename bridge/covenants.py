@@ -34,11 +34,11 @@ N_HEAD, N_DEP, N_REQ = (base_key(n) for n in ("head", "deposit", "request"))
 ORACLE_SK, ORACLE_PK = key("proof-oracle (stand-in for the STARK verifier)")
 MIN_DEP = 10_000
 REQ_MIN = 5_000          # minimum bond of a request that can force a settlement (review M-2)
-R_FLOOR = 3              # minimum deposit refund delay in blocks (review M-4; production: >= 2*T_op)
 DMAX = 32                # deposits per settlement handled by the (macro) loop
 RMAX = 32                # requests per settlement
 PMAX = 250               # payouts per settlement: S must parse as a later grandparent, whose output count is one byte (D-35)
 NIN_MAX_LOG2 = 7         # grandparent parse supports up to 2^7 = 128 inputs
+MAX_CHANGE_SPK = 34      # the sponsor's change: P carries it into the next two settlements' witnesses
 MASK_UNIT = b"\xff" * 36 + b"\x00" + b"\xff" * 4
 
 CONFIG_LEN = 64          # DEP_ROOT || REQ_ROOT (D-4)
@@ -65,7 +65,10 @@ def head_input0_check(b, cx, hstate_name, head_root):
 # ---------------------------------------------------------------------------
 # Head
 def lineage(b, cx, names):
-    """SPEC §4.3. names: P, g5, gi, gn, go, gr, gstate, gen (36 B), bid. Consumes the lineage items."""
+    """SPEC §4.3. names: P, g5, gi, gn, go, gr, gstate, gen (36 B), bid. Consumes the lineage items.
+    The pieces g5 ‖ gi ‖ gn ‖ go ‖ gr are the grandparent G or, when P is the genesis transaction, P itself. Both
+    must parse as a grandparent, so a genesis that the second settlement could not parse fails at the first one,
+    before it collects anything."""
     P, g5, gi, gn, go, gr, gstate, gen, bid = names
     b.pick(P, as_="_p").op(OP_HASH256, 1, ["_ptxid"])
     optx(b, S_CUR_PREVTXID, "_curtx")
@@ -75,36 +78,37 @@ def lineage(b, cx, names):
     substr(b, P, 4, 1, "_pn")
     b.top("_pn").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
     substr(b, P, 5, 36, "pprev")
+    b.pick(g5, as_="_g").pick(gi, as_="_x").op(OP_CAT, 2, ["_g"]).pick(gn, as_="_x").op(OP_CAT, 2, ["_g"])
+    b.pick(go, as_="_x").op(OP_CAT, 2, ["_g"]).pick(gr, as_="_x").op(OP_CAT, 2, ["X"])
+    # version and input count; every input has an empty scriptSig (the mask keeps all but the scriptSig byte)
+    size_eq(b, g5, 5)
+    substr(b, g5, 4, 1, "_nin")
+    b.pick("_nin", as_="_n'").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
+    b.pick(gi, as_="_x").op(OP_SIZE, 1, ["_x", "_sz"]).drop("_x")
+    b.pick("_nin", as_="_n'").push(41, "_41").op(OP_MUL, 2, ["_want"]).op(OP_NUMEQUALVERIFY, 2)
+    b.push(MASK_UNIT, "_m")
+    for _ in range(NIN_MAX_LOG2):
+        b.op(OP_DUP, 1, ["_m", "_m2"]).op(OP_CAT, 2, ["_m"])
+    b.top("_nin").push(41, "_41").op(OP_MUL, 2, ["_ml"])
+    b.top("_m", "_ml").op(OP_LEFT, 2, ["_mask"])
+    b.pick(gi, as_="_x").op(OP_AND, 2, ["_and"])
+    b.pick(gi, as_="_x")
+    eqv(b, "_and", "_x")
+    # one-byte output count; output 0 is a P2TR
+    size_eq(b, gn, 1)
+    b.pick(gn, as_="_x").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
+    size_eq(b, go, 43)
+    substr(b, go, 8, 3, "_pfx")
+    b.push(bytes.fromhex("225120"), "_w")
+    eqv(b, "_pfx", "_w")
     b.pick("pprev", as_="_pp").pick(gen, as_="_gen").op(OP_EQUAL, 2, ["isbase"]).op(OP_NOT, 1, ["notbase"])
 
     def notbase(bb):
-        # P spends output 0 of the grandparent G, an earlier settlement of this bridge (SPEC §4.3 step 4)
+        # P spends output 0 of the grandparent G, an earlier settlement of this bridge (SPEC §4.3 step 4), whose
+        # output 0 is the head of gstate under this HEAD_ROOT
         substr(bb, "pprev", 32, 4, "_v")
         bb.push(bytes(4), "_z")
         eqv(bb, "_v", "_z")
-        bb.pick(g5, as_="_g").pick(gi, as_="_x").op(OP_CAT, 2, ["_g"]).pick(gn, as_="_x").op(OP_CAT, 2, ["_g"])
-        bb.pick(go, as_="_x").op(OP_CAT, 2, ["_g"]).pick(gr, as_="_x").op(OP_CAT, 2, ["_g"]).op(OP_HASH256, 1, ["gtxid"])
-        # version and input count; every input has an empty scriptSig (the mask keeps all but the scriptSig byte)
-        size_eq(bb, g5, 5)
-        substr(bb, g5, 4, 1, "_nin")
-        bb.pick("_nin", as_="_n'").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
-        bb.pick(gi, as_="_x").op(OP_SIZE, 1, ["_x", "_sz"]).drop("_x")
-        bb.pick("_nin", as_="_n'").push(41, "_41").op(OP_MUL, 2, ["_want"]).op(OP_NUMEQUALVERIFY, 2)
-        bb.push(MASK_UNIT, "_m")
-        for _ in range(NIN_MAX_LOG2):
-            bb.op(OP_DUP, 1, ["_m", "_m2"]).op(OP_CAT, 2, ["_m"])
-        bb.top("_nin").push(41, "_41").op(OP_MUL, 2, ["_ml"])
-        bb.top("_m", "_ml").op(OP_LEFT, 2, ["_mask"])
-        bb.pick(gi, as_="_x").op(OP_AND, 2, ["_and"])
-        bb.pick(gi, as_="_x")
-        eqv(bb, "_and", "_x")
-        # one-byte output count; output 0 is a P2TR whose key is the head of gstate under this HEAD_ROOT
-        size_eq(bb, gn, 1)
-        bb.pick(gn, as_="_x").push(0xfd, "_fd").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
-        size_eq(bb, go, 43)
-        substr(bb, go, 8, 3, "_pfx")
-        bb.push(bytes.fromhex("225120"), "_w")
-        eqv(bb, "_pfx", "_w")
         substr(bb, go, 11, 32, "gQ")
         bb.pick(gstate, as_="_gs")
         bb.op(OP_SIZE, 1, ["_gs", "_gsz"]).push(STATE_LEN, "_72").op(OP_EQUALVERIFY, 2)
@@ -116,15 +120,18 @@ def lineage(b, cx, names):
         optx(bb, S_ROOT, "_R")
         bb.call(M_TT(cx), ["_K", "_R"], ["gQwant"])
         eqv(bb, "gQ", "gQwant")
+        bb.pick("X", as_="_x").op(OP_HASH256, 1, ["gtxid"])
         substr(bb, "pprev", 0, 32, "_gt")
         eqv(bb, "gtxid", "_gt")
 
     def base(bb):
-        # genesis parent: the grandparent items are unused and must be empty, so nobody can pad them (review 2b L-1)
-        for n in (g5, gi, gn, go, gr, gstate):
-            size_eq(bb, n, 0)
+        # P is the genesis transaction: the pieces are P itself, and gstate is unused and must be empty, so nobody
+        # can pad it (review 2b L-1)
+        bb.pick("X", as_="_x").pick(P, as_="_p")
+        eqv(bb, "_x", "_p")
+        size_eq(bb, gstate, 0)
     b.if_("notbase", notbase, base)
-    for n in ("pprev", P, g5, gi, gn, go, gr, gstate):
+    for n in ("X", "pprev", P, g5, gi, gn, go, gr, gstate):
         b.drop(n)
     return b
 
@@ -237,7 +244,13 @@ def build_settle(mode, inst, vscript=None):
                 eqv(bx, "_spk", "_ispk")
                 bx.pick("_ix", as_="_i").push(S_IN_AMT, "_sel").op(OP_TX, 2, ["_amt"])
                 if tag == "dep":
+                    # every deposit input, whichever leaf spends it: at least MIN_DEP, and a refund delay
+                    # 2·T_op <= R < 2^16, block-based with no disable or type flag (review M-4)
                     bx.pick("_amt", as_="_a").push(MIN_DEP, "_m").op(OP_GREATERTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
+                    substr(bx, "item", 96, 4, "_R")
+                    bx.pick("_R", as_="_R2")
+                    ge_verify(bx, "_R2", 2 * inst.T_op)
+                    bx.top("_R").push(1 << 16, "_m").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
                 bx.top("total").pick("_amt", as_="_a").op(OP_ADD, 2, ["total"])
                 bx.top("_ix").push(S_IN_OUTPOINT, "_sel").op(OP_TX, 2, ["_op"])
                 bx.top("_amt")
@@ -273,6 +286,9 @@ def build_settle(mode, inst, vscript=None):
     optx(b, S_NOUT, "nout")
     optx(b, S_OUT_TOTAL, "_paid")
     b.pick("nout", as_="_ci").op(OP_1SUB, 1, ["_ci"]).push(S_OUT_AMT, "_sel").op(OP_TX, 2, ["_chg"])
+    b.pick("nout", as_="_ci").op(OP_1SUB, 1, ["_ci"]).push(S_OUT_SPK, "_sel").op(OP_TX, 2, ["_cspk"])
+    b.op(OP_SIZE, 1, ["_cspk", "_csz"]).push(MAX_CHANGE_SPK + 1, "_m").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
+    b.drop("_cspk")
     b.top("_paid", "_chg").op(OP_SUB, 2, ["_paid"])
     b.pick("oldv", as_="_o").top("dsum").op(OP_ADD, 2, ["_in"]).top("rsum").op(OP_ADD, 2, ["_in"])
     b.pick("_paid", as_="_p")
@@ -352,7 +368,7 @@ def head_state(bid, root, seq):
 
 # ---------------------------------------------------------------------------
 # Deposits and requests (embed HEAD_ROOT)
-def build_with_head(N, item_len, head_root, extra=None):
+def build_with_head(N, item_len, head_root):
     cx = Ctx()
     b = ScriptBuilder(["hstate", "item"], cx.macros)
     size_eq(b, "item", item_len)
@@ -363,20 +379,8 @@ def build_with_head(N, item_len, head_root, extra=None):
     eqv(b, "_ib", "_hb")
     head_input0_check(b, cx, "hstate", head_root)
     check_index(b, 1, hi_from_end=2)    # input 0 is the head, the last input the sponsor
-    if extra:
-        extra(b)
     b.finish()
     return b.script()
-
-
-def dep_min(b):
-    optx(b, S_CUR_AMT, "_a")
-    b.push(MIN_DEP, "_m").op(OP_GREATERTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
-    # refund delay R_FLOOR <= R <= 0xffff: block-based, no disable/type flags (review M-4)
-    substr(b, "item", 96, 4, "_R")
-    b.pick("_R", as_="_R2")
-    ge_verify(b, "_R2", R_FLOOR)
-    b.top("_R").push(0x10000, "_m").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
 
 
 def build_dep_refund():
@@ -427,15 +431,18 @@ class Instance:
     bridge_id = H(config) commit to every leaf."""
 
     def __init__(self, gen, operator_pk, T_op, K):
-        # relative timers are CSV operands: block-based, below 2^16 (the request refund waits 2K)
-        assert len(gen) == 36 and len(operator_pk) == 32 and 0 < T_op < 1 << 16 and 0 < K and 2 * K < 1 << 16
+        # relative timers are CSV operands: block-based, below 2^16 (the request refund waits 2K, a deposit's R at
+        # least 2·T_op)
+        if not (len(gen) == 36 and len(operator_pk) == 32 and 0 < T_op and 2 * T_op < 1 << 16 and 0 < K
+                and 2 * K < 1 << 16):
+            raise ValueError("bridge instance parameters out of range")
         self.gen, self.operator_pk, self.T_op, self.K = gen, operator_pk, T_op, K
         self.settle_op, self.settle_any, self.settle_forced = (build_settle(m, self, VSCRIPT)
                                                                for m in ("op", "any", "forced"))
         self.head_leaves = [("settle_op", self.settle_op),
                             [("settle_any", self.settle_any), ("settle_forced", self.settle_forced)]]
         self.head_root = c2tree(N_HEAD, self.head_leaves).merkle_root
-        self.dep_collect = build_with_head(N_DEP, DEP_LEN, self.head_root, dep_min)
+        self.dep_collect = build_with_head(N_DEP, DEP_LEN, self.head_root)
         self.dep_leaves = [("collect", self.dep_collect), ("refund", DEP_REFUND)]
         self.dep_root = c2tree(N_DEP, self.dep_leaves).merkle_root
         self.req_with_head, self.req_refund = build_with_head(N_REQ, REQ_LEN, self.head_root), build_req_refund(K)

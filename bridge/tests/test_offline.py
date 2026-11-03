@@ -16,8 +16,8 @@ import example_side_system as side  # noqa: E402
 
 covenants.use_side_system(side.REQ_LEN)
 import transactions  # noqa: E402
-from gsrlib import CScript, CTxOut, OP_1, OP_DROP, sha, measure_txs  # noqa: E402
-from transactions import Utxo, utxo_of  # noqa: E402
+from gsrlib import CScript, CTxOut, OP_1, OP_DROP, leaf_witness, sha, sign_schnorr, measure_txs  # noqa: E402
+from transactions import Utxo, script_sighash, utxo_of  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -57,10 +57,17 @@ def main():
     g, gs = bridge.genesis(ws["creator"], side.root(bal0), 10_000, side.state_bytes(bal0), side=bal0)
     add("genesis (key path)", g, gs)
     head0 = bridge.head
+    R = 2 * bridge.T_op         # the shortest deposit refund delay a settlement accepts
+    for bad in ({"T_op": 1 << 31 | 3}, {"K": 40_000}):
+        try:
+            covenants.Instance(bytes(36), bridge.op_pk, **{"T_op": 3, "K": 4, **bad})
+            raise AssertionError(f"Instance accepted {bad}")
+        except ValueError:
+            pass
 
     # S1: the operator collects two deposits
-    d1, d1s, dep1 = bridge.deposit_tx(ws["alice"], A, 200_000, R=5)
-    d2, d2s, dep2 = bridge.deposit_tx(ws["bob"], B, 150_000, R=5)
+    d1, d1s, dep1 = bridge.deposit_tx(ws["alice"], A, 200_000, R=R)
+    d2, d2s, dep2 = bridge.deposit_tx(ws["bob"], B, 150_000, R=R)
     du1, du2 = utxo_of(d1, 0), utxo_of(d2, 0)
     bal1, tr1, _ = side.run(bridge.bid, bal0, 0, recs((du1, dep1), (du2, dep2)), [], OPB)
     S1, S1s, adv1 = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110, side=bal1)
@@ -76,16 +83,49 @@ def main():
     add("NEG settle_op with a non-operator signature", S1m, S1ms, "SCHNORR_SIG")
     S1p, S1ps, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110)
     st = S1p.wit.vtxinwit[0].scriptWitness.stack
-    st[st.index(transactions.nowit(head0.P)) + 2] = b"\x00" * 64
-    add("NEG genesis-case settlement with a padded lineage item (review 2b L-1)", S1p, S1ps, "EQUALVERIFY")
-    # deposits with R below R_FLOOR are never collectable (review M-4)
-    for R, expect in ((covenants.R_FLOOR - 1, "VERIFY"), (covenants.R_FLOOR, "pass")):
-        d, _, dep = bridge.deposit_tx(ws["carol"], C, 50_000, R=R)
+    st[st.index(transactions.nowit(head0.P)) + 6] = b"\x00" * 64
+    add("NEG genesis-case settlement with a padded grandparent state (review 2b L-1)", S1p, S1ps, "EQUALVERIFY")
+    S1q, S1qs, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110)
+    st = S1q.wit.vtxinwit[0].scriptWitness.stack
+    st[st.index(transactions.nowit(head0.P)) + 5] += b"\x00"
+    add("NEG genesis-case settlement whose genesis pieces are not genesis", S1q, S1qs, "EQUALVERIFY")
+    S1c, S1cs, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110)
+    S1c.vout[-1].scriptPubKey = CScript(bytes([0x6a, 33]) + bytes(33))
+    ws["sponsor"].sign_input(S1c, S1cs, len(S1cs) - 1)
+    add("NEG change scriptPubKey of 35 B (P is carried into the next two settlements)", S1c, S1cs, "VERIFY")
+    # deposits with R below 2·T_op are never collectable (review M-4), whichever leaf spends them
+    for Rd, expect in ((R - 1, "VERIFY"), (R, "pass")):
+        d, _, dep = bridge.deposit_tx(ws["carol"], C, 50_000, R=Rd)
         du = utxo_of(d, 0)
         _, tr, _ = side.run(bridge.bid, bal0, 0, recs((du, dep)), [], OPB)
         S, Ss, _ = bridge.settle_tx(tr, [du], [], ws["sponsor"], height=110)
-        add(f"{'NEG' if expect != 'pass' else 'control:'} settlement collects a deposit with R = {R} "
-            f"(R_FLOOR = {covenants.R_FLOOR})", S, Ss, expect)
+        add(f"{'NEG' if expect != 'pass' else 'control:'} settlement collects a deposit with R = {Rd} "
+            f"(2·T_op = {R})", S, Ss, expect)
+    d, _, dep = bridge.deposit_tx(ws["carol"], C, 50_000, R=1 << 31 | R)
+    du = utxo_of(d, 0)
+    _, tr, _ = side.run(bridge.bid, bal0, 0, recs((du, dep)), [], OPB)
+    S, Ss, _ = bridge.settle_tx(tr, [du], [], ws["sponsor"], height=110)
+    S.vin[1].nSequence = transactions.NONFINAL
+    info = bridge.inst.dep_info(dep)
+    sig = sign_schnorr(ws["carol"].sk, script_sighash(S, Ss, 1, info, "refund"), aux=bytes(32))
+    S.wit.vtxinwit[1].scriptWitness.stack = leaf_witness(info, "refund", sig, dep)
+    ws["sponsor"].sign_input(S, Ss, len(Ss) - 1)
+    add("NEG deposit with R = 2^31 | 2·T_op spent by its own refund leaf inside a settlement", S, Ss, "VERIFY")
+    # genesis is parsed at the first settlement: an input with a scriptSig (a P2SH-wrapped segwit coin) would
+    # make every later settlement fail, after this one had collected deposits
+    gb = transactions.Bridge(T_op=3, K=4)
+    gcoin = ws["creator"].take()
+    gb.inst = covenants.Instance(gcoin.outpoint36, gb.op_pk, 3, 4)
+    gb.bid = gb.inst.bid
+    gst = covenants.head_state(gb.bid, side.root(bal0), 0)
+    gtx = transactions.mk([(gcoin, 0xffffffff)], [(10_000, gb.inst.head_info(gst).scriptPubKey), (0, ws["creator"].spk)])
+    gtx.vin[0].scriptSig = CScript([bytes.fromhex("0020") + bytes(32)])
+    gb.head = transactions.Head(gst, utxo_of(gtx, 0), gtx, None, b"", 0, 0, bal0)
+    d, _, dep = gb.deposit_tx(ws["carol"], C, 50_000, R=R)
+    du = utxo_of(d, 0)
+    _, tr, _ = side.run(gb.bid, bal0, 0, recs((du, dep)), [], OPB)
+    S, Ss, _ = gb.settle_tx(tr, [du], [], ws["sponsor"], height=110)
+    add("NEG first settlement of a genesis with a scriptSig (P2SH-wrapped segwit coin)", S, Ss, "EQUALVERIFY")
     bridge.advance(S1, *adv1)
 
     # S2: after T_op without a settlement anyone settles; alice's request is honoured, mallory's rejected
@@ -117,7 +157,7 @@ def main():
     bridge.advance(S2, *adv2)
 
     # S3: the operator censors bob's request; K blocks later anyone settles it (proof-only exit)
-    d3, _, dep3 = bridge.deposit_tx(ws["carol"], C, 100_000, R=5)
+    d3, _, dep3 = bridge.deposit_tx(ws["carol"], C, 100_000, R=R)
     du3 = utxo_of(d3, 0)
     rqb = side.make_request(bridge.bid, B, 150_000)
     rb, _ = bridge.request_tx(ws["bob"], rqb, bond=covenants.REQ_MIN)
@@ -186,16 +226,16 @@ def main():
     fb = transactions.Bridge(3, 4)
     fb.inst, fb.bid = bridge.inst, bridge.bid
     fb.head = transactions.Head(fake_state, utxo_of(fake_g, 0), fake_g, None, b"", 0, 0)
-    d4, _, dep4 = bridge.deposit_tx(ws["carol"], C, 100_000, R=5)
+    d4, _, dep4 = bridge.deposit_tx(ws["carol"], C, 100_000, R=R)
     du4 = utxo_of(d4, 0)
     _, trf, _ = side.run(fb.bid, mal, 0, recs((du4, dep4)), [], OPB)
     S4, S4s, _ = fb.settle_tx(trf, [du4], [], ws["mallory"], height=200, mode="any")
     add("NEG covenant copy collects a real deposit (lineage)", S4, S4s, "EQUALVERIFY")
 
     # refunds: a deposit after R, a request bond after 2K (review M-1), both with the refund key
-    RD, RDs = bridge.refund_tx(du4, dep4, ws["carol"], R=5)
+    RD, RDs = bridge.refund_tx(du4, dep4, ws["carol"], R=R)
     add("deposit refund after R", RD, RDs)
-    RDe, RDes = bridge.refund_tx(du4, dep4, ws["carol"], R=4)
+    RDe, RDes = bridge.refund_tx(du4, dep4, ws["carol"], R=R - 1)
     add("NEG deposit refund before R", RDe, RDes, "UNSATISFIED_LOCKTIME")
     sk_c = covenants.key("example carol")[0]
     rqc = side.make_request(bridge.bid, C, 5_000)

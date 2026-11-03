@@ -98,7 +98,7 @@ must live with them.
 | Constant | Value | What it means for the side system |
 |---|---|---|
 | `MIN_DEP` | 10,000 sat | Smaller deposits cannot be collected; they come back by refund only |
-| Deposit refund | after `R` blocks, `R_FLOOR ≤ R ≤ 0xffff` (`R_FLOOR` = 2·`T_op`; prototype 3) | No immediate refund: an uncollected deposit stays locked for `R` blocks |
+| Deposit refund | after `R` blocks, `2·T_op ≤ R ≤ 0xffff` (prototype 6) | No immediate refund: an uncollected deposit stays locked for `R` blocks |
 | Payout floor | 330 sat, P2WPKH, P2WSH or P2TR (rule 4) | Smaller withdrawals cannot be paid: the settlement would not be standard |
 | `DMAX`, `RMAX` | 32, 32 | Deposits and requests per settlement |
 | `PMAX` | 250 | Payouts per settlement (D-35) |
