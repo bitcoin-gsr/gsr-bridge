@@ -27,7 +27,7 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - **head**: one UTXO holding all bridged BTC; internal key carries the state.
 - **S**: settlement transaction: head + deposits + requests + fee sponsor → new
   head + one output per withdrawal + change. Its settle leaf runs the STARK
-  verifier on the proof of the transition (§5), so S weighs 309,784 WU for an empty batch
+  verifier on the proof of the transition (§5), so S weighs 309,764 WU for an empty batch
   (measured) plus 48–1,049 WU per item (D-3).
 - **Exits** are withdrawals in a settlement. The operator settles (`settle_op`); without it anyone settles a
   request that is `K` blocks old (`settle_forced`), or anything once `T_op` blocks pass without a settlement
@@ -55,31 +55,36 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
   field of a checked item, so third parties cannot pad witnesses (review L-1; `wd_total`, once a witness item, is
   derived from the outputs since D-36). Unused lineage items must be empty (§4.3, review 2b L-1).
 
-## 3. Constants per code version (embedded in leaves)
+## 3. Constants embedded in leaves
 
-`HEAD_ROOT`, `N_*`; in the settle leaves, the side system's verifier with its constants (for RISC Zero, the image
-ID and the control roots; §5);
-the side system's request length `REQ_LEN` (INTERFACE.md). `DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the
-head reads them from its **config** instead of embedding them (breaks the cycle; D-4). So `bridge_id` commits to
-the side system: one bridge instance runs one program.
+- Per code version: `N_*` and the limits of §10 (`MIN_DEP`, `REQ_MIN`, `R_FLOOR`, `DMAX`, `RMAX`, `PMAX`).
+- Per side system: in the settle leaves, its verifier with its constants (for RISC Zero, the image ID and the
+  control roots; §5); its request length `REQ_LEN` (INTERFACE.md).
+- Per bridge instance (D-38): the genesis outpoint (the lineage base case, §4.3), `operator_pk` (`settle_op`),
+  `T_op` (`settle_any`) and `K` (`settle_forced` and the request `refund`). The leaves, and with them
+  `HEAD_ROOT`, are built once the genesis coin is chosen.
+
+`DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the head reads them from its **config** instead of embedding them
+(breaks the cycle; D-4). So `bridge_id` commits to every leaf: one bridge instance runs one program, with one
+operator and one pair of timers.
 
 ## 4. Head
 
 ### 4.1 Config and identity
 
 ```
-config (140 B) = genesis_txid(32) ‖ genesis_vout u32 ‖ operator_pk(32)
-               ‖ T_op u32 ‖ K u32 ‖ DEP_ROOT(32) ‖ REQ_ROOT(32)
-bridge_id = H(config)
+config (64 B) = DEP_ROOT(32) ‖ REQ_ROOT(32)
+bridge_id     = H(config)
 ```
 
-`genesis_txid:genesis_vout` is the outpoint the genesis transaction spends; only
-one transaction can spend it, so `bridge_id` is unique (T2, T8). `T_op` and `2K` are CSV
-operands: block-based, `0 < T_op < 2^16`, `2K < 2^16`.
+The genesis outpoint is the outpoint the genesis transaction spends; only one transaction can spend it, so
+`HEAD_ROOT`, which embeds it, and with it `bridge_id` are unique (T2, T8). `T_op` and `2K` are CSV operands:
+block-based, `0 < T_op < 2^16`, `2K < 2^16`.
 
 **Genesis.** Output 0 is the head with `seq = 0`; output 1 is an OP_RETURN with
-the side system's initial state, so DA replay starts from chain data. Users verify the genesis transaction once: out0 is the head form for `H(config)`, the
-OP_RETURN state hashes to `root`, and it accounts for the head value. Genesis is the grandparent of the second
+the side system's initial state, so DA replay starts from chain data. Users verify the genesis transaction once: they build the leaves from the instance's constants (§3); the
+transaction spends the genesis outpoint, out0 is the head form for `H(config)`, the OP_RETURN state hashes to
+`root`, and it accounts for the head value. Genesis is the grandparent of the second
 settlement, so it must also parse as one (§4.3, D-35): at most 128 inputs, all with empty scriptSigs (segwit
 coins only), and at most 252 outputs. No leaf runs on genesis, so this is the users' check, not Script's.
 
@@ -106,7 +111,7 @@ authenticates the spent head back to genesis:
    the spent head. Check `H256d(P)` = current input's prevout txid
    (`OP_TX` selector `00 00 00 10 01 00`) and prevout index = 0.
 2. Read `P.in[0].prevout = P[5:41]` (requires `P[4] < 0xfd`).
-3. **Base case**: `P.in[0].prevout = genesis_txid ‖ genesis_vout` → the six
+3. **Base case**: `P.in[0].prevout` = the genesis outpoint (a constant, §3) → the six
    grandparent items (`g_head, g_ins, g_nout, g_out0, g_rest, gstate`) must be
    empty, then done (review 2b L-1: otherwise anyone could pad them and change the wtxid).
 4. Otherwise the prevout index must be 0 and the witness gives the grandparent
@@ -166,8 +171,7 @@ req (REQ_LEN B) = bridge_id(32) ‖ refund_pk(32) ‖ body(REQ_LEN − 64)      
 request spk     = form(N_request, H(req), REQ_ROOT)
 leaf with_head: [req, head_state] -> key check; |req| = REQ_LEN; input 0 head-form for req's bridge_id;
                 1 ≤ my index ≤ n_in − 2
-leaf refund:    [sig, config, req] -> key check; H(config) = req[0:32]; <2·K> CSV;
-                CHECKSIG(sig, refund_pk)      (review M-1)
+leaf refund:    [sig, req] -> key check; <2·K> CSV; CHECKSIG(sig, refund_pk)      (review M-1)
 ```
 
 A request asks the side system for something it must do even if the operator would rather not, typically a

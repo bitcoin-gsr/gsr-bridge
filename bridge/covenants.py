@@ -41,25 +41,21 @@ PMAX = 250               # payouts per settlement: S must parse as a later grand
 NIN_MAX_LOG2 = 7         # grandparent parse supports up to 2^7 = 128 inputs
 MASK_UNIT = b"\xff" * 36 + b"\x00" + b"\xff" * 4
 
-CONFIG_LEN = 140
+CONFIG_LEN = 64          # DEP_ROOT || REQ_ROOT (D-4)
 STATE_LEN = 68           # bid || root || seq (review H-2: no absolute timer in the state)
 DEP_LEN = 100
 REQ_PREFIX = 64          # bid || refund_pk; the side system defines the rest of the request record
 REQ_LEN = None           # the side system's request length, set by use_side_system()
 
 # Offsets in config
-C_GEN = (0, 36)
-C_OPK = (36, 32)
-C_TOP = (68, 4)
-C_K = (72, 4)
-C_DEPROOT = (76, 32)
-C_REQROOT = (108, 32)
+C_DEPROOT = (0, 32)
+C_REQROOT = (32, 32)
 
 
-def head_input0_check(b, cx, hstate_name):
-    """Input 0's prevout spk == form(N_head, H(hstate), HEAD_ROOT) (hstate kept)."""
+def head_input0_check(b, cx, hstate_name, head_root):
+    """Input 0's prevout spk == form(N_head, H(hstate), head_root) (hstate kept)."""
     b.pick(hstate_name, as_="_hs").op(OP_SHA256, 1, ["_h"])
-    b.push(N_HEAD, "_N").top("_h").push(HEAD_ROOT, "_R")
+    b.push(N_HEAD, "_N").top("_h").push(head_root, "_R")
     b.call(M_FORM(cx), ["_N", "_h", "_R"], ["_spk"])
     optx(b, S_IN_SPK, "_in0spk", operands=(0,))
     eqv(b, "_spk", "_in0spk")
@@ -148,18 +144,17 @@ def head_prologue(b, cx):
 LINEAGE_ITEMS = ["P", "g5", "gi", "gn", "go", "gr", "gstate"]
 
 
-def old_request_check(b, idx):
+def old_request_check(b, idx, K):
     """Input idx is a request of this bridge at least K blocks old with a bond of at least REQ_MIN (settle_forced).
     The age is input idx's nSequence (BIP 68): tx version >= 2 (BIP 68 is not enforced for version 1, review H-1)
-    and K <= nSequence < 2^16, so the lock is enabled and block-based with no other bits set. Uses config; idx is
-    consumed."""
+    and K <= nSequence < 2^16, so the lock is enabled and block-based with no other bits set. idx is consumed."""
     optx(b, S_IN_AMT, "_ra", operands=(idx,))
     ge_verify(b, "_ra", REQ_MIN)
     optx(b, S_VER, "_ver")
     ge_verify(b, "_ver", 2)
     b.top(idx).push(S_IN_SEQ, "_sel").op(OP_TX, 2, ["seq"])
     b.pick("seq", as_="_s").push(1 << 16, "_m").op(OP_LESSTHAN, 2, ["_ok"]).op(OP_VERIFY, 1)
-    substr(b, "config", C_K[0], 4, "K")
+    b.push(K, "K")
     b.top("seq", "K").op(OP_GREATERTHANOREQUAL, 2, ["_ok"]).op(OP_VERIFY, 1)
     return b
 
@@ -167,9 +162,10 @@ def old_request_check(b, idx):
 SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_hash", "new_root", *LINEAGE_ITEMS, "config", "state"]
 
 
-def build_settle(mode, vscript=None):
-    """mode 'op': operator CSFS over pi; 'any': anyone, after T_op blocks without settlement; 'forced': anyone, if
-    the first request input is at least K blocks old with a bond of at least REQ_MIN (proof-only exits, SPEC §4.6).
+def build_settle(mode, inst, vscript=None):
+    """mode 'op': CSFS over pi with inst.operator_pk; 'any': anyone, after inst.T_op blocks without settlement;
+    'forced': anyone, if the first request input is at least inst.K blocks old with a bond of at least REQ_MIN
+    (proof-only exits, SPEC §4.6). The lineage starts at inst.gen.
     vscript: the side system's verifier (INTERFACE.md, the verifier slot). Its proof items sit below the settlement items, and it ends the leaf with pi's SHA-256 as its one extra item on
     top.
     None: stand-in, CSFS(osig, pi, ORACLE_PK) with osig as the bottom witness item."""
@@ -184,7 +180,7 @@ def build_settle(mode, vscript=None):
     start = (["osig"] if vscript is None else []) + (["opsig"] if mode == "op" else []) + SETTLE_ITEMS
     b = ScriptBuilder(start, cx.macros)
     head_prologue(b, cx)
-    substr(b, "config", C_GEN[0], 36, "gen")
+    b.push(inst.gen, "gen")
     lineage(b, cx, [*LINEAGE_ITEMS, "gen", "bid"])
     b.drop("gen")
     check_index(b, 0, exact=0)
@@ -209,7 +205,7 @@ def build_settle(mode, vscript=None):
         b.pick("nr", as_="_r")
         ge_verify(b, "_r", 1)
         b.pick("nd", as_="_d").op(OP_1ADD, 1, ["ri"])
-        old_request_check(b, "ri")
+        old_request_check(b, "ri", inst.K)
     substr(b, "config", C_DEPROOT[0], 32, "deproot")
     substr(b, "config", C_REQROOT[0], 32, "reqroot")
 
@@ -329,12 +325,12 @@ def build_settle(mode, vscript=None):
     b.pick("bid", as_="_b").top("th").op(OP_CAT, 2, ["c"]).op(OP_SHA256, 1, ["pi"])
     # authorisation
     if mode == "op":
-        substr(b, "config", C_OPK[0], 32, "opk")
+        b.push(inst.operator_pk, "opk")
         b.pick("pi", as_="_pi")
         b.top("opsig", "_pi", "opk").op(OP_CHECKSIGFROMSTACK, 3, ["_ok"]).op(OP_VERIFY, 1)
     elif mode == "any":
         # T_op blocks since the head was created (relative, review H-2)
-        substr(b, "config", C_TOP[0], 4, "top")
+        b.push(inst.T_op, "top")
         b.op(OP_CHECKSEQUENCEVERIFY, 1, ["top"]).drop("top")
     # STARK_VERIFY: the proof's journal is pi
     if vscript is None:
@@ -354,13 +350,9 @@ def head_state(bid, root, seq):
     return bid + root + u32(seq)
 
 
-def head_info(state):
-    return c2tree(datatweak(N_HEAD, sha(state)), HEAD_LEAVES)
-
-
 # ---------------------------------------------------------------------------
 # Deposits and requests (embed HEAD_ROOT)
-def build_with_head(N, item_len, extra=None):
+def build_with_head(N, item_len, head_root, extra=None):
     cx = Ctx()
     b = ScriptBuilder(["hstate", "item"], cx.macros)
     size_eq(b, "item", item_len)
@@ -369,7 +361,7 @@ def build_with_head(N, item_len, extra=None):
     substr(b, "item", 0, 32, "_ib")
     substr(b, "hstate", 0, 32, "_hb")
     eqv(b, "_ib", "_hb")
-    head_input0_check(b, cx, "hstate")
+    head_input0_check(b, cx, "hstate", head_root)
     check_index(b, 1, hi_from_end=2)    # input 0 is the head, the last input the sponsor
     if extra:
         extra(b)
@@ -402,77 +394,80 @@ def build_dep_refund():
 
 DEP_REFUND = build_dep_refund()
 
-def build_req_refund():
-    """Witness: sig, config, req. After 2K blocks the requester (refund_pk = req[32:64]) takes the bond back, so a
-    bond is never locked (review M-1). By then the request was settled, or anyone could have settled it."""
+def build_req_refund(K):
+    """Witness: sig, req. After 2K blocks the requester (refund_pk = req[32:64]) takes the bond back, so a bond is
+    never locked (review M-1). By then the request was settled, or anyone could have settled it."""
     cx = Ctx()
-    b = ScriptBuilder(["sig", "config", "req"], cx.macros)
+    b = ScriptBuilder(["sig", "req"], cx.macros)
     size_eq(b, "req", REQ_LEN)
-    size_eq(b, "config", CONFIG_LEN)
     own_key_check(b, cx, N_REQ, "req")
-    substr(b, "config", C_K[0], 4, "_K")
-    b.top("_K").push(2, "_2").op(OP_MUL, 2, ["_d"]).op(OP_CHECKSEQUENCEVERIFY, 1, ["_d"]).drop("_d")
-    b.top("config").op(OP_SHA256, 1, ["_ch"])
-    substr(b, "req", 0, 32, "_rb")
-    eqv(b, "_ch", "_rb")
+    b.push(2 * K, "_d").op(OP_CHECKSEQUENCEVERIFY, 1, ["_d"]).drop("_d")
     substr(b, "req", 32, 32, "_pk")
     b.drop("req")
     b.top("sig", "_pk").op(OP_CHECKSIG, 2, ["ok"])
     return b.script()
 
 
-def use_side_system(req_len, vscript=None):
-    """Build every leaf for one side system: its request length and the verifier of its program (None: the
-    stand-in). Both are constants of the bridge instance (SPEC §3): the head leaves embed the verifier, and the
-    deposit and request leaves embed HEAD_ROOT, so the config, and with it bridge_id, commits to them."""
-    global REQ_LEN, SETTLE_OP, SETTLE_ANY, SETTLE_FORCED, HEAD_LEAVES, HEAD_ROOT, DEP_COLLECT, DEP_LEAVES, DEP_ROOT
-    global REQ_WITH_HEAD, REQ_REFUND, REQ_LEAVES, REQ_ROOT
-    assert REQ_PREFIX <= req_len
-    REQ_LEN = req_len
-    SETTLE_OP, SETTLE_ANY, SETTLE_FORCED = (build_settle(m, vscript) for m in ("op", "any", "forced"))
-    HEAD_LEAVES = [("settle_op", SETTLE_OP), [("settle_any", SETTLE_ANY), ("settle_forced", SETTLE_FORCED)]]
-    HEAD_ROOT = c2tree(N_HEAD, HEAD_LEAVES).merkle_root
-    DEP_COLLECT = build_with_head(N_DEP, DEP_LEN, dep_min)
-    DEP_LEAVES = [("collect", DEP_COLLECT), ("refund", DEP_REFUND)]
-    DEP_ROOT = c2tree(N_DEP, DEP_LEAVES).merkle_root
-    REQ_WITH_HEAD, REQ_REFUND = build_with_head(N_REQ, REQ_LEN), build_req_refund()
-    REQ_LEAVES = [("with_head", REQ_WITH_HEAD), ("refund", REQ_REFUND)]
-    REQ_ROOT = c2tree(N_REQ, REQ_LEAVES).merkle_root
-    return HEAD_ROOT
-
-
-def dep_spk(dep):
-    return form_spk(N_DEP, sha(dep), DEP_ROOT)
-
-
-def dep_info(dep):
-    return c2tree(datatweak(N_DEP, sha(dep)), DEP_LEAVES)
-
-
-def req_spk(req):
-    return form_spk(N_REQ, sha(req), REQ_ROOT)
-
-
-def req_info(req):
-    return c2tree(datatweak(N_REQ, sha(req)), REQ_LEAVES)
-
-
 # ---------------------------------------------------------------------------
-# Config
-def make_config(gen_txid_hex, gen_vout, operator_pk, T_op, K):
-    # relative timers are CSV operands: block-based, below 2^16 (the request refund waits 2K)
-    assert 0 < T_op < 1 << 16 and 0 < K and 2 * K < 1 << 16
-    return bytes.fromhex(gen_txid_hex)[::-1] + u32(gen_vout) + operator_pk + u32(T_op) + u32(K) + DEP_ROOT + REQ_ROOT
+# Side system and bridge instance
+VSCRIPT = None
 
 
-def leaf_sizes():
-    return {"settle_op": len(SETTLE_OP), "settle_any": len(SETTLE_ANY), "settle_forced": len(SETTLE_FORCED),
-            "dep_collect": len(DEP_COLLECT), "dep_refund": len(DEP_REFUND), "req_with_head": len(REQ_WITH_HEAD),
-            "req_refund": len(REQ_REFUND)}
+def use_side_system(req_len, vscript=None):
+    """Set the side system: its request length and the verifier of its program (None: the stand-in). Every
+    Instance built afterwards embeds both."""
+    global REQ_LEN, VSCRIPT
+    assert REQ_PREFIX <= req_len
+    REQ_LEN, VSCRIPT = req_len, vscript
+
+
+class Instance:
+    """One bridge: its leaves, built from the genesis outpoint (txid LE ‖ vout u32), the operator key and the timers
+    (SPEC §3). The deposit and request leaves embed head_root, so the config, DEP_ROOT ‖ REQ_ROOT, and with it
+    bridge_id = H(config) commit to every leaf."""
+
+    def __init__(self, gen, operator_pk, T_op, K):
+        # relative timers are CSV operands: block-based, below 2^16 (the request refund waits 2K)
+        assert len(gen) == 36 and len(operator_pk) == 32 and 0 < T_op < 1 << 16 and 0 < K and 2 * K < 1 << 16
+        self.gen, self.operator_pk, self.T_op, self.K = gen, operator_pk, T_op, K
+        self.settle_op, self.settle_any, self.settle_forced = (build_settle(m, self, VSCRIPT)
+                                                               for m in ("op", "any", "forced"))
+        self.head_leaves = [("settle_op", self.settle_op),
+                            [("settle_any", self.settle_any), ("settle_forced", self.settle_forced)]]
+        self.head_root = c2tree(N_HEAD, self.head_leaves).merkle_root
+        self.dep_collect = build_with_head(N_DEP, DEP_LEN, self.head_root, dep_min)
+        self.dep_leaves = [("collect", self.dep_collect), ("refund", DEP_REFUND)]
+        self.dep_root = c2tree(N_DEP, self.dep_leaves).merkle_root
+        self.req_with_head, self.req_refund = build_with_head(N_REQ, REQ_LEN, self.head_root), build_req_refund(K)
+        self.req_leaves = [("with_head", self.req_with_head), ("refund", self.req_refund)]
+        self.req_root = c2tree(N_REQ, self.req_leaves).merkle_root
+        self.config = self.dep_root + self.req_root
+        self.bid = sha(self.config)
+
+    def head_info(self, state):
+        return c2tree(datatweak(N_HEAD, sha(state)), self.head_leaves)
+
+    def dep_spk(self, dep):
+        return form_spk(N_DEP, sha(dep), self.dep_root)
+
+    def dep_info(self, dep):
+        return c2tree(datatweak(N_DEP, sha(dep)), self.dep_leaves)
+
+    def req_spk(self, req):
+        return form_spk(N_REQ, sha(req), self.req_root)
+
+    def req_info(self, req):
+        return c2tree(datatweak(N_REQ, sha(req)), self.req_leaves)
+
+    def leaf_sizes(self):
+        return {"settle_op": len(self.settle_op), "settle_any": len(self.settle_any),
+                "settle_forced": len(self.settle_forced), "dep_collect": len(self.dep_collect),
+                "dep_refund": len(DEP_REFUND), "req_with_head": len(self.req_with_head),
+                "req_refund": len(self.req_refund)}
 
 
 if __name__ == "__main__":
     import json
     import sys
     use_side_system(int(sys.argv[1]) if len(sys.argv) > 1 else REQ_PREFIX)
-    print(json.dumps(leaf_sizes(), indent=1))
+    print(json.dumps(Instance(bytes(36), key("operator")[1], 144, 144).leaf_sizes(), indent=1))

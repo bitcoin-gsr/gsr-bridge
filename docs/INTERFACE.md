@@ -15,8 +15,9 @@ the bridge's own tests.
 | `REQ_LEN` | Length of its request record, at least 64 | The request leaves and the settle loop check it |
 | Genesis | Initial `root` (32 B), value, and a DA blob | The genesis transaction: head with `seq = 0`, the DA blob in an OP_RETURN |
 
-`covenants.use_side_system(REQ_LEN, vscript)` builds every leaf for one side system; `vscript = None` gives the
-test stand-in, an oracle signature over `pi`.
+`covenants.use_side_system(REQ_LEN, vscript)` sets the side system, and `covenants.Instance(genesis outpoint,
+operator_pk, T_op, K)` builds one bridge's leaves around it (SPEC §3); `vscript = None` gives the test stand-in, an
+oracle signature over `pi`.
 
 ### The verifier slot
 
@@ -103,7 +104,7 @@ must live with them.
 | `PMAX` | 250 | Payouts per settlement (D-35) |
 | `REQ_MIN` | 5,000 sat (prototype) | The smallest bond whose request can force a settlement (`settle_forced`) |
 
-Per bridge instance, in the config: `T_op` (blocks without a settlement before anyone may settle) and `K` (the
+Per bridge instance, in the leaves: `T_op` (blocks without a settlement before anyone may settle) and `K` (the
 request age that opens `settle_forced`; the bond refund waits `2K`).
 
 ## What the bridge guarantees

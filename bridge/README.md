@@ -9,8 +9,8 @@ which finds `core/` and the sibling checkouts from this repository's location. S
 
 The bridge is `covenants.py` (the Bitcoin scripts) and `transactions.py` (the transactions and the side-system
 interface, `docs/INTERFACE.md`); neither knows the side system. `covenants.use_side_system(REQ_LEN, vscript)`
-builds the leaves for one, around the side system's verifier `vscript` (INTERFACE.md); the bridge knows no proof
-system.
+sets one, and `covenants.Instance` builds one bridge's leaves around the side system's verifier `vscript`
+(INTERFACE.md); the bridge knows no proof system.
 
 | Module | What it does |
 |---|---|
@@ -24,7 +24,7 @@ system.
 
 The measurements of Ekrem's ported verifiers for VERIFIER_SIZE.md are in `../verifier_size/`, outside the bridge.
 
-`transactions.prove()` and the settle leaves `covenants.use_side_system` builds without a verifier are a stand-in: an
+`transactions.prove()` and the settle leaves built without a verifier are a stand-in: an
 oracle signature over `pi`, checked inside the settlement (SPEC §5, D-14). Its keys are derived from public strings,
 so it trusts anyone with this code. `tests/test_offline.py` uses it. With a real `vscript` the leaves carry a real
 verifier: gsr-rollup's RISC Zero verifier (`rollup/zkproof/verifier.py`), with which its `regtest_one_batch.py`

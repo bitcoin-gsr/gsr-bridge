@@ -71,7 +71,7 @@ def main():
     ws["sponsor"].sign_input(S1l, S1ls, len(S1ls) - 1)
     add("NEG settlement leaks 1,000 sat from the head", S1l, S1ls, "NUMEQUALVERIFY")
     op2 = transactions.Bridge(3, 4, operator_label="mallory-as-operator")
-    op2.config, op2.bid, op2.head = bridge.config, bridge.bid, head0
+    op2.inst, op2.bid, op2.head = bridge.inst, bridge.bid, head0
     S1m, S1ms, _ = op2.settle_tx(tr1, [du1, du2], [], ws["mallory"], height=110)
     add("NEG settle_op with a non-operator signature", S1m, S1ms, "SCHNORR_SIG")
     S1p, S1ps, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110)
@@ -110,7 +110,7 @@ def main():
     S2b, S2bs, _ = bridge.settle_tx(bug, [], [rua, rum], ws["sponsor"], height=113)
     add("NEG program bug: head lowered by 1,000 sat more than the payouts carry", S2b, S2bs, "NUMEQUALVERIFY")
     b2 = transactions.Bridge(3, 4)
-    b2.config, b2.bid, b2.head = bridge.config, bridge.bid, head0
+    b2.inst, b2.bid, b2.head = bridge.inst, bridge.bid, head0
     S2x, S2xs, _ = b2.settle_tx(tr1, [du1, du2], [], ws["mallory"], height=110, mode="any",
                                 proof=b2.proof_items(tr2))
     add("NEG settlement with the proof of another transition", S2x, S2xs, "SCHNORR_SIG")
@@ -176,15 +176,15 @@ def main():
     add("the one after (grandparent: the PMAX-payout settlement, 252 outputs)", S7, S7s)
     bridge.advance(S7, *adv7)
 
-    # covenant copy: a fake head with the same config collects a real deposit (lineage)
+    # covenant copy: a fake head under the same leaves collects a real deposit (lineage)
     mal = {acct("mallory"): 1_000_000}
     fake_state = covenants.head_state(bridge.bid, side.root(mal), 0)
     mcoin = ws["mallory"].take()
-    fake_g = transactions.mk([(mcoin, 0xffffffff)], [(1_000_000, covenants.head_info(fake_state).scriptPubKey),
+    fake_g = transactions.mk([(mcoin, 0xffffffff)], [(1_000_000, bridge.inst.head_info(fake_state).scriptPubKey),
                                                       (0, ws["mallory"].spk)])
     transactions.finalize(fake_g, [mcoin.txout()], ws["mallory"], 0, 1.0, lambda t: None)
     fb = transactions.Bridge(3, 4)
-    fb.config, fb.bid = bridge.config, bridge.bid
+    fb.inst, fb.bid = bridge.inst, bridge.bid
     fb.head = transactions.Head(fake_state, utxo_of(fake_g, 0), fake_g, None, b"", 0, 0)
     d4, _, dep4 = bridge.deposit_tx(ws["carol"], C, 100_000, R=5)
     du4 = utxo_of(d4, 0)
@@ -222,7 +222,7 @@ def main():
                      "varops": r.get("varops"), "budget": r.get("budget"), "n_in": len(tx.vin), "n_out": len(tx.vout)})
         print(f"{'ok' if ok else 'XX'} {label[:80]:80} {got:22} {tx.get_weight():7} WU "
               f"{str(r.get('varops')):>11} / {r.get('budget')}")
-    out = {"side_system": "example (tests/example_side_system.py)", "req_len": covenants.REQ_LEN, "leaf_sizes": covenants.leaf_sizes(),
+    out = {"side_system": "example (tests/example_side_system.py)", "req_len": covenants.REQ_LEN, "leaf_sizes": bridge.inst.leaf_sizes(),
            "cases": rows, "all_ok": ok_all}
     (REPO / "measurements").mkdir(exist_ok=True)
     (REPO / "measurements/offline_bridge.json").write_text(json.dumps(out, indent=1) + "\n")

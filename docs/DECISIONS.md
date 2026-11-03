@@ -29,7 +29,7 @@ only settlement transaction: head + deposits + requests + sponsor in, new head +
 Why: it removes a transaction type (V and its funding transaction G_v), an output type (the certificate), the
 prover key, the certificate check in S (reflecting V and G_v) and review fix H-3. Racing `settle_any`
 settlements conflict on the head, so a loser pays nothing (before, its V still confirmed).
-Cost (measured: an empty settlement is 309,784 WU, the verifier 306,605 WU of it; the rest derived from the
+Cost (measured: an empty settlement is 309,764 WU, the verifier 306,605 WU of it; the rest derived from the
 measured per-item weights, gsr-rollup's `measurements/amortization.json`):
 - one settlement may fill a 4 MWU block: ≈ 3.69 MWU of room for the batch, about 75,000 transfers to new accounts
   (49 WU each; proving is the next limit). Deposits and requests stay capped at DMAX = RMAX = 32, payouts at
@@ -254,3 +254,21 @@ refund delay, the 330-sat payout floor, `DMAX`, `RMAX`, `PMAX`, `REQ_MIN`) are l
 With the slot defined, the bridge repository holds no proof-system code: `bridge/verifier.py`, the RISC Zero
 adapter, moves to gsr-rollup (`rollup/zkproof/verifier.py`), its only user. It works for any RISC Zero v3.0.6
 guest that commits journal = `pi`.
+
+## D-38 Instance constants in the leaves; the config is the two roots (2026-11-03; T2, T8)
+The genesis outpoint, `operator_pk`, `T_op` and `K` move from the config into the leaves that use them: the
+lineage base case of the settle leaves, `settle_op`, `settle_any`, `settle_forced` and the request `refund`. The
+config keeps only what D-4 needs it for, `DEP_ROOT ‖ REQ_ROOT` (140 → 64 B), and the request `refund` no longer
+takes it: its witness is `[sig, req]`, with `<2K>` a constant. `bridge_id = H(config)` stays unique, since both
+roots embed `HEAD_ROOT` and `HEAD_ROOT` embeds the genesis outpoint.
+Why: a tapleaf commits to its own spending condition. Reading the operator key and the timers from a witness item
+let one leaf set serve every instance, a goal the verifier in the settle leaves (D-34, D-37) had already given up.
+Nothing becomes changeable that was fixed before: `bridge_id` fixed the whole config per instance.
+Cost (stand-in, measured): `settle_op` 1,675 → 1,731 B, `settle_any` 1,669 → 1,694 B, `settle_forced` 1,715 →
+1,740 B, request `refund` 92 → 72 B. Per spend the config's 76 fewer bytes outweigh the larger leaf: −20 WU with
+`settle_op`, −51 WU with `settle_any` and `settle_forced`, −161 WU per request refund; an empty settlement with
+the real verifier goes from 309,784 to 309,764 WU (measured). State, records, `T_rest`, `pi`, the program and the
+guest are unchanged.
+Lost: the leaves can no longer be built before the genesis coin is chosen, and each instance has its own
+`HEAD_ROOT`, `DEP_ROOT` and `REQ_ROOT` (`covenants.Instance`). Wallets take the deposit and request roots from
+the config.

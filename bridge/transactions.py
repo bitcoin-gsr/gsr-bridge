@@ -181,7 +181,7 @@ class Bridge:
     def __init__(self, T_op, K, operator_label="operator"):
         self.T_op, self.K = T_op, K
         self.op_sk, self.op_pk = covenants.key(operator_label)
-        self.config = None
+        self.inst = None   # covenants.Instance: the leaves, built once the genesis coin is chosen
         self.bid = None
         self.head = None
 
@@ -191,10 +191,10 @@ class Bridge:
         da, the side system's initial state, is published in an OP_RETURN, so the whole history is on chain.
         T_op is relative to the head's confirmation (CSV), so it counts from genesis."""
         gen = creator.take(value + 5000)
-        self.config = covenants.make_config(gen.txid, gen.vout, self.op_pk, self.T_op, self.K)
-        self.bid = sha(self.config)
+        self.inst = covenants.Instance(gen.outpoint36, self.op_pk, self.T_op, self.K)
+        self.bid = self.inst.bid
         st = covenants.head_state(self.bid, root, 0)
-        info = covenants.head_info(st)
+        info = self.inst.head_info(st)
         self.genesis_da = da
         opret = bytes([0x6a]) + (bytes([0x4c, len(da)]) if len(da) < 256 else
                                  bytes([0x4d]) + len(da).to_bytes(2, "little")) + da
@@ -205,7 +205,7 @@ class Bridge:
         return tx, spent
 
     def head_info(self):
-        return covenants.head_info(self.head.state)
+        return self.inst.head_info(self.head.state)
 
     def lineage_items(self):
         h = self.head
@@ -217,7 +217,7 @@ class Bridge:
     def deposit_tx(self, user, recipient, amount, R, feerate=1.0, bid=None):
         dep = make_dep(bid or self.bid, recipient, user.pk, R)
         coin = user.take(amount + 2000)
-        tx = mk([(coin, 0xffffffff)], [(amount, covenants.dep_spk(dep)), (0, user.spk)])
+        tx = mk([(coin, 0xffffffff)], [(amount, self.inst.dep_spk(dep)), (0, user.spk)])
         spent = [coin.txout()]
         finalize(tx, spent, user, 0, feerate, lambda t: None)
         return tx, spent, dep
@@ -226,13 +226,13 @@ class Bridge:
         """req: the side system's request record, bid ‖ refund_pk ‖ body (covenants.REQ_LEN bytes)."""
         assert len(req) == covenants.REQ_LEN and req[:32] == self.bid
         coin = user.take(bond + 2000)
-        tx = mk([(coin, 0xffffffff)], [(bond, covenants.req_spk(req)), (0, user.spk)])
+        tx = mk([(coin, 0xffffffff)], [(bond, self.inst.req_spk(req)), (0, user.spk)])
         spent = [coin.txout()]
         finalize(tx, spent, user, 0, feerate, lambda t: None)
         return tx, spent
 
     def refund_tx(self, dep_utxo, dep, refund_wallet, R, feerate=1.0):
-        info = covenants.dep_info(dep)
+        info = self.inst.dep_info(dep)
         tx = mk([(dep_utxo, R)], [(dep_utxo.value - 500, refund_wallet.spk)])
         spent = [dep_utxo.txout()]
         sig = sign_schnorr(refund_wallet.sk, script_sighash(tx, spent, 0, info, "refund"), aux=bytes(32))
@@ -241,14 +241,14 @@ class Bridge:
 
     def req_refund_tx(self, req_utxo, req, refund_sk, dest_spk, age=None, feerate=1.0):
         """The requester takes the bond back after 2K blocks (signed with the refund key in req)."""
-        info = covenants.req_info(req)
+        info = self.inst.req_info(req)
         age = 2 * self.K if age is None else age
         tx = mk([(req_utxo, age)], [(0, dest_spk)])
         spent = [req_utxo.txout()]
 
         def wit(t):
             sig = sign_schnorr(refund_sk, script_sighash(t, spent, 0, info, "refund"), aux=bytes(32))
-            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "refund", sig, self.config, req)
+            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "refund", sig, req)
         wit(tx)
         tx.vout[0].nValue = req_utxo.value - max(int(tx.get_vsize() * feerate) + 1, 200)
         wit(tx)
@@ -269,7 +269,7 @@ class Bridge:
         sponsor = sponsor_wallet.take(20_000)
         outs = []
         new_state = covenants.head_state(self.bid, tr.new_root, h.seq + 1)
-        new_info = covenants.head_info(new_state)
+        new_info = self.inst.head_info(new_state)
         outs.append((tr.new_value, new_info.scriptPubKey))
         outs += tr.payouts
         outs.append((0, sponsor_wallet.spk))
@@ -288,16 +288,16 @@ class Bridge:
 
         def wit(t):
             items = [tr.da, tr.req_blob, tr.dep_blob, tr.beneficiary, tr.wd_hash, tr.new_root,
-                     *self.lineage_items(), self.config, hstate]
+                     *self.lineage_items(), self.inst.config, hstate]
             if mode == "op":
                 items = [sign_schnorr(self.op_sk, pi, aux=bytes(32))] + items
             t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "settle_" + mode, *proof, *items)
             for j, u in enumerate(dep_utxos):
                 dep = tr.dep_blob[DL * j:DL * (j + 1)]
-                t.wit.vtxinwit[1 + j].scriptWitness.stack = leaf_witness(covenants.dep_info(dep), "collect", hstate, dep)
+                t.wit.vtxinwit[1 + j].scriptWitness.stack = leaf_witness(self.inst.dep_info(dep), "collect", hstate, dep)
             for j, u in enumerate(req_utxos):
                 req = tr.req_blob[RL * j:RL * (j + 1)]
-                t.wit.vtxinwit[1 + len(dep_utxos) + j].scriptWitness.stack = leaf_witness(covenants.req_info(req), "with_head",
+                t.wit.vtxinwit[1 + len(dep_utxos) + j].scriptWitness.stack = leaf_witness(self.inst.req_info(req), "with_head",
                                                                                          hstate, req)
         finalize(tx, spent, sponsor_wallet, len(ins) - 1, feerate, wit)
         return tx, spent, (new_state, side, height)
