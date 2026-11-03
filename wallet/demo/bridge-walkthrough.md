@@ -144,3 +144,71 @@ request roots (D-38).
 | Bob | Only his L2 key: no L1 wallet, no coin, not even for fees | 600 sats, from his bridge balance, to exit |
 | Operator | Fee coins for genesis and each settlement, and a prover | 77,928 sats |
 | Watchtower (anyone) | One coin for the freeze | 359 sats |
+
+## Why it is built this way
+
+These notes hold for the design in the video. Where main differs, the bullet says so.
+
+- **The bridge is a chain of heads, not one address.**
+  - Each settlement spends the current head and creates the next, so every head has a new address.
+  - There is no separate state field: the state's hash is in the head's internal key, `DATATWEAK(N_head, H(state))`.
+  - The bridge never interprets `root`. Only the side system's program does.
+- **Script enforces lineage, so users check two things once.** The settle leaves and `freeze_request` check the
+  parent and grandparent back to the genesis outpoint. A user verifies only the genesis transaction and the leaf
+  scripts.
+- **`seq` makes every proof single-use.**
+  - Head n is created by settlement n, and genesis has `seq = 0`.
+  - `pi` binds no head outpoint, so after a reorg a settlement can be rebuilt on the new head without re-proving.
+  - `root` alone can repeat (an empty batch, or A pays B and B pays A back). Without `seq`, an old proof, payouts
+    included, could be replayed. With it, each (`old_root`, `seq`) pair occurs once.
+  - As a result every head address is distinct, and two batches proved from the same state conflict on the head.
+- **A proof cannot be of some other computation.**
+  - The verifier in the settle leaf has the guest's image ID compiled in, and a RISC Zero claim names its image ID.
+  - The journal must equal `pi`, and Script computes `pi` itself from on-chain data: the old state, the values,
+    the deposit and request records, the payouts, the DA blob and the beneficiary.
+  - Trust reduces to "image X implements the side system's rules", which anyone checks once with a reproducible
+    build. Another image ID is another side system on the same bridge code.
+- **`HEAD_ROOT`, `DEP_ROOT` and `REQ_ROOT` are code hashes, not trees of deposits.**
+  - Each is the BIP 341 Merkle root of one output type's tapleaf scripts, for example
+    `DEP_ROOT = TapBranch(TapLeaf(0xc2, collect), TapLeaf(0xc2, refund))`.
+  - Every bridge output is `form(N, H(record), ROOT)`: the records differ, and all outputs of one type share the
+    root. This branch also has `CERT_ROOT`, for the shared verifier's certificates.
+- **Why there is a config (D-4).**
+  - `collect` and `with_head` embed `HEAD_ROOT`, so `DEP_ROOT` and `REQ_ROOT` depend on it.
+  - A head leaf therefore cannot embed them: `HEAD_ROOT` would have to contain a hash of itself.
+  - They enter as a witness item, the config, bound to the bridge by `bridge_id = H(config)` in the state.
+- **Leaf constant or witness item.**
+  - A leaf constant is fixed when the address is built and is committed through the output key. A witness item is
+    chosen by the spender and counts only once the script authenticates it.
+  - On chain both cost about the same, since the leaf script is revealed in the witness too.
+  - So the witness should carry only values that cannot be known when the address is built (the roots, because of
+    the cycle) or that change with each spend (the state, the proof, the records).
+  - On this branch the config also carries the genesis outpoint, the operator key, the timers and D. On main they
+    are leaf constants (D-38) and the config is `DEP_ROOT ‖ REQ_ROOT`. That saves 20 WU per `settle_op`, 51 WU per
+    `settle_any` or `settle_forced`, and 161 WU per request refund (measured).
+- **Deposits are just inputs.**
+  - A deposit's address looks like any P2TR output, so a deposit cannot be found by scanning the chain. The
+    depositor hands the record to the operator off-chain (wallet or API).
+  - A settlement spends deposits as inputs 1 to n through `collect`. The settle leaf rebuilds each input's
+    scriptPubKey from its record and hashes the records into the deposits hash, which is part of `pi`.
+  - The operator can ignore a deposit but cannot steal or misroute it. The program credits the recipient named in
+    the record, and an uncollected deposit is refunded after R blocks. On main a side system may instead refuse a
+    batch with a deposit it cannot credit (INTERFACE rule 2).
+  - A side system can also publish each record in an OP_RETURN (about 450 WU), so anyone can find and collect it.
+- **Withdrawals are just settlement outputs.**
+  - Output 0 is the new head, then come the payouts, and the last output is the fee sponsor's change.
+  - The leaf hashes the payouts into the withdrawals hash and sums them into the withdrawal total, both part of
+    `pi`. It checks new value = old value + deposits + request bonds − withdrawals.
+  - The user signs a withdrawal off-chain (amount and destination). The program debits the account and emits the
+    payout, so the user receives an ordinary UTXO with no claim step.
+  - If the operator ignores it, the user posts it on chain as a request output with a bond. A settlement that
+    takes the request must honour it or reject it deterministically, and the bond is credited to that settlement's
+    beneficiary.
+  - On this branch, if no settlement takes a request for K blocks, anyone can freeze the bridge
+    (`freeze_request`), and the bond goes back to the requester. On main, anyone with a proof settles it instead
+    (`settle_forced`). Either way the requester can take the bond back after 2K blocks if it is still unspent.
+- **The operator is a convenience for liveness, not a gatekeeper.**
+  - `settle_op` needs the operator's signature.
+  - `settle_any` works for anyone with a proof once `T_op` blocks pass without a settlement.
+  - The freeze leaves work for anyone after `T_freeze` blocks, or with a K-block-old request. On main,
+    `settle_forced` takes their place.
