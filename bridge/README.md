@@ -28,4 +28,4 @@ The measurements of Ekrem's ported verifiers for VERIFIER_SIZE.md are in `../ver
 oracle signature over `pi`, checked inside the settlement (SPEC §5, D-14). Its keys are derived from public strings,
 so it trusts anyone with this code. `tests/test_offline.py` uses it. With a real `vscript` the leaves carry a real
 verifier: gsr-rollup's RISC Zero verifier (`rollup/zkproof/verifier.py`), with which its `regtest_one_batch.py`
-settles on a real receipt.
+settles through all three settle leaves on real receipts.
