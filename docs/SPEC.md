@@ -8,7 +8,7 @@ reviewed since. References to `REPORT`, `docs/reviews/` and `docs/notes/` point 
 code is authoritative and the difference is a bug in this file). Attack IDs
 (T*, L*, D*, M*, G*) refer to `THREAT_MODEL.md`; decisions (D-n) to `DECISIONS.md`.
 
-Node: gsr-net (Bitcoin Core 32.99, gsr 2154bf5514 consensus). Opcodes used:
+Node: gsr-net (Bitcoin Core 32.99, the consensus code of bitcoin-gsr `gsr` at de56746; builds in D-16). Opcodes used:
 restored BIP 441 opcodes (CAT, SUBSTR, LEFT, RIGHT, AND, MUL, DIV, MOD,
 LESSTHAN…), OP_TX = **0xbf** (verified live, `measurements/optx_opcode_check.json`; the check script is in git at 068d104),
 OP_TWEAKADD 0xbe, OP_CHECKSIGFROMSTACK 0xcc, OP_MACRO 0xd0 / OP_CALLMACRO 0xd1.

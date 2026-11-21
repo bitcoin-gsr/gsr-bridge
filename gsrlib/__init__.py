@@ -261,8 +261,8 @@ def fund(node, spk, sats, wallet):
 
 # ---------------------------------------------------------------------------
 # Varops measurement with gsr-net's vector runner
-# gsr-net's own test_bitcoin is stale (built Sep 12, before the vector suite). gsr-net is gsr 2154bf5514 plus
-# contrib/chainparams-only commits, so gsr's test_bitcoin (built at 2154bf5514) runs the identical consensus code.
+# gsr-net's own test_bitcoin is stale (built Sep 12, before the vector suite), so varops come from gsr's
+# test_bitcoin (TEST_BITCOIN). Which build that is, against gsr-net's consensus code: docs/DECISIONS.md D-16.
 
 
 def _fill(group, vectors):

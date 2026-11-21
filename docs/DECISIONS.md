@@ -113,11 +113,17 @@ settlements and reorgs use a private
 regtest node started from the same gsr-net binary (`-vbparams=tapleaf_0xc2:-1:0`);
 large transactions are also checked with gsr-net's `testmempoolaccept`.
 
-## D-16 Varops measurement
-gsr-net's own `test_bitcoin` predates the vector suite, so varops come from the
-`gsr` worktree's `test_bitcoin` at 2154bf5514, which gsr-net extends with
-contrib and chainparams commits only (`git diff 2154bf5514 HEAD -- src` touches
-`src/kernel/chainparams.cpp` only).
+## D-16 Varops measurement (revised 2026-11-21)
+gsr-net's own `test_bitcoin` predates the vector suite, so varops and the offline consensus cases come from the
+`gsr` worktree's `test_bitcoin`. That binary was built on 2026-10-22 from 3385b1b062 with uncommitted changes
+(it reports `v32.99.0-3385b1b0628d-dirty`), seven minutes before 3c1cc52c86 added OP_TX's RANGE_OR_EMPTY scope.
+3385b1b062 and bitcoin-gsr `gsr` at de56746 differ in consensus code only by that scope (`src/script/op_tx.cpp`),
+which no bridge script uses. The regtest node is the gsr-net build `v32.99.0-ed0e35130e13` (2026-10-23):
+`git diff de56746 ed0e35130e -- src` touches only `src/kernel/chainparams.cpp` and `src/test/data/varops.json`,
+so the settlements with real receipts ran on de56746's consensus code. Earlier measurements record their own
+build: `measurements/stark_verifier.json` and `optx_opcode_check.json` ran on gsr 2154bf5514 (gsr-net 46a5634).
+This entry and SPEC used to name 2154bf5514 for everything; its consensus code differs from de56746 (macros,
+OP_TX).
 
 ## D-18 Relative timer on the head (round 2; review H-2; L1, L5)
 `settle_any` runs `<T_op> OP_CHECKSEQUENCEVERIFY` on the head input; the state is `bridge_id ‖ root ‖ seq` (68 B),
