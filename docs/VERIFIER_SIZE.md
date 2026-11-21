@@ -6,7 +6,9 @@ repository, which uses this one as a submodule.
 
 Labels: **measured** (run here, command in §7), **estimated** (our model, formula given),
 **cited** (file or source given). All weights are for gsr-net consensus
-(gsr `2154bf5514`, BIP 440 v0.3.0 varops, budget = 10,000 × weight − 500,000 per 0xc2 input).
+(BIP 440 v0.3.0 varops, budget = 10,000 × weight − 500,000 per 0xc2 input). Weights do not depend on the build;
+varops and pass/fail do. The ports of Ekrem's verifiers (`measurements/stark_verifier.json`) ran on gsr
+`2154bf5514`; the bridge's settlements on the consensus code of gsr `de56746` (DECISIONS D-16).
 
 The bridge's verifier is RISC Zero's v3.0.6 succinct verifier (Ekrem's generator; gsr-rollup's `rollup/zkproof/verifier.py`), the one
 verifier with a real proof of our program (D-14). Ekrem's Stwo verifier is measured for comparison only (§C7).
