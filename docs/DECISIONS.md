@@ -321,3 +321,6 @@ Cost (measured, gsr-rollup's `measurements/zkproof_v.json`): the verifier adds 2
 - ≈ 3.72 MWU of room for the batch in a 4 MWU block, about 75,900 transfers to new accounts;
 - by consensus up to 14 chained settlements per block (12 with 32 requests each: 384 requests per block);
 - under gsr-net's 400 kWU relay limit ≈ 115 kWU for the batch (2,355 transfers to new accounts).
+Removed from this repository: `docs/VERIFIER_SIZE.md`, `verifier_size/` (the ports of Ekrem's verifiers) with their
+measurements, and gsrlib's `gsr anchor`/`gsr compress` helper. They described the verifier used until now and are in
+git up to 0dfee16; the verifier's size is the verifier repository's subject.

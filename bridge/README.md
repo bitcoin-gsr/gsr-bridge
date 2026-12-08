@@ -22,8 +22,6 @@ sets one, and `covenants.Instance` builds one bridge's leaves around the side sy
 | `example_side_system.py` | An example side system: balances, deposits and forced withdrawals, no transfers (`REQ_LEN = 72`) |
 | `test_offline.py` | The bridge on the example side system: 34 consensus cases (lifecycle, all three settle leaves, attacks, review regressions, refunds) → `measurements/offline_bridge.json` |
 
-The measurements of Ekrem's ported verifiers for VERIFIER_SIZE.md are in `../verifier_size/`, outside the bridge.
-
 `transactions.prove()` and the settle leaves built without a verifier are a stand-in: an
 oracle signature over `pi`, checked inside the settlement (SPEC §5, D-14). Its keys are derived from public strings,
 so it trusts anyone with this code. `tests/test_offline.py` uses it. With a real `vscript` the leaves carry a real

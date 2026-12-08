@@ -36,8 +36,6 @@ def _root():
 ROOT = Path(os.environ.get("GSR_BITCOIN_ROOT") or _root())                # holds core/ and projects/
 G = Path(os.environ.get("GSRNET_DIR", ROOT / "core/gsr/gsr-net"))          # gsr-net worktree (bitcoind, test_framework)
 TEST_BITCOIN = Path(os.environ.get("GSR_TEST_BITCOIN", ROOT / "core/gsr/gsr/build/bin/test_bitcoin"))  # vector runner
-SV = Path(os.environ.get("GSR_STARK_VERIFIER", ROOT / "projects/gsr-stark-verifier"))  # ekrembal/gsr-stark-verifier
-GSR_TOOL = Path(os.environ.get("GSR_TOOL", ROOT / "projects/gsr-tooling/target/release/gsr"))  # bitcoin-gsr/gsr-tooling
 BIN = G / "build/bin"
 sys.dont_write_bytecode = True  # never write __pycache__ into the gsr-net worktree
 sys.path.insert(0, str(G / "test/functional"))
@@ -298,27 +296,3 @@ def rec(tx, spent, node=None, **extra):
     if node is not None:
         r["network"] = node.name
     return r
-
-
-def gsr(cmd, script, *args):
-    """Run a gsr-tooling command on a script; returns (output script, its JSON summary)."""
-    p = subprocess.run([str(GSR_TOOL), cmd, *args], input=script.hex(), capture_output=True, text=True)
-    if p.returncode:
-        raise RuntimeError(f"gsr {cmd}: {p.stderr[-2000:]}")
-    return bytes.fromhex(p.stdout.strip()), json.loads(p.stderr.strip().splitlines()[-1])
-
-
-def gsr_compress(script, cache_dir):
-    """Address the script's deep stack reads from the bottom (`gsr anchor`, depth chosen by the tool), then compress
-    it with macros (`gsr compress`; it unrolls to the anchored script). Cached in cache_dir by the input's hash.
-    Returns (script, summary)."""
-    cache = Path(cache_dir) / f"gsr-{sha(script).hex()[:16]}.hex"
-    if cache.exists():
-        return bytes.fromhex(cache.read_text()), json.loads(cache.with_suffix(".json").read_text())
-    anchored, ainfo = gsr("anchor", script)
-    out, cinfo = gsr("compress", anchored)
-    info = {"anchor": ainfo, "compress": cinfo, "anchored_bytes": len(anchored)}
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(out.hex())
-    cache.with_suffix(".json").write_text(json.dumps(info))
-    return out, info
