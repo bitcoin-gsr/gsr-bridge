@@ -303,3 +303,5 @@ Cost (measured): the settle leaves grow by 10 B and `collect` shrinks from 250 t
 weighs 309,975 WU (was 309,764). The capacity figures of D-3 shift by under 0.3%.
 Rejected: leaving genesis to the users' one-time check (L13's former residual). The checklist was easy to get
 wrong, and the first settlement already holds genesis as `P`.
+Review 4 (2026-12-09) of these fixes found no theft or lock path. Its three small findings and their changes are in
+SPEC §11: a size bound for genesis under relay policy, `use_side_system` raising `ValueError`, and two doc fixes.

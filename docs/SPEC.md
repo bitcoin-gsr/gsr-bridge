@@ -2,8 +2,8 @@
 
 Status: three adversarial reviews
 (`docs/reviews/round1/REVIEW_ROUND1.md`, `docs/reviews/round2/REVIEW_ROUND2.md`, `docs/reviews/round2/REVIEW_ROUND2B.md`; changes listed in §11),
-then proof-only exits (2026-10-31, D-34): the freezes and the frozen pool were removed and `settle_forced` added; not
-reviewed since. References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
+then proof-only exits (2026-10-31, D-34): the freezes and the frozen pool were removed and `settle_forced` added;
+reviewed twice since (§11: review 3 with its fixes in D-39, review 4 of those fixes). References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
 (`bridge/covenants.py` is the reference; where this text and the code differ, the
 code is authoritative and the difference is a bug in this file). Attack IDs
 (T*, L*, D*, M*, G*) refer to `THREAT_MODEL.md`; decisions (D-n) to `DECISIONS.md`.
@@ -49,8 +49,9 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
   `H` point. Nobody knows their discrete logs (but see R-PQ).
 - **Sponsor pattern**: every covenant spend that needs a fee takes exactly one
   fee input at the *last* index and returns change at the *last* output. Its
-  value never enters the covenant accounting. Deposits and requests refuse to be
-  the last input, so neither can be used as a sponsor (T4).
+  value never enters the covenant accounting. A deposit or request spent through `collect` or `with_head` cannot
+  be the last input, so a settlement never takes one it processes as its sponsor (T4). One past its delay can pay
+  a fee through its own `refund` leaf, with its owner's signature.
 - **No numeric witness items**: every number a leaf uses comes from the transaction (OP_TX) or from a fixed-size
   field of a checked item, so third parties cannot pad witnesses (review L-1; `wd_total`, once a witness item, is
   derived from the outputs since D-36). Unused lineage items must be empty (§4.3, review 2b L-1).
@@ -87,7 +88,9 @@ the side system's initial state, so DA replay starts from chain data. Users veri
 transaction spends the genesis outpoint at input 0, out0 is the head form for `H(config)`, the OP_RETURN state
 hashes to `root`, and it accounts for the head value. Genesis is the grandparent of the second settlement, so it
 must also parse as one (§4.3, D-35): at most 128 inputs, all with empty scriptSigs (native segwit or taproot coins,
-not P2SH-wrapped ones), and at most 252 outputs. No leaf runs on genesis, but the first settlement parses it (§4.3
+not P2SH-wrapped ones), and at most 252 outputs. It should also be small: the first settlement carries genesis
+twice in its witness (2 WU per byte, D-39), so a genesis above ≈ 45 kB puts even an empty first settlement over
+gsr-net's 400 kWU relay limit (derived from the measured empty settlement); consensus is not the limit. No leaf runs on genesis, but the first settlement parses it (§4.3
 steps 3 and 4, D-39): a genesis that fails the parse, or spends the genesis outpoint at another input, can never be
 settled, so it collects nothing and loses only the creator's genesis value.
 
@@ -378,3 +381,12 @@ no theft path found; fixes in D-39):
 | `R_FLOOR` was 3 blocks for every `T_op` | `R ≥ 2·T_op` with the instance's `T_op` (§4.4) |
 | The instance bounds were a Python `assert` (gone under `python -O`) | `covenants.Instance` raises `ValueError` |
 | THREAT_MODEL L6 still claimed an operator window | L6 corrected |
+
+Review 4 (2026-12-09; the D-39 fixes, one independent reviewer running its attacks through gsr's vector runner; no
+theft or lock path found):
+
+| Finding | Change |
+|---|---|
+| The first settlement carries genesis twice, so a genesis above ≈ 45 kB puts it over gsr-net's 400 kWU relay limit (≈ 90 kB before D-39) | the bound is part of the users' genesis check (§4.1) |
+| `use_side_system` guarded the request length with a Python `assert`: under `python -O` a record shorter than 64 B gave the request `refund` leaf a truncated key, which any 64-byte item satisfies | raises `ValueError` |
+| THREAT_MODEL G1 placed the deposit checks in the deposit leaf; §2 said no deposit or request can be a sponsor | G1 and §2 corrected |

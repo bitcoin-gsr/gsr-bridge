@@ -64,6 +64,11 @@ def main():
             raise AssertionError(f"Instance accepted {bad}")
         except ValueError:
             pass
+    try:
+        covenants.use_side_system(covenants.REQ_PREFIX - 1)
+        raise AssertionError("use_side_system accepted a request record shorter than its prefix")
+    except ValueError:
+        pass
 
     # S1: the operator collects two deposits
     d1, d1s, dep1 = bridge.deposit_tx(ws["alice"], A, 200_000, R=R)

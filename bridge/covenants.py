@@ -421,7 +421,8 @@ def use_side_system(req_len, vscript=None):
     """Set the side system: its request length and the verifier of its program (None: the stand-in). Every
     Instance built afterwards embeds both."""
     global REQ_LEN, VSCRIPT
-    assert REQ_PREFIX <= req_len
+    if req_len < REQ_PREFIX:  # a shorter record would truncate refund_pk, and a key that is not 32 B checks nothing
+        raise ValueError("the request record must hold bridge_id and refund_pk")
     REQ_LEN, VSCRIPT = req_len, vscript
 
 

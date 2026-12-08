@@ -120,7 +120,7 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 
 | ID | Attack | Mitigation | Residual |
 |---|---|---|---|
-| G1 | Spam deposits (dust) bloating settlements | Minimum deposit amount in the deposit leaf; settler chooses which deposits to collect; uncollected deposits refund after R | None |
+| G1 | Spam deposits (dust) bloating settlements | Minimum deposit amount, checked by the settle leaves for every deposit a settlement spends (D-39); settler chooses which deposits to collect; uncollected deposits refund after R | None |
 | G2 | Attacker front-runs a forced settlement to make its proof stale | Only the operator (`settle_op`) or another valid settlement can spend the head; each must process every request it spends | The forced settler re-proves on the new head (L2) |
 | G5 | User has no L1 coin to post a request | A request needs an L1 coin for its bond and fee; the rollup's signed withdrawal through the operator needs none | Users without L1 coins depend on the operator (accepted) |
 | G3 | Dust-remainder attacks (a sub-330-sat balance that cannot be paid out) | The account rollup keeps every balance at 0 or ≥ 330 sat (a debit that would leave dust sweeps the whole balance), so every balance can be withdrawn as a standard output **[R2b: M-1]** (gsr-rollup) | Relies on program correctness (T19/T20) |
