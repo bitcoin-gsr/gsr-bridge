@@ -3,7 +3,7 @@
 Status: three adversarial reviews
 (`docs/reviews/round1/REVIEW_ROUND1.md`, `docs/reviews/round2/REVIEW_ROUND2.md`, `docs/reviews/round2/REVIEW_ROUND2B.md`; changes listed in §11),
 then proof-only exits (2026-10-31, D-34): the freezes and the frozen pool were removed and `settle_forced` added;
-reviewed twice since (§11: review 3 with its fixes in D-39, review 4 of those fixes). References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
+reviewed twice since (§11: review 3 with its fixes in D-39, review 4 of those fixes). References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The verifier measured in §5 is in the gsr-stark-verifier-poc repository. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
 (`bridge/covenants.py` is the reference; where this text and the code differ, the
 code is authoritative and the difference is a bug in this file). Attack IDs
 (T*, L*, D*, M*, G*) refer to `THREAT_MODEL.md`; decisions (D-n) to `DECISIONS.md`.
@@ -27,7 +27,7 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - **head**: one UTXO holding all bridged BTC; internal key carries the state.
 - **S**: settlement transaction: head + deposits + requests + fee sponsor → new
   head + one output per withdrawal + change. Its settle leaf runs the STARK
-  verifier on the proof of the transition (§5), so S weighs 309,975 WU for an empty batch
+  verifier on the proof of the transition (§5), so S weighs 284,715 WU for an empty batch
   (measured) plus 48–1,049 WU per item (D-3).
 - **Exits** are withdrawals in a settlement. The operator settles (`settle_op`); without it anyone settles a
   request that is `K` blocks old (`settle_forced`), or anything once `T_op` blocks pass without a settlement
@@ -89,7 +89,7 @@ transaction spends the genesis outpoint at input 0, out0 is the head form for `H
 hashes to `root`, and it accounts for the head value. Genesis is the grandparent of the second settlement, so it
 must also parse as one (§4.3, D-35): at most 128 inputs, all with empty scriptSigs (native segwit or taproot coins,
 not P2SH-wrapped ones), and at most 252 outputs. It should also be small: the first settlement carries genesis
-twice in its witness (2 WU per byte, D-39), so a genesis above ≈ 45 kB puts even an empty first settlement over
+twice in its witness (2 WU per byte, D-39), so a genesis above ≈ 57 kB puts even an empty first settlement over
 gsr-net's 400 kWU relay limit (derived from the measured empty settlement); consensus is not the limit. No leaf runs on genesis, but the first settlement parses it (§4.3
 steps 3 and 4, D-39): a genesis that fails the parse, or spends the genesis outpoint at another input, can never be
 settled, so it collects nothing and loses only the creator's genesis value.
@@ -281,12 +281,13 @@ bridge instance (§3): a new program means new head leaves, and so a new bridge.
 Stand-in (`tests/test_offline.py`, and the rollup's stand-in runs): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom
 witness item instead of the proof.
 
-The verifier built and measured is gsr-rollup's RISC Zero v3.0.6 succinct-receipt verifier
-(`rollup/zkproof/verifier.py`: Ekrem's generator from gsr-stark-verifier `risc0-succinct/tools`, padded-SHA hash
-suite, compressed with `gsr anchor` and `gsr compress`). Its guest commits journal = `pi`, so `jd` is the journal
-digest in RISC Zero's ReceiptClaim; the verifier derives the claim from `jd` and the image ID and checks a succinct
-receipt under RISC Zero's stock inner control root `a54dc85a…1f56` (REPORT §1). It takes 762 proof items
-(227,724 B) and adds 306,605 WU to a settlement (VERIFIER_SIZE.md).
+The verifier built and measured is the RISC Zero v3.0.6 succinct-receipt verifier of the gsr-stark-verifier-poc
+repository (padded SHA-256 suite, compressed with `gsr compress`), generated for gsr-rollup's guest image. That
+repository generates, tests and measures the script on its own; gsr-rollup uses it as a submodule
+(`rollup/zkproof/verifier.py`). The guest commits journal = `pi`, so `jd` is the journal digest in RISC Zero's
+ReceiptClaim; the verifier computes the claim from `jd` and the image ID and checks a succinct receipt under RISC
+Zero's stock inner control root `a54dc85a…1f56`. It takes 762 proof items (227,725 B) and adds 281,345 WU to a
+settlement (measured, gsr-rollup's `measurements/zkproof_v.json`; D-40).
 
 ## 6. Withdrawal payouts (B5, T5)
 
@@ -387,6 +388,6 @@ theft or lock path found):
 
 | Finding | Change |
 |---|---|
-| The first settlement carries genesis twice, so a genesis above ≈ 45 kB puts it over gsr-net's 400 kWU relay limit (≈ 90 kB before D-39) | the bound is part of the users' genesis check (§4.1) |
+| The first settlement carries genesis twice, which halved the largest genesis it relays with under gsr-net's 400 kWU limit | the bound is part of the users' genesis check (§4.1) |
 | `use_side_system` guarded the request length with a Python `assert`: under `python -O` a record shorter than 64 B gave the request `refund` leaf a truncated key, which any 64-byte item satisfies | raises `ValueError` |
 | THREAT_MODEL G1 placed the deposit checks in the deposit leaf; §2 said no deposit or request can be a sponsor | G1 and §2 corrected |

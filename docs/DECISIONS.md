@@ -30,7 +30,8 @@ Why: it removes a transaction type (V and its funding transaction G_v), an outpu
 prover key, the certificate check in S (reflecting V and G_v) and review fix H-3. Racing `settle_any`
 settlements conflict on the head, so a loser pays nothing (before, its V still confirmed).
 Cost (measured: an empty settlement is 309,975 WU, the verifier 306,605 WU of it; the rest derived from the
-measured per-item weights, gsr-rollup's `measurements/amortization.json`):
+measured per-item weights, gsr-rollup's `measurements/amortization.json`; D-40 has these figures with the current
+verifier):
 - one settlement may fill a 4 MWU block: ≈ 3.69 MWU of room for the batch, about 75,000 transfers to new accounts
   (49 WU each; proving is the next limit). Deposits and requests stay capped at DMAX = RMAX = 32, payouts at
   PMAX = 250 (D-35);
@@ -305,3 +306,18 @@ Rejected: leaving genesis to the users' one-time check (L13's former residual). 
 wrong, and the first settlement already holds genesis as `P`.
 Review 4 (2026-12-09) of these fixes found no theft or lock path. Its three small findings and their changes are in
 SPEC §11: a size bound for genesis under relay policy, `use_side_system` raising `ValueError`, and two doc fixes.
+
+## D-40 The verifier in the slot is gsr-stark-verifier-poc's (2026-12-09)
+The verifier measured in the settle leaves is now the RISC Zero v3.0.6 succinct-receipt verifier of the
+gsr-stark-verifier-poc repository, generated for the guest's image ID with `jd` as its top stack item (INTERFACE.md).
+gsr-rollup uses that repository as a submodule and no longer builds a verifier of its own. The receipts are the
+same as before, and so are the leaves around the slot.
+Why: one component per repository, each readable and testable alone: the bridge (this one), the verifier, the side
+system. The verifier repository generates, tests and measures its script without the other two.
+Cost (measured, gsr-rollup's `measurements/zkproof_v.json`): the verifier adds 281,345 WU to a settlement (was
+306,605). Its script is 51,881 B (was 77,140 B), compressed with `gsr compress` alone. An empty settlement weighs
+284,715 WU (was 309,975). The capacity figures of D-3 become (derived, gsr-rollup's
+`measurements/amortization.json`):
+- ≈ 3.72 MWU of room for the batch in a 4 MWU block, about 75,900 transfers to new accounts;
+- by consensus up to 14 chained settlements per block (12 with 32 requests each: 384 requests per block);
+- under gsr-net's 400 kWU relay limit ≈ 115 kWU for the batch (2,355 transfers to new accounts).

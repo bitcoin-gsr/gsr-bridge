@@ -6,7 +6,7 @@ A trustless BTC bridge for any side system, built on the GSR soft-fork proposal:
 - reusable macros.
 
 All bridged BTC sits in one covenant UTXO, the head. It moves only through a settlement that carries a proof of
-the side system's transition, checked in Script by the side system's verifier (≈ 310 kWU with the RISC Zero
+the side system's transition, checked in Script by the side system's verifier (≈ 285 kWU with the RISC Zero
 verifier gsr-rollup uses). The bridge checks the proof and the value arithmetic, nothing else: it never reads the
 side system's state and knows no proof system, so any side system that brings a Script verifier for its program
 can use it ([docs/INTERFACE.md](docs/INTERFACE.md)).
@@ -31,7 +31,8 @@ their owners.
 | `measurements/` | JSON results cited in the docs |
 
 **Side systems.** The account rollup, with its RISC Zero guest, live runs, real-proof run and a web wallet, is the
-gsr-rollup repository, which uses this one as a submodule. The bridge's own tests run on `bridge/tests/example_side_system.py`.
+gsr-rollup repository, which uses this one as a submodule. The verifier it puts in the settle leaves is the
+gsr-stark-verifier-poc repository's. The bridge's own tests run on `bridge/tests/example_side_system.py`.
 
 **History.** Until 2026-10-31 this repository held the bridge and the rollup together, and a stopped bridge froze
 so that users left with Script-only Merkle exits. That design, its research report, the adversarial reviews and
