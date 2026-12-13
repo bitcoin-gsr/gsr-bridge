@@ -416,3 +416,40 @@ What it does not cover: a deposit or request paid to such an instance is unspend
 node sorts above its tree's root, since neither `collect` nor `refund` can then be reached. No script runs before
 that payment, so users still check an instance by building it (SPEC §4.1).
 
+## D-43 Refunds pay a script their record names, without a signature (2026-12-13; R-PQ)
+
+A deposit and a request each carried a Schnorr key, `refund_pk`, and their `refund` leaf ended in CHECKSIG. That key
+is in the record, which the operator sees and which is on chain once the output is spent. Whoever computes its
+discrete log takes any deposit past its delay, or replaces a refund while it waits in the mempool.
+
+The record now holds `refund_h`, the SHA-256 of a scriptPubKey, in the same 32 bytes. The `refund` leaf, after its
+delay, checks that the output at its own input index pays at least its own amount to that script. Nobody signs.
+
+- Anyone may send a refund once the delay has passed, and only to that script. A sponsor pays the fee, as for every
+  other covenant spend (D-11), so the refund returns the whole amount.
+- The destination is fixed when the record is made. Whether a refund is safe against a quantum attacker is then a
+  property of that script, which the user chooses.
+- One output serves one input, so several refunds go in one transaction and none can count another's output.
+- A deposit past `R` that no settlement has collected can be sent back by anyone, not only by its depositor. `R` is
+  at least `2·T_op`, so by then anyone could have settled it.
+- The bridge's 32 bytes in a request are no longer a key the side system can reuse: gsr-rollup's request carries
+  its account key in its body (`REQ_LEN` 207, was 175), the example side system's likewise (104, was 72).
+
+Measured (`measurements/offline_bridge.json`, leaf sizes from `covenants.py 72`): the deposit and request `refund`
+leaves are 131 and 129 B (were 93 and 91); a refund with its sponsor input and change output weighs 1,112 WU (was
+737 WU, signed, with the fee taken from the refund). The offline cases cover a refund sent by a third party, one to another script,
+one paying 1 sat less, one with its output at another index, two refunds in one transaction, two with one refund
+output, and a request's refund sent by a third party and to another script.
+
+The operator's signature on `settle_op` stays Schnorr (decided 2026-12-13). It is CSFS over `pi`, so it authorises a
+transition and nothing else. A forger settles in the operator's place before `T_op`, with a valid proof: funds do
+not move and no exit is stopped. Anyone holding a request `K` blocks old is in the same position (L6).
+
+Rejected:
+- a one-time hash-based signature for refunds, verified in Script (WOTS+C: 250 B of script and a 514 B signature,
+  shrincs-gsr's measurement): more weight and a key for the user to keep, for a spend with one sensible
+  destination;
+- a hash-based signature for the operator, verified in Script (SHRINCS, stateful: 1,447 to 1,871 WU for a whole
+  one-input spend, shrincs-gsr's measurements), and removing the operator's key so that anyone settles at any
+  time: both set aside, since the signature guards priority only.
+

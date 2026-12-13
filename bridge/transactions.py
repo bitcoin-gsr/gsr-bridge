@@ -7,8 +7,8 @@ validates scripts against the given spent outputs) and live (broadcast).
 from dataclasses import dataclass
 
 import covenants  # also puts gsrlib on sys.path
-from gsrlib import (CTransaction, CTxIn, CTxInWitness, CTxOut, COutPoint, LEAF_VERSION_0XC2, TaprootSignatureHash,
-                    keypath_sign, leaf_witness, p2tr_key_spk, sha, sign_schnorr, taproot_construct, u32, u64)
+from gsrlib import (CTransaction, CTxIn, CTxInWitness, CTxOut, COutPoint, keypath_sign, leaf_witness, p2tr_key_spk,
+                    sha, sign_schnorr, taproot_construct, u32, u64)
 
 NONFINAL = 0xfffffffe
 DUST = 330                 # every payout is at least this (P2TR dust threshold; also used for P2WPKH/P2WSH)
@@ -16,9 +16,10 @@ DUST = 330                 # every payout is at least this (P2TR dust threshold;
 
 # ---------------------------------------------------------------------------
 # Side-system interface (docs/INTERFACE.md)
-def make_dep(bid, recipient, refund_pk, R):
-    """Deposit record. recipient is the side system's 32 bytes (an account key, a note commitment, ...)."""
-    d = bid + recipient + refund_pk + u32(R)
+def make_dep(bid, recipient, refund_spk, R):
+    """Deposit record. recipient is the side system's 32 bytes (an account key, a note commitment, ...); after R
+    blocks without a settlement the deposit can go back to refund_spk, which the record holds as its SHA-256."""
+    d = bid + recipient + sha(refund_spk) + u32(R)
     assert len(d) == covenants.DEP_LEN
     return d
 
@@ -115,11 +116,6 @@ def utxo_of(tx, vout):
     return Utxo(tx.txid_hex, vout, tx.vout[vout].nValue, bytes(tx.vout[vout].scriptPubKey))
 
 
-def script_sighash(tx, spent, idx, info, leaf):
-    return TaprootSignatureHash(tx, spent, 0, idx, scriptpath=True, leaf_script=info.leaves[leaf].script,
-                                leaf_ver=LEAF_VERSION_0XC2, codeseparator_pos=0xffffffff)
-
-
 def gp_pieces(G):
     """Grandparent pieces (SPEC §4.3): g_head5, g_ins, g_nout, g_out0, g_rest. The settle leaves check that they
     parse (every input with an empty scriptSig, one-byte counts)."""
@@ -211,7 +207,7 @@ class Bridge:
 
     # ------------------------------------------------------------------
     def deposit_tx(self, user, recipient, amount, R, feerate=1.0, bid=None):
-        dep = make_dep(bid or self.bid, recipient, user.pk, R)
+        dep = make_dep(bid or self.bid, recipient, user.spk, R)
         coin = user.take(amount + 2000)
         tx = mk([(coin, 0xffffffff)], [(amount, self.inst.dep_spk(dep)), (0, user.spk)])
         spent = [coin.txout()]
@@ -219,7 +215,7 @@ class Bridge:
         return tx, spent, dep
 
     def request_tx(self, user, req, bond, feerate=1.0):
-        """req: the side system's request record, bid ‖ refund_pk ‖ body (covenants.REQ_LEN bytes)."""
+        """req: the side system's request record, bid ‖ refund_h ‖ body (covenants.REQ_LEN bytes)."""
         assert len(req) == covenants.REQ_LEN and req[:32] == self.bid
         coin = user.take(bond + 2000)
         tx = mk([(coin, 0xffffffff)], [(bond, self.inst.req_spk(req)), (0, user.spk)])
@@ -227,28 +223,26 @@ class Bridge:
         finalize(tx, spent, user, 0, feerate, lambda t: None)
         return tx, spent
 
-    def refund_tx(self, dep_utxo, dep, refund_wallet, R, feerate=1.0):
-        info = self.inst.dep_info(dep)
-        tx = mk([(dep_utxo, R)], [(dep_utxo.value - 500, refund_wallet.spk)])
-        spent = [dep_utxo.txout()]
-        sig = sign_schnorr(refund_wallet.sk, script_sighash(tx, spent, 0, info, "refund"), aux=bytes(32))
-        tx.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "refund", sig, dep)
-        return tx, spent
-
-    def req_refund_tx(self, req_utxo, req, refund_sk, dest_spk, age=None, feerate=1.0):
-        """The requester takes the bond back after 2K blocks (signed with the refund key in req)."""
-        info = self.inst.req_info(req)
-        age = 2 * self.K if age is None else age
-        tx = mk([(req_utxo, age)], [(0, dest_spk)])
-        spent = [req_utxo.txout()]
+    def _refund(self, utxo, info, rec, refund_spk, sponsor_wallet, age, feerate):
+        """Input 0, the deposit or request, goes back in full as output 0 to refund_spk, whose hash rec holds. No
+        signature: the sponsor, anyone, pays the fee."""
+        sponsor = sponsor_wallet.take(2_000)
+        tx = mk([(utxo, age), (sponsor, NONFINAL)], [(utxo.value, refund_spk), (0, sponsor_wallet.spk)])
+        spent = [utxo.txout(), sponsor.txout()]
 
         def wit(t):
-            sig = sign_schnorr(refund_sk, script_sighash(t, spent, 0, info, "refund"), aux=bytes(32))
-            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "refund", sig, req)
-        wit(tx)
-        tx.vout[0].nValue = req_utxo.value - max(int(tx.get_vsize() * feerate) + 1, 200)
-        wit(tx)
+            t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "refund", rec)
+        finalize(tx, spent, sponsor_wallet, 1, feerate, wit)
         return tx, spent
+
+    def refund_tx(self, dep_utxo, dep, refund_spk, sponsor_wallet, R, feerate=1.0):
+        """After R blocks the deposit goes back to its refund script."""
+        return self._refund(dep_utxo, self.inst.dep_info(dep), dep, refund_spk, sponsor_wallet, R, feerate)
+
+    def req_refund_tx(self, req_utxo, req, refund_spk, sponsor_wallet, age=None, feerate=1.0):
+        """After 2K blocks the bond goes back to the request's refund script."""
+        age = 2 * self.K if age is None else age
+        return self._refund(req_utxo, self.inst.req_info(req), req, refund_spk, sponsor_wallet, age, feerate)
 
     # ------------------------------------------------------------------
     def proof_items(self, tr):

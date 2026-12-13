@@ -47,13 +47,15 @@ ends with `main` (SPEC §5). The verifier's weight and varops add to every settl
 
 ```
 state   (68 B)      = bridge_id ‖ root(32) ‖ seq u32           root is opaque to the bridge
-deposit (100 B)     = bridge_id ‖ recipient(32) ‖ refund_pk(32) ‖ R u32
-request (REQ_LEN B) = bridge_id ‖ refund_pk(32) ‖ body           body is the side system's
+deposit (100 B)     = bridge_id ‖ recipient(32) ‖ refund_h(32) ‖ R u32
+request (REQ_LEN B) = bridge_id ‖ refund_h(32) ‖ body            body is the side system's
 record              = outpoint(36) ‖ amount u64 ‖ deposit or request
 ```
 
 `recipient` and `body` mean whatever the side system says: an account key, a note commitment, a signed
-withdrawal. The bridge reads only `bridge_id`, the refund keys and `R`.
+withdrawal. The bridge reads only `bridge_id`, `refund_h` and `R`. `refund_h` is the SHA-256 of the scriptPubKey
+an unsettled deposit or request goes back to (SPEC §4.4); a side system that identifies a requester by a key puts
+that key in `body`.
 
 ## What the program proves
 
@@ -111,9 +113,9 @@ request age that opens `settle_forced`; the bond refund waits `2K`).
 
 - The head moves only by a valid proof for its own `bridge_id`, `seq` and `old_root`. Lineage (SPEC §4.3) stops
   copies of the head from collecting deposits or consuming requests.
-- Deposits are credited by a settlement or refunded to `refund_pk` after `R` blocks.
+- Deposits are credited by a settlement or sent back to their refund script after `R` blocks.
 - **Exits are proof-only.** A user posts a request. The operator includes it in a settlement (`settle_op`). If it
   does not, anyone may settle as soon as the request is `K` blocks old (`settle_forced`), and anyone may settle
   at all once `T_op` blocks pass without a settlement (`settle_any`). Both need only a prover and the chain's
-  data, not the operator. A request nobody settles is refunded to `refund_pk` after `2K` blocks.
+  data, not the operator. A request nobody settles goes back to its refund script after `2K` blocks.
 - The exit guarantee is only as strong as rule 6: an exit needs a proof, and a proof needs the state.

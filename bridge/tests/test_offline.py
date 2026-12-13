@@ -16,8 +16,8 @@ import example_side_system as side  # noqa: E402
 
 covenants.use_side_system(side.REQ_LEN)
 import transactions  # noqa: E402
-from gsrlib import CScript, CTxOut, OP_1, OP_DROP, leaf_witness, sha, sign_schnorr, measure_txs, state_node, taproot_construct, LEAF_VERSION_0XC2  # noqa: E402
-from transactions import Utxo, script_sighash, utxo_of  # noqa: E402
+from gsrlib import CScript, CTxOut, OP_1, OP_DROP, leaf_witness, sha, measure_txs, state_node, taproot_construct, LEAF_VERSION_0XC2  # noqa: E402
+from transactions import Utxo, utxo_of  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -145,9 +145,7 @@ def main():
     _, tr, _ = side.run(bridge.bid, bal0, 0, recs((du, dep)), [], OPB)
     S, Ss, _ = bridge.settle_tx(tr, [du], [], ws["sponsor"], height=110)
     S.vin[1].nSequence = transactions.NONFINAL
-    info = bridge.inst.dep_info(dep)
-    sig = sign_schnorr(ws["carol"].sk, script_sighash(S, Ss, 1, info, "refund"), aux=bytes(32))
-    S.wit.vtxinwit[1].scriptWitness.stack = leaf_witness(info, "refund", sig, dep)
+    S.wit.vtxinwit[1].scriptWitness.stack = leaf_witness(bridge.inst.dep_info(dep), "refund", dep)
     ws["sponsor"].sign_input(S, Ss, len(Ss) - 1)
     add("NEG deposit with R = 2^31 | 2·T_op spent by its own refund leaf inside a settlement", S, Ss, "VERIFY")
     # genesis is parsed at the first settlement: an input with a scriptSig (a P2SH-wrapped segwit coin) would
@@ -303,29 +301,58 @@ def main():
     S4, S4s, _ = fb.settle_tx(trf, [du4], [], ws["mallory"], height=200, mode="any")
     add("NEG covenant copy collects a real deposit (lineage)", S4, S4s, "EQUALVERIFY")
 
-    # refunds: a deposit after R, a request bond after 2K (review M-1), both with the refund key
-    RD, RDs = bridge.refund_tx(du4, dep4, ws["carol"], R=R)
-    add("deposit refund after R", RD, RDs)
-    RDe, RDes = bridge.refund_tx(du4, dep4, ws["carol"], R=R - 1)
+    # refunds: a deposit after R, a request bond after 2K (review M-1). No signature: anyone sends the refund, with
+    # a sponsor for the fee, and the leaf pins the output at its own index to the record's refund script (D-43)
+    carol, mallory = bytes(ws["carol"].spk), bytes(ws["mallory"].spk)
+    RD, RDs = bridge.refund_tx(du4, dep4, carol, ws["mallory"], R=R)
+    add("deposit refund after R, sent by a third party", RD, RDs)
+    RDe, RDes = bridge.refund_tx(du4, dep4, carol, ws["sponsor"], R=R - 1)
     add("NEG deposit refund before R", RDe, RDes, "UNSATISFIED_LOCKTIME")
+    RDo, RDos = bridge.refund_tx(du4, dep4, mallory, ws["mallory"], R=R)
+    add("NEG deposit refund paid to another script", RDo, RDos, "EQUALVERIFY")
+
+    def resign(tx, spent, w):
+        w.sign_input(tx, spent, len(spent) - 1)
+        return tx, spent
+    RDl, RDls = bridge.refund_tx(du4, dep4, carol, ws["mallory"], R=R)
+    RDl.vout[0].nValue -= 1
+    RDl.vout[1].nValue += 1
+    add("NEG deposit refund that pays 1 sat less than the deposit", *resign(RDl, RDls, ws["mallory"]), "EVAL_FALSE")
+    RDx, RDxs = bridge.refund_tx(du4, dep4, carol, ws["mallory"], R=R)
+    RDx.vout.reverse()
+    add("NEG deposit refund whose refund output is not at the deposit's index", *resign(RDx, RDxs, ws["mallory"]),
+        "EQUALVERIFY")
+    # two deposits with the same refund script in one transaction: each needs the output at its own index
+    d5, _, dep5 = bridge.deposit_tx(ws["carol"], C, 60_000, R=R)
+    du5 = utxo_of(d5, 0)
+    sp = ws["sponsor"].take(2_000)
+
+    def refund2(outs):
+        tx = transactions.mk([(du4, R), (du5, R), (sp, transactions.NONFINAL)], outs)
+        spent = [du4.txout(), du5.txout(), sp.txout()]
+        for j, dep in enumerate((dep4, dep5)):
+            tx.wit.vtxinwit[j].scriptWitness.stack = leaf_witness(bridge.inst.dep_info(dep), "refund", dep)
+        return resign(tx, spent, ws["sponsor"])
+    add("two deposit refunds in one transaction", *refund2([(du4.value, carol), (du5.value, carol), (1_500, ws["sponsor"].spk)]))
+    add("NEG two deposit refunds with one refund output: the second has none at its index", *refund2([(du4.value, carol), (du5.value + 1_500, ws["sponsor"].spk)]),
+        "EQUALVERIFY")
     # a record is a node of its output's script tree: the control block must end in it
-    dep4m = transactions.make_dep(bridge.bid, C, ws["mallory"].pk, R)
-    RDm, RDms = bridge.refund_tx(du4, dep4m, ws["mallory"], R=R)
-    add("NEG deposit refund to another key: another record with its node in the control block", RDm, RDms,
+    dep4m = transactions.make_dep(bridge.bid, C, mallory, R)
+    RDm, RDms = bridge.refund_tx(du4, dep4m, mallory, ws["mallory"], R=R)
+    add("NEG deposit refund to another script: another record with its node in the control block", RDm, RDms,
         "WITNESS_PROGRAM_MISMATCH")
-    RDn, RDns = bridge.refund_tx(du4, dep4m, ws["mallory"], R=R)
+    RDn, RDns = bridge.refund_tx(du4, dep4m, mallory, ws["mallory"], R=R)
     RDn.wit.vtxinwit[0].scriptWitness.stack[-1] = leaf_witness(bridge.inst.dep_info(dep4), "refund")[-1]
-    add("NEG deposit refund to another key: another record under the deposit's control block", RDn, RDns, "EQUALVERIFY")
-    sk_c = covenants.key("example carol")[0]
-    rqc = side.make_request(bridge.bid, C, 5_000)
+    add("NEG deposit refund to another script: another record under the deposit's control block", RDn, RDns, "EQUALVERIFY")
+    rqc = side.make_request(bridge.bid, C, 5_000, refund_spk=carol)
     rc, _ = bridge.request_tx(ws["carol"], rqc, bond=covenants.REQ_MIN)
     ruc = utxo_of(rc, 0)
-    RF, RFs = bridge.req_refund_tx(ruc, rqc, sk_c, bytes(ws["carol"].spk))
-    add("request bond refund after 2K blocks", RF, RFs)
-    RFe, RFes = bridge.req_refund_tx(ruc, rqc, sk_c, bytes(ws["carol"].spk), age=2 * bridge.K - 1)
+    RF, RFs = bridge.req_refund_tx(ruc, rqc, carol, ws["mallory"])
+    add("request bond refund after 2K blocks, sent by a third party", RF, RFs)
+    RFe, RFes = bridge.req_refund_tx(ruc, rqc, carol, ws["sponsor"], age=2 * bridge.K - 1)
     add("NEG request bond refund before 2K blocks", RFe, RFes, "UNSATISFIED_LOCKTIME")
-    RFm, RFms = bridge.req_refund_tx(ruc, rqc, covenants.key("example mallory")[0], bytes(ws["mallory"].spk))
-    add("NEG request bond refund signed by someone else", RFm, RFms, "SCHNORR_SIG")
+    RFm, RFms = bridge.req_refund_tx(ruc, rqc, mallory, ws["mallory"])
+    add("NEG request bond refund paid to another script", RFm, RFms, "EQUALVERIFY")
 
     res = measure_txs([(tx, sp) for _, tx, sp, _ in cases])
     ok_all = True

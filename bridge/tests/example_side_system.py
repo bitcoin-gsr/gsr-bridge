@@ -3,8 +3,9 @@ transfers.
 
 - State: `(account ‖ balance u64)*`, sorted, no zero balances. `root = H(state)`; the DA blob is the whole state.
 - Deposits credit their recipient.
-- A request is `bid ‖ account ‖ amount u64` (REQ_LEN = 72; the account is also the refund key). It is honoured,
-  paid to `5120 ‖ account`, if `DUST ≤ amount ≤ balance`, otherwise rejected. Every bond goes to the beneficiary.
+- A request is `bid ‖ refund_h ‖ account ‖ amount u64` (REQ_LEN = 104; the bridge's refund field, then the side
+  system's own). It is honoured, paid to `5120 ‖ account`, if `DUST ≤ amount ≤ balance`, otherwise rejected. Every
+  bond goes to the beneficiary.
 
 `run` is the program. With the stand-in verifier nothing proves it; the oracle signs whatever pi it is given.
 Not a usable side system: anyone can force any account's withdrawal (to that account's own key).
@@ -13,7 +14,7 @@ import covenants  # noqa: F401  (puts gsrlib on sys.path)
 from gsrlib import sha, u64
 from transactions import DUST, Transition, payouts_blob, record
 
-REQ_LEN = 72
+REQ_LEN = 104
 
 
 def state_bytes(bal):
@@ -24,8 +25,9 @@ def root(bal):
     return sha(state_bytes(bal))
 
 
-def make_request(bid, account, amount):
-    return bid + account + u64(amount)
+def make_request(bid, account, amount, refund_spk=None):
+    """refund_spk: where an unsettled request's bond goes back to (default: the account's own P2TR output)."""
+    return bid + sha(refund_spk or b"\x51\x20" + account) + account + u64(amount)
 
 
 def run(bid, bal, seq, deposits, requests, beneficiary):
@@ -36,7 +38,7 @@ def run(bid, bal, seq, deposits, requests, beneficiary):
         nb[dep[32:64]] = nb.get(dep[32:64], 0) + amount
     payouts, results = [], []
     for _, bond, req in requests:
-        acct, amount = req[32:64], int.from_bytes(req[64:72], "little")
+        acct, amount = req[64:96], int.from_bytes(req[96:104], "little")
         ok = len(req) == REQ_LEN and req[:32] == bid and DUST <= amount <= nb.get(acct, 0)
         if ok:
             nb[acct] -= amount

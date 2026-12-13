@@ -53,8 +53,8 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - **Sponsor pattern**: every covenant spend that needs a fee takes exactly one
   fee input at the *last* index and returns change at the *last* output. Its
   value never enters the covenant accounting. A deposit or request spent through `collect` or `with_head` cannot
-  be the last input, so a settlement never takes one it processes as its sponsor (T4). One past its delay can pay
-  a fee through its own `refund` leaf, with its owner's signature.
+  be the last input, so a settlement never takes one it processes as its sponsor (T4). One past its delay, spent through
+  `refund`, returns its whole amount to its refund script (§4.4), so it pays no fee either.
 - **No numeric witness items**: every number a leaf uses comes from the transaction (OP_TX) or from a fixed-size
   field of a checked item, so third parties cannot pad witnesses (review L-1; `wd_total`, once a witness item, is
   derived from the outputs since D-36). Unused lineage items must be empty (§4.3, review 2b L-1).
@@ -161,14 +161,19 @@ third party can choose, the sponsor's change (§4.6 step 6).
 ### 4.4 Deposits (B4, T8, T9, L8, G1)
 
 ```
-dep (100 B) = bridge_id(32) ‖ recipient(32) ‖ refund_pk(32) ‖ R u32
+dep (100 B) = bridge_id(32) ‖ recipient(32) ‖ refund_h(32) ‖ R u32        refund_h = H(refund scriptPubKey)
 deposit spk = form(TAG_deposit, H(dep), DEP_ROOT)
 leaves:
   collect: [head_state, dep] -> node check: NODE(TAG_deposit, H(dep)) = the last 32 bytes of the control block;
            input 0 prevout spk = form(TAG_head, H(head_state), HEAD_ROOT);
            head_state[0:32] = dep[0:32]; 1 ≤ my index ≤ n_in − 2
-  refund:  [sig, dep] -> node check; <R> CSV; refund_pk CHECKSIG
+  refund:  [dep] -> node check; <R> CSV; with i = my index: H(output i's scriptPubKey) = refund_h;
+           output i's amount ≥ my amount
 ```
+
+`refund` needs no signature (D-43): after `R` blocks anyone may send the deposit back, in full and only to the
+script the record names; a sponsor pays the fee. Each refund needs the output at its own index, so several go in
+one transaction and none can count another's output.
 
 `recipient` is the side system's (the account rollup's account key). Deposits commit to the bridge
 identity, not to a head outpoint, so they survive head changes. They are credited when a settlement spends them; the proof binds
@@ -177,28 +182,29 @@ amount ≥ MIN_DEP and `2·T_op ≤ R < 2^16` (block-based, no CSV flag bits; re
 (wrong id, wrong encoding, below MIN_DEP, R outside that range) can never be collected and is refunded after `R`.
 
 **Settler policy** (off-chain, protects the settler's fee, not user funds): include a
-deposit only if it has at least `margin` blocks of its refund delay left, so the
-depositor cannot refund it while the settlement is in flight (L8).
+deposit only if it has at least `margin` blocks of its refund delay left, so
+nobody can refund it while the settlement is in flight (L8).
 
 ### 4.5 Forced requests (B1, L2, L4)
 
 ```
-req (REQ_LEN B) = bridge_id(32) ‖ refund_pk(32) ‖ body(REQ_LEN − 64)      body: the side system's
+req (REQ_LEN B) = bridge_id(32) ‖ refund_h(32) ‖ body(REQ_LEN − 64)       body: the side system's
 request spk     = form(TAG_request, H(req), REQ_ROOT)
 leaf with_head: [head_state, req] -> node check; |req| = REQ_LEN; input 0 head-form for req's bridge_id;
                 1 ≤ my index ≤ n_in − 2
-leaf refund:    [sig, req] -> node check; <2·K> CSV; CHECKSIG(sig, refund_pk)      (review M-1)
+leaf refund:    [req] -> node check; <2·K> CSV; output at my index pays ≥ my amount to the script with hash
+                refund_h, as a deposit's refund does (§4.4)                              (review M-1, D-43)
 ```
 
 A request asks the side system for something it must do even if the operator would rather not, typically a
 withdrawal. The UTXO value is the request bond, credited to the settlement's beneficiary (D-7). A settlement that
 spends a request must process it (its record is in T): honour it, or reject it deterministically (INTERFACE.md).
 A request whose bond is at least `REQ_MIN` and that is still unspent `K` blocks after it confirmed lets anyone
-settle (`settle_forced`, §4.6, review M-2); smaller ones can still be settled. After `2K` blocks the requester
-can take the bond back with `refund_pk` (`refund`).
+settle (`settle_forced`, §4.6, review M-2); smaller ones can still be settled. After `2K` blocks anyone
+can send the bond back to the request's refund script (`refund`).
 
-Examples: the example side system's request (`bridge/tests/example_side_system.py`, `REQ_LEN = 72`) is `body = amount u64`; the account rollup's
-(gsr-rollup, `REQ_LEN = 175`) carries an amount, a nonce, a destination and the account key's signature. Every
+Examples: the example side system's request (`bridge/tests/example_side_system.py`, `REQ_LEN = 104`) is `body = account ‖ amount u64`; the account rollup's
+(gsr-rollup, `REQ_LEN = 207`) carries the account key, an amount, a nonce, a destination and that key's signature. Every
 program must reject a request whose payout would not be a standard output of at least 330 sat (review M-3).
 
 ### 4.6 Settlement (B2, B3; T1, T3, T4, D1)

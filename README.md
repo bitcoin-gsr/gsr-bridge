@@ -14,8 +14,9 @@ can use it ([docs/INTERFACE.md](docs/INTERFACE.md)).
 **No key path needed.** The head, deposits and requests carry their state as a node of the script tree, and their
 internal key is the NUMS point with nothing committed in it. So the covenant outputs carry over to an output type
 that commits to a Merkle root only, such as BIP 360's, by changing the last step of the output form
-([docs/DECISIONS.md](docs/DECISIONS.md), D-41). The signatures in the leaves (refunds, the operator) are Schnorr
-and would still need a post-quantum signature opcode.
+([docs/DECISIONS.md](docs/DECISIONS.md), D-41). Refunds need no signature: after their delay, deposits and request bonds go back to a script their record names
+(D-43). One Schnorr signature is left, the operator's on `settle_op`. Forging it gives the operator's priority, not
+funds: every settlement still needs a valid proof.
 
 Exits are proof-only. A user who wants out posts a request UTXO. The operator settles it; if it does not, anyone
 with a prover settles it once it is `K` blocks old (`settle_forced`), and anyone may settle at all after `T_op`
@@ -53,7 +54,7 @@ the notes are at tag `research-record` (git a460d2c).
 Requirements, used read-only: the gsr and gsr-net builds under `core/gsr/`.
 
 ```sh
-python3 bridge/tests/test_offline.py       # the bridge on the example side system: 42 consensus cases, no node
+python3 bridge/tests/test_offline.py       # the bridge on the example side system: 47 consensus cases, no node
 python3 bridge/covenants.py 72             # leaf sizes for REQ_LEN = 72
 ```
 

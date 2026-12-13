@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the repository root, which holds gsrlib/
 from gsrlib import *  # noqa: E402,F401,F403
 from gsrlib.fragments import (  # noqa: E402
-    S_CUR_AMT, S_CUR_PREVIDX, S_CUR_PREVTXID, S_IN_AMT, S_IN_OUTPOINT, S_IN_SCRIPTSIG, S_IN_SEQ, S_IN_SPK, S_NIN, S_NOUT, S_OUT_AMT,
+    S_IDX, S_CUR_AMT, S_CUR_PREVIDX, S_CUR_PREVTXID, S_IN_AMT, S_IN_OUTPOINT, S_IN_SCRIPTSIG, S_IN_SEQ, S_IN_SPK, S_NIN, S_NOUT, S_OUT_AMT,
     S_OUT_SPK, S_OUT_TOTAL, S_OUTS_RANGE, S_CUR_SPK, S_VER, Ctx, M_FORM, M_LE, check_count,
     check_index, eqv, ge_verify, numeq, optx, own_node_check, size_eq, substr)
 from gsrlib.script_builder import Macro, ScriptBuilder, split_decls  # noqa: E402
@@ -45,7 +45,7 @@ MASK_UNIT = b"\xff" * 36 + b"\x00" + b"\xff" * 4
 CONFIG_LEN = 64          # DEP_ROOT || REQ_ROOT (D-4)
 STATE_LEN = 68           # bid || root || seq (review H-2: no absolute timer in the state)
 DEP_LEN = 100
-REQ_PREFIX = 64          # bid || refund_pk; the side system defines the rest of the request record
+REQ_PREFIX = 64          # bid || refund_h; the side system defines the rest of the request record
 REQ_LEN = None           # the side system's request length, set by use_side_system()
 
 # Offsets in config
@@ -413,32 +413,44 @@ def build_with_head(N, item_len, head_root):
     return b.script()
 
 
+def refund_to_script(b, rec, off):
+    """Ends a refund leaf: the output at this input's index pays at least this input's amount to the scriptPubKey
+    whose SHA-256 is rec[off:off+32]. No signature: anyone may send the refund, and only to that script. One output
+    serves one input, so refunds batch and none can count another's output. rec is consumed."""
+    optx(b, S_IDX, "_i")
+    b.pick("_i", as_="_j").push(S_OUT_SPK, "_sel").op(OP_TX, 2, ["_spk"]).op(OP_SHA256, 1, ["_h"])
+    substr(b, rec, off, 32, "_want")
+    b.drop(rec)
+    eqv(b, "_h", "_want")
+    b.top("_i").push(S_OUT_AMT, "_sel").op(OP_TX, 2, ["_paid"])
+    optx(b, S_CUR_AMT, "_own")
+    b.top("_paid", "_own").op(OP_GREATERTHANOREQUAL, 2, ["ok"])
+    return b
+
+
 def build_dep_refund(nonce):
+    """Witness: dep. After R blocks (dep[96:100]) the deposit goes back to the script with hash dep[64:96]."""
     cx = Ctx()
-    b = ScriptBuilder(["sig", "dep"], cx.macros)
+    b = ScriptBuilder(["dep"], cx.macros)
     use_nonce(b, nonce)
     size_eq(b, "dep", DEP_LEN)
     own_node_check(b, cx, TAG_DEP, "dep")
     substr(b, "dep", 96, 4, "R")
     b.op(OP_CHECKSEQUENCEVERIFY, 1, ["R"]).drop("R")
-    substr(b, "dep", 64, 32, "rpk")
-    b.drop("dep")
-    b.top("sig", "rpk").op(OP_CHECKSIG, 2, ["ok"])
+    refund_to_script(b, "dep", 64)
     return b.script()
 
 
 def build_req_refund(K, nonce):
-    """Witness: sig, req. After 2K blocks the requester (refund_pk = req[32:64]) takes the bond back, so a bond is
-    never locked (review M-1). By then the request was settled, or anyone could have settled it."""
+    """Witness: req. After 2K blocks the bond goes back to the script with hash req[32:64], so a bond is never
+    locked (review M-1). By then the request was settled, or anyone could have settled it."""
     cx = Ctx()
-    b = ScriptBuilder(["sig", "req"], cx.macros)
+    b = ScriptBuilder(["req"], cx.macros)
     use_nonce(b, nonce)
     size_eq(b, "req", REQ_LEN)
     own_node_check(b, cx, TAG_REQ, "req")
     b.push(2 * K, "_d").op(OP_CHECKSEQUENCEVERIFY, 1, ["_d"]).drop("_d")
-    substr(b, "req", 32, 32, "_pk")
-    b.drop("req")
-    b.top("sig", "_pk").op(OP_CHECKSIG, 2, ["ok"])
+    refund_to_script(b, "req", 32)
     return b.script()
 
 
@@ -451,8 +463,8 @@ def use_side_system(req_len, vscript=None):
     """Set the side system: its request length and the verifier of its program (None: the stand-in). Every
     Instance built afterwards embeds both."""
     global REQ_LEN, VSCRIPT
-    if req_len < REQ_PREFIX:  # a shorter record would truncate refund_pk, and a key that is not 32 B checks nothing
-        raise ValueError("the request record must hold bridge_id and refund_pk")
+    if req_len < REQ_PREFIX:  # a shorter record would truncate refund_h
+        raise ValueError("the request record must hold bridge_id and refund_h")
     REQ_LEN, VSCRIPT = req_len, vscript
 
 
