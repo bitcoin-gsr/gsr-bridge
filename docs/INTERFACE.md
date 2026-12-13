@@ -37,7 +37,7 @@ ends with `main` (SPEC §5). The verifier's weight and varops add to every settl
   RISC Zero's ReceiptClaim; the verifier computes the claim from `jd` and the image ID and checks a succinct receipt
   under the stock control root `a54dc85a…1f56`. The gsr-stark-verifier-poc repository generates it for any guest
   image (`generate_script(receipt, image_id=...)`; gsr-rollup's `rollup/zkproof/verifier.py` calls it for its
-  guest); it adds 281,345 WU to a settlement.
+  guest); it adds 281,341 WU to a settlement.
 - **SP1 (not built here).** With public values = `pi`, SP1's committed-values digest is `jd` with its top 3 bits
   cleared. A short adapter in front of an SP1 Groth16 verifier clears them (`AND 1fff…ff`), reverses the digest to
   the verifier's byte order and compares it with the verifier's public-input item. Coins (coins-gsr-v1) binds its

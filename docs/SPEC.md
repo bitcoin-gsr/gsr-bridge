@@ -3,8 +3,8 @@
 Status: three adversarial reviews
 (`docs/reviews/round1/REVIEW_ROUND1.md`, `docs/reviews/round2/REVIEW_ROUND2.md`, `docs/reviews/round2/REVIEW_ROUND2B.md`; changes listed in §11),
 then proof-only exits (2026-10-31, D-34): the freezes and the frozen pool were removed and `settle_forced` added;
-reviewed twice since (§11: review 3 with its fixes in D-39, review 4 of those fixes). On this branch the state is a
-node of the script tree instead of a tweak of the internal key (D-41); one review of that change (§11, review 5). References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The verifier measured in §5 is in the gsr-stark-verifier-poc repository. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
+reviewed twice since (§11: review 3 with its fixes in D-39, review 4 of those fixes). Since D-41 the state is a
+node of the script tree instead of a tweak of the internal key; one review of that change (§11, review 5). References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The verifier measured in §5 is in the gsr-stark-verifier-poc repository. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
 (`bridge/covenants.py` is the reference; where this text and the code differ, the
 code is authoritative and the difference is a bug in this file). Attack IDs
 (T*, L*, D*, M*, G*) refer to `THREAT_MODEL.md`; decisions (D-n) to `DECISIONS.md`.
@@ -28,8 +28,8 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - **head**: one UTXO holding all bridged BTC; a node of its script tree carries the state.
 - **S**: settlement transaction: head + deposits + requests + fee sponsor → new
   head + one output per withdrawal + change. Its settle leaf runs the STARK
-  verifier on the proof of the transition (§5), so S weighs 284,715 WU for an empty batch
-  (measured) plus 48–1,049 WU per item (D-3).
+  verifier on the proof of the transition (§5), so S weighs 284,828 WU for an empty batch
+  (measured) plus 48–1,145 WU per item (D-3, D-41).
 - **Exits** are withdrawals in a settlement. The operator settles (`settle_op`); without it anyone settles a
   request that is `K` blocks old (`settle_forced`), or anything once `T_op` blocks pass without a settlement
   (`settle_any`). Every settlement carries a proof; there is no other way out (D-34).
@@ -296,7 +296,7 @@ repository (padded SHA-256 suite, compressed with `gsr compress`), generated for
 repository generates, tests and measures the script on its own; gsr-rollup uses it as a submodule
 (`rollup/zkproof/verifier.py`). The guest commits journal = `pi`, so `jd` is the journal digest in RISC Zero's
 ReceiptClaim; the verifier computes the claim from `jd` and the image ID and checks a succinct receipt under RISC
-Zero's stock inner control root `a54dc85a…1f56`. It takes 762 proof items (227,725 B) and adds 281,345 WU to a
+Zero's stock inner control root `a54dc85a…1f56`. It takes 762 proof items (227,725 B) and adds 281,341 WU to a
 settlement (measured, gsr-rollup's `measurements/zkproof_v.json`; D-40).
 
 ## 6. Withdrawal payouts (B5, T5)

@@ -15,7 +15,7 @@ pairings appear only as reference points in `VERIFIER_SIZE.md`.
 Rejected: Groth16 wrap (≈100 kWU with field opcodes, cited) — trusted setup, not PQ.
 
 ## D-2 State in the internal key, fixed script tree (T1, T2)
-On this branch the state is a node of the script tree (D-41); the tree is still fixed.
+Replaced by D-41: the state is a node of the script tree. The tree is still fixed.
 `head spk = form(N_head, H(state), HEAD_ROOT)`; leaves never change, successors are
 built with `OP_TX CURRENT_TAPTREE_ROOT` + two OP_TWEAKADDs (extended-primitives
 "state-carrying output").
@@ -326,7 +326,7 @@ Removed from this repository: `docs/VERIFIER_SIZE.md`, `verifier_size/` (the por
 measurements, and gsrlib's `gsr anchor`/`gsr compress` helper. They described the verifier used until now and are in
 git up to 0dfee16; the verifier's size is the verifier repository's subject.
 
-## D-41 State as a node of the script tree, no use of the internal key (2026-12-13; branch `state-in-merkle-root`)
+## D-41 State as a node of the script tree, no use of the internal key (2026-12-13; R-PQ)
 `form(tag, d, ROOT) = 0x5120 ‖ TAPTWEAK(NUMS, TapBranch(NODE(tag, d) ‖ ROOT))` for the head, deposits and requests
 (SPEC §2): the state is the Merkle root's other child, a tagged hash with its top bit cleared, and the internal key
 is the NUMS point everywhere. Replaces D-2's `TAPTWEAK(DATATWEAK(N, d), ROOT)`.
@@ -348,13 +348,14 @@ Why: an output type without an internal key (BIP 360's P2MR: `0x5220 ‖ Merkle 
 outputs exist there as `0x5220 ‖ TapBranch(NODE ‖ ROOT)`: the form's last step is the only thing that changes, and
 OP_TWEAKADD is no longer used. It needs 0xc2 leaves and OP_TX's control-block selector defined for that output
 type. If instead P2TR stays and only key-path spends are disabled, D-2 works as it is: both of its commitments are
-bound by a hash, not by a discrete log.
+bound by a hash, not by a discrete log. Decided 2026-12-13: the proof of concept does not depend on the internal
+key by default, at the cost below.
 
 Cost in today's P2TR: every covenant input carries a control block 32 B longer, because the internal key stays next
 to the new node. Leaf sizes from `covenants.py 72`, the rest measured (`measurements/offline_bridge.json` against
-main's):
+that of c2436b0, the last commit with D-2's form):
 
-| | main | this branch |
+| | D-2 (c2436b0) | D-41 |
 |---|---|---|
 | `settle_op` / `collect` / deposit `refund` leaf | 1,743 / 222 / 76 B | 1,795 / 284 / 93 B |
 | settlement, per head / per deposit or request | | +117 WU (`settle_any` +119) / +96 WU |
@@ -362,22 +363,28 @@ main's):
 | deposit refund | 688 WU, 1.06 M varops | 737 WU, 0.57 M varops |
 
 A full batch (32 deposits, 32 requests) weighs 6,261 WU more (derived), 1.8% of that settlement with the RISC Zero
-verifier (≈ 343 kWU, derived). The 34 offline cases of main give the same results; 5 new ones cover the node
+verifier (≈ 343 kWU, derived). The 34 offline cases of c2436b0 give the same results; 5 new ones cover the node
 (another root for the head's leaves, another state, a genesis head under another internal key, another record
-with and without its node in the control block). The weights quoted elsewhere in these documents are main's.
+with and without its node in the control block).
 
-With the RISC Zero verifier and real receipts (measured on regtest, gsr-rollup f5f6916 run on this branch through
-its `regtest_one_batch.py`; the results are not committed there), all three settle leaves pass:
+With the RISC Zero verifier (measured, gsr-rollup's `measurements/zkproof_v.json` and `amortization.json`): an empty
+settlement weighs 284,828 WU (was 284,715), a deposit adds 868 WU (was 772) and a request 1,145 WU (was 1,049).
+D-40's capacity figures become (derived): ≈ 3.72 MWU of room for the batch in a 4 MWU block, about 75,900
+transfers to new accounts; up to 14 chained settlements per block, 12 with 32 requests each; under gsr-net's
+400 kWU relay limit ≈ 115 kWU for the batch (2,353 transfers to new accounts).
 
-| | main | this branch |
+With real receipts (measured on regtest, gsr-rollup's `measurements/zkproof_regtest.json` and
+`zkproof_exits.json`), all three settle leaves pass:
+
+| | D-2 (c2436b0) | D-41 |
 |---|---|---|
 | `settle_op`, 2 deposits, 1 payout | 286,479 WU | 286,784 WU, 1.565 of 2.864 G varops |
 | `settle_forced`, 1 request | 286,005 WU | 286,214 WU, 1.564 of 2.859 G varops |
 | `settle_any`, 1 request | 286,020 WU | 286,231 WU, 1.563 of 2.859 G varops |
 
 Cost in an output type without an internal key (derived from the leaves built with that form; no node runs it):
-`settle_op` 1,741 B and `collect` 230 B, the control blocks as long as main's, so +31 WU per settlement (the root
-in the witness, less 2 B of script), +8 WU per deposit or request and +17 WU per refund against main: 543 WU for a
+`settle_op` 1,741 B and `collect` 230 B, the control blocks as long as D-2's, so +31 WU per settlement (the root
+in the witness, less 2 B of script), +8 WU per deposit or request and +17 WU per refund against D-2: 543 WU for a
 full batch.
 
 Rejected:
@@ -386,8 +393,10 @@ Rejected:
   would need its creating transaction in its witness to read its record. D-2 rejected it before;
 - sorting the pair in Script: Script numbers are little-endian, TapBranch sorts big-endian;
 - the state as a leaf (`OP_RETURN ‖ state`) instead of a bare node: one more hash for the same binding;
-- the settle leaves comparing only the Merkle root (OP_TX's taptree-root selector), as this branch first did: it
+- the settle leaves comparing only the Merkle root (OP_TX's taptree-root selector), as 7c76114 first did: it
   leaves the internal key of a genesis head unchecked until the second settlement (review 5);
 - a top-bit check of the three roots in the settle leaves: it would stop a wrongly built instance at its first
   settlement, but not a deposit sent to one, for about 30 B in every settle leaf (estimated).
+- keeping D-2 and this as a branch: D-2 is cheaper in P2TR, but depends on an internal key that a script-only
+  output type does not have.
 Reviewed once (SPEC §11, review 5).
