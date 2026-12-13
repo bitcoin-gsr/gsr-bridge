@@ -53,8 +53,8 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - **Sponsor pattern**: every covenant spend that needs a fee takes exactly one
   fee input at the *last* index and returns change at the *last* output. Its
   value never enters the covenant accounting. A deposit or request spent through `collect` or `with_head` cannot
-  be the last input, so a settlement never takes one it processes as its sponsor (T4). One past its delay, spent through
-  `refund`, returns its whole amount to its refund script (§4.4), so it pays no fee either.
+  be the last input, so a settlement never takes one it processes as its sponsor (T4). One past its delay cannot be
+  one through `refund` either: that leaf runs only as input 0 (§4.4), which in a settlement is the head.
 - **No numeric witness items**: every number a leaf uses comes from the transaction (OP_TX) or from a fixed-size
   field of a checked item, so third parties cannot pad witnesses (review L-1; `wd_total`, once a witness item, is
   derived from the outputs since D-36). Unused lineage items must be empty (§4.3, review 2b L-1).
@@ -167,13 +167,14 @@ leaves:
   collect: [head_state, dep] -> node check: NODE(TAG_deposit, H(dep)) = the last 32 bytes of the control block;
            input 0 prevout spk = form(TAG_head, H(head_state), HEAD_ROOT);
            head_state[0:32] = dep[0:32]; 1 ≤ my index ≤ n_in − 2
-  refund:  [dep] -> node check; <R> CSV; with i = my index: H(output i's scriptPubKey) = refund_h;
-           output i's amount ≥ my amount
+  refund:  [dep] -> node check; <R> CSV; my index = 0; H(output 0's scriptPubKey) = refund_h;
+           output 0's amount ≥ my amount
 ```
 
 `refund` needs no signature (D-43): after `R` blocks anyone may send the deposit back, in full and only to the
-script the record names; a sponsor pays the fee. Each refund needs the output at its own index, so several go in
-one transaction and none can count another's output.
+script the record names; a sponsor pays the fee. A refund is input 0 and pays output 0, so a transaction holds one
+refund and no settlement, whose input 0 is the head. Otherwise a payout that the head funds, or another refund's
+output, could stand for this refund's output while the coin left as change (review 6, §11).
 
 `recipient` is the side system's (the account rollup's account key). Deposits commit to the bridge
 identity, not to a head outpoint, so they survive head changes. They are credited when a settlement spends them; the proof binds
@@ -192,7 +193,7 @@ req (REQ_LEN B) = bridge_id(32) ‖ refund_h(32) ‖ body(REQ_LEN − 64)       
 request spk     = form(TAG_request, H(req), REQ_ROOT)
 leaf with_head: [head_state, req] -> node check; |req| = REQ_LEN; input 0 head-form for req's bridge_id;
                 1 ≤ my index ≤ n_in − 2
-leaf refund:    [req] -> node check; <2·K> CSV; output at my index pays ≥ my amount to the script with hash
+leaf refund:    [req] -> node check; <2·K> CSV; my index = 0; output 0 pays ≥ my amount to the script with hash
                 refund_h, as a deposit's refund does (§4.4)                              (review M-1, D-43)
 ```
 
@@ -201,7 +202,9 @@ withdrawal. The UTXO value is the request bond, credited to the settlement's ben
 spends a request must process it (its record is in T): honour it, or reject it deterministically (INTERFACE.md).
 A request whose bond is at least `REQ_MIN` and that is still unspent `K` blocks after it confirmed lets anyone
 settle (`settle_forced`, §4.6, review M-2); smaller ones can still be settled. After `2K` blocks anyone
-can send the bond back to the request's refund script (`refund`).
+can send the bond back to the request's refund script (`refund`), which ends the request: the requester posts it
+again if it still wants it settled. **Settler policy**: a forced settlement includes a request only if it will
+confirm before the request is `2K` blocks old.
 
 Examples: the example side system's request (`bridge/tests/example_side_system.py`, `REQ_LEN = 104`) is `body = account ‖ amount u64`; the account rollup's
 (gsr-rollup, `REQ_LEN = 207`) carries the account key, an amount, a nonce, a destination and that key's signature. Every
@@ -422,3 +425,13 @@ runner; no theft path, and no lock path for an instance built by `covenants.Inst
 | The nonce was appended after the verifier's main, against INTERFACE.md's "ends with `main`" | pushed and dropped at the start of the leaf (§3) |
 | D-41's figures: leaf sizes cited from the wrong file, `settle_any` 2 WU heavier than stated, the batch percentage, the caboose's cost in the next two settlements | D-41 corrected |
 | §4.4 and §4.5 listed the `collect` and `with_head` witnesses in the wrong order (also on main) | corrected |
+
+Review 6 (2026-12-13; D-42 and D-43, one independent reviewer running its attacks through gsr's vector runner):
+
+| Finding | Change |
+|---|---|
+| **High.** The `refund` leaves of D-43 asked only that the output at their own index pay the refund script. As the sponsor of a settlement, a deposit or bond past its delay counted a payout to that script at the sponsor's index, which the head funds, and its value left as change: anyone could take it, from this bridge or another instance. gsr-rollup's withdrawals could be placed there | a `refund` is input 0 and pays output 0 (§4.4); three offline cases, and one for two refunds that share an output |
+| Since D-43 anyone can end a request that is `2K` blocks old, where only its requester could. An operator that delays an exit has to win the settlement races of blocks `K` to `2K` of each request, no longer of every block after `K` | stated in §4.5, D-43 and THREAT_MODEL L2, L10; a settler policy for requests (§4.5) |
+| The head tree's case for D-42 built its settlement only when the next head's node happened to sort below the low root | the test's instance is chosen so that it does; without the check all three cases pass |
+| The case for a deposit with BIP 68's disable flag in `R` failed in its refund leaf as well | it collects the deposit through `collect`, so only the settle leaf's check on `R` rejects it |
+| `bridge/README.md` gave the example's old `REQ_LEN`; D-20 named `refund_pk` | corrected |

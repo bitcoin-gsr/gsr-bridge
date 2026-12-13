@@ -50,8 +50,9 @@ def recs(*utxos_items):
 
 
 def low_root_instance(which, gen, operator_pk, root0):
-    """An Instance in which the root of tree `which` (0 head, 1 deposit, 2 request) has its top bit clear, and whose
-    genesis head for side root root0 can still be built (its state node sorts below the head tree's root)."""
+    """An Instance in which the root of tree `which` (0 head, 1 deposit, 2 request) has its top bit clear, and in
+    which the genesis head and the next one for side root root0 can still be built (their state nodes sort below
+    the head tree's root), so the first settlement fails by the settle leaf's check and nothing else."""
     honest = covenants.sorted_above_nodes
     for skip in range(64):
         calls = []
@@ -69,7 +70,8 @@ def low_root_instance(which, gen, operator_pk, root0):
             covenants.sorted_above_nodes = honest
         roots = (inst.head_root, inst.dep_root, inst.req_root)
         assert [bool(r[0] & 0x80) for r in roots] == [k != which for k in range(3)]
-        if state_node(covenants.TAG_HEAD, sha(covenants.head_state(inst.bid, root0, 0))) < inst.head_root:
+        if all(state_node(covenants.TAG_HEAD, sha(covenants.head_state(inst.bid, root0, seq))) < inst.head_root
+               for seq in (0, 1)):
             return inst
 
 
@@ -144,10 +146,8 @@ def main():
     du = utxo_of(d, 0)
     _, tr, _ = side.run(bridge.bid, bal0, 0, recs((du, dep)), [], OPB)
     S, Ss, _ = bridge.settle_tx(tr, [du], [], ws["sponsor"], height=110)
-    S.vin[1].nSequence = transactions.NONFINAL
-    S.wit.vtxinwit[1].scriptWitness.stack = leaf_witness(bridge.inst.dep_info(dep), "refund", dep)
-    ws["sponsor"].sign_input(S, Ss, len(Ss) - 1)
-    add("NEG deposit with R = 2^31 | 2·T_op spent by its own refund leaf inside a settlement", S, Ss, "VERIFY")
+    add("NEG settlement collects a deposit with R = 2^31 | 2·T_op (refundable at once: BIP 68's disable flag)",
+        S, Ss, "VERIFY")
     # genesis is parsed at the first settlement: an input with a scriptSig (a P2SH-wrapped segwit coin) would
     # make every later settlement fail, after this one had collected deposits
     gb = transactions.Bridge(T_op=3, K=4)
@@ -320,22 +320,19 @@ def main():
     add("NEG deposit refund that pays 1 sat less than the deposit", *resign(RDl, RDls, ws["mallory"]), "EVAL_FALSE")
     RDx, RDxs = bridge.refund_tx(du4, dep4, carol, ws["mallory"], R=R)
     RDx.vout.reverse()
-    add("NEG deposit refund whose refund output is not at the deposit's index", *resign(RDx, RDxs, ws["mallory"]),
-        "EQUALVERIFY")
-    # two deposits with the same refund script in one transaction: each needs the output at its own index
+    add("NEG deposit refund whose refund output is not output 0", *resign(RDx, RDxs, ws["mallory"]), "EQUALVERIFY")
+    # a refund is input 0. Otherwise two refunds to one script would both count output 0, and the second coin
+    # would leave as change
     d5, _, dep5 = bridge.deposit_tx(ws["carol"], C, 60_000, R=R)
     du5 = utxo_of(d5, 0)
     sp = ws["sponsor"].take(2_000)
-
-    def refund2(outs):
-        tx = transactions.mk([(du4, R), (du5, R), (sp, transactions.NONFINAL)], outs)
-        spent = [du4.txout(), du5.txout(), sp.txout()]
-        for j, dep in enumerate((dep4, dep5)):
-            tx.wit.vtxinwit[j].scriptWitness.stack = leaf_witness(bridge.inst.dep_info(dep), "refund", dep)
-        return resign(tx, spent, ws["sponsor"])
-    add("two deposit refunds in one transaction", *refund2([(du4.value, carol), (du5.value, carol), (1_500, ws["sponsor"].spk)]))
-    add("NEG two deposit refunds with one refund output: the second has none at its index", *refund2([(du4.value, carol), (du5.value + 1_500, ws["sponsor"].spk)]),
-        "EQUALVERIFY")
+    RD2 = transactions.mk([(du4, R), (du5, R), (sp, transactions.NONFINAL)],
+                          [(max(du4.value, du5.value), carol), (min(du4.value, du5.value) + 1_500, ws["mallory"].spk)])
+    RD2s = [du4.txout(), du5.txout(), sp.txout()]
+    for j, dep in enumerate((dep4, dep5)):
+        RD2.wit.vtxinwit[j].scriptWitness.stack = leaf_witness(bridge.inst.dep_info(dep), "refund", dep)
+    add("NEG two deposit refunds, one refund output, the other deposit to mallory: the second is not input 0",
+        *resign(RD2, RD2s, ws["sponsor"]), "NUMEQUALVERIFY")
     # a record is a node of its output's script tree: the control block must end in it
     dep4m = transactions.make_dep(bridge.bid, C, mallory, R)
     RDm, RDms = bridge.refund_tx(du4, dep4m, mallory, ws["mallory"], R=R)
@@ -353,6 +350,27 @@ def main():
     add("NEG request bond refund before 2K blocks", RFe, RFes, "UNSATISFIED_LOCKTIME")
     RFm, RFms = bridge.req_refund_tx(ruc, rqc, mallory, ws["mallory"])
     add("NEG request bond refund paid to another script", RFm, RFms, "EQUALVERIFY")
+    # review 6: a refundable deposit or bond as the sponsor of a settlement, which pays its refund script at the
+    # sponsor's index. Without the index check the head's payout satisfies the refund leaf and the change takes
+    # the coin. Three payouts, so the stand-in transition is one no proof of the example program exists for; the
+    # leaves do not know that
+    other = transactions.Bridge(T_op=3, K=4, operator_label="operator of another instance")
+    other.genesis(ws["creator"], side.root(bal0), 10_000, side.state_bytes(bal0), side=bal0)
+    d6, _, dep6 = other.deposit_tx(ws["carol"], C, 60_000, R=R)
+    h, pays = bridge.head, [(70_000, carol)]
+    trp = transactions.Transition(h.state[32:64], sha(b"a state"), h.utxo.value, h.utxo.value - 70_000, h.seq, sha(b""),
+                                  sha(b""), sha(transactions.payouts_blob(pays)), 70_000, b"", OPB, pays, b"", b"")
+    SP, SPs, _ = bridge.settle_tx(trp, [], [], ws["sponsor"], height=140)
+    add("control: a settlement that pays carol 70k at output 1", SP, SPs)
+    for what, coin, info, rec, age in (("deposit", du5, bridge.inst.dep_info(dep5), dep5, R),
+                                       ("request bond", ruc, bridge.inst.req_info(rqc), rqc, 2 * bridge.K),
+                                       ("deposit to another instance", utxo_of(d6, 0), other.inst.dep_info(dep6), dep6, R)):
+        ST = transactions.mk([(h.utxo, SP.vin[0].nSequence), (coin, age)],
+                             [(o.nValue, o.scriptPubKey) for o in SP.vout[:-1]] + [(coin.value - 1_000, ws["mallory"].spk)])
+        ST.wit.vtxinwit[0].scriptWitness.stack = SP.wit.vtxinwit[0].scriptWitness.stack
+        ST.wit.vtxinwit[1].scriptWitness.stack = leaf_witness(info, "refund", rec)
+        add(f"NEG carol's refundable {what} as the sponsor of that settlement, its value to mallory", ST,
+            [SPs[0], coin.txout()], "NUMEQUALVERIFY")
 
     res = measure_txs([(tx, sp) for _, tx, sp, _ in cases])
     ok_all = True

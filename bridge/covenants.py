@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the repository root, which holds gsrlib/
 from gsrlib import *  # noqa: E402,F401,F403
 from gsrlib.fragments import (  # noqa: E402
-    S_IDX, S_CUR_AMT, S_CUR_PREVIDX, S_CUR_PREVTXID, S_IN_AMT, S_IN_OUTPOINT, S_IN_SCRIPTSIG, S_IN_SEQ, S_IN_SPK, S_NIN, S_NOUT, S_OUT_AMT,
+    S_CUR_AMT, S_CUR_PREVIDX, S_CUR_PREVTXID, S_IN_AMT, S_IN_OUTPOINT, S_IN_SCRIPTSIG, S_IN_SEQ, S_IN_SPK, S_NIN, S_NOUT, S_OUT_AMT,
     S_OUT_SPK, S_OUT_TOTAL, S_OUTS_RANGE, S_CUR_SPK, S_VER, Ctx, M_FORM, M_LE, check_count,
     check_index, eqv, ge_verify, numeq, optx, own_node_check, size_eq, substr)
 from gsrlib.script_builder import Macro, ScriptBuilder, split_decls  # noqa: E402
@@ -414,15 +414,17 @@ def build_with_head(N, item_len, head_root):
 
 
 def refund_to_script(b, rec, off):
-    """Ends a refund leaf: the output at this input's index pays at least this input's amount to the scriptPubKey
-    whose SHA-256 is rec[off:off+32]. No signature: anyone may send the refund, and only to that script. One output
-    serves one input, so refunds batch and none can count another's output. rec is consumed."""
-    optx(b, S_IDX, "_i")
-    b.pick("_i", as_="_j").push(S_OUT_SPK, "_sel").op(OP_TX, 2, ["_spk"]).op(OP_SHA256, 1, ["_h"])
+    """Ends a refund leaf: this is input 0, and output 0 pays at least this input's amount to the scriptPubKey whose
+    SHA-256 is rec[off:off+32]. No signature: anyone may send the refund, and only to that script. Input 0 of a
+    settlement is the head, so a refund is never part of one: as a settlement's sponsor it would count a payout
+    the head funds as its own output, and its value would leave as change (review 6). rec is consumed."""
+    check_index(b, 0, exact=0)
+    optx(b, S_OUT_SPK, "_spk", operands=(0,))
+    b.op(OP_SHA256, 1, ["_h"])
     substr(b, rec, off, 32, "_want")
     b.drop(rec)
     eqv(b, "_h", "_want")
-    b.top("_i").push(S_OUT_AMT, "_sel").op(OP_TX, 2, ["_paid"])
+    optx(b, S_OUT_AMT, "_paid", operands=(0,))
     optx(b, S_CUR_AMT, "_own")
     b.top("_paid", "_own").op(OP_GREATERTHANOREQUAL, 2, ["ok"])
     return b

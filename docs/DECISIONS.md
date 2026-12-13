@@ -138,7 +138,8 @@ Signing the locktime with `pi` would also work but needs CLTV in `settle_op` and
 non-final input; CSV needs neither.
 
 ## D-20 Requests can be refunded (round 2; review M-1; L10)
-Requests have a `refund` leaf: after `2K` blocks `refund_pk` takes the bond back. `2K`: the operator has `K` blocks
+Requests have a `refund` leaf: after `2K` blocks `refund_pk` takes the bond back (since D-43: anyone sends it
+back to the request's refund script). `2K`: the operator has `K` blocks
 to settle the request, then anyone may (`settle_forced`), so a refund cannot make a forced settlement stale during
 its first `K` blocks.
 
@@ -423,23 +424,32 @@ is in the record, which the operator sees and which is on chain once the output 
 discrete log takes any deposit past its delay, or replaces a refund while it waits in the mempool.
 
 The record now holds `refund_h`, the SHA-256 of a scriptPubKey, in the same 32 bytes. The `refund` leaf, after its
-delay, checks that the output at its own input index pays at least its own amount to that script. Nobody signs.
+delay, checks that it is input 0 and that output 0 pays at least its own amount to that script. Nobody signs.
 
 - Anyone may send a refund once the delay has passed, and only to that script. A sponsor pays the fee, as for every
   other covenant spend (D-11), so the refund returns the whole amount.
 - The destination is fixed when the record is made. Whether a refund is safe against a quantum attacker is then a
   property of that script, which the user chooses.
-- One output serves one input, so several refunds go in one transaction and none can count another's output.
+- A refund is input 0 and pays output 0: one refund per transaction, and never in a settlement, whose input 0 is
+  the head. The first version let a refund sit at any index and pay the output there. Review 6 took a deposit, a
+  bond and another instance's deposit with it: as a settlement's sponsor the coin counted a payout that the head
+  funds, and left as change (SPEC §11).
+- A request `2K` blocks old can be ended by anyone, where only its requester could: the bond goes back and the
+  request has to be posted again. An operator that wants to delay an exit (L2) has to win the settlement races of
+  blocks `K` to `2K` of each request, no longer of every block after `K`; each round costs it the refund's fee and
+  the user a new request. A forced settlement has to confirm before its request is `2K` old (settler policy, SPEC
+  §4.5).
 - A deposit past `R` that no settlement has collected can be sent back by anyone, not only by its depositor. `R` is
   at least `2·T_op`, so by then anyone could have settled it.
 - The bridge's 32 bytes in a request are no longer a key the side system can reuse: gsr-rollup's request carries
   its account key in its body (`REQ_LEN` 207, was 175), the example side system's likewise (104, was 72).
 
-Measured (`measurements/offline_bridge.json`, leaf sizes from `covenants.py 72`): the deposit and request `refund`
-leaves are 131 and 129 B (were 93 and 91); a refund with its sponsor input and change output weighs 1,112 WU (was
+Measured (`measurements/offline_bridge.json`, leaf sizes from `covenants.py 104`): the deposit and request `refund`
+leaves are 132 and 130 B (were 93 and 91); a refund with its sponsor input and change output weighs 1,113 WU (was
 737 WU, signed, with the fee taken from the refund). The offline cases cover a refund sent by a third party, one to
-another script, one paying 1 sat less, one with its output at another index, two refunds in one transaction, two
-with one refund output, and a request's refund sent by a third party and to another script.
+another script, one paying 1 sat less, one whose refund output is not output 0, two refunds that share an output,
+a request's refund sent by a third party and to another script, and a deposit, a bond and another instance's
+deposit as the sponsor of a settlement that pays their refund script.
 
 With D-42 and this, measured in gsr-rollup (`measurements/zkproof_v.json`, `cost_model.json`,
 `zkproof_regtest.json`): an empty settlement weighs 284,843 WU (was 284,828: D-42's 15 B), a deposit adds 868 WU as
@@ -449,7 +459,10 @@ figures hold: ≈ 3.72 MWU of room for the batch in a 4 MWU block, about 75,900 
 
 The operator's signature on `settle_op` stays Schnorr (decided 2026-12-13). It is CSFS over `pi`, so it authorises a
 transition and nothing else. A forger settles in the operator's place before `T_op`, with a valid proof: funds do
-not move and no exit is stopped. Anyone holding a request `K` blocks old is in the same position (L6).
+not move, and it can delay an exit only as the operator can (L2). Anyone holding a request `K` blocks old is in the
+same position (L6).
+
+Reviewed once (SPEC §11, review 6). The change that review led to, a refund as input 0, has not been reviewed.
 
 Rejected:
 - a one-time hash-based signature for refunds, verified in Script (WOTS+C: 250 B of script and a 514 B signature,
