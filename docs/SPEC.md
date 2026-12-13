@@ -28,8 +28,8 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - **head**: one UTXO holding all bridged BTC; a node of its script tree carries the state.
 - **S**: settlement transaction: head + deposits + requests + fee sponsor → new
   head + one output per withdrawal + change. Its settle leaf runs the STARK
-  verifier on the proof of the transition (§5), so S weighs 284,828 WU for an empty batch
-  (measured) plus 48–1,145 WU per item (D-3, D-41).
+  verifier on the proof of the transition (§5), so S weighs 284,843 WU for an empty batch
+  (measured) plus 48–1,209 WU per item (D-3, D-41, D-43).
 - **Exits** are withdrawals in a settlement. The operator settles (`settle_op`); without it anyone settles a
   request that is `K` blocks old (`settle_forced`), or anything once `T_op` blocks pass without a settlement
   (`settle_any`). Every settlement carries a proof; there is no other way out (D-34).
@@ -353,7 +353,7 @@ Requirement: an archival node that serves witness data.
 | DMAX, RMAX | deposits / requests per settlement | 32 / 32 | 32 / 32 |
 | PMAX | payouts per settlement (D-35) | 250 | 250 |
 | MAX_CHANGE_SPK | longest scriptPubKey of a settlement's change output (D-39) | 34 B | 34 B |
-| REQ_LEN | request length (side system) | — | 72 (example), 175 (rollup) |
+| REQ_LEN | request length (side system) | — | 104 (example), 207 (rollup) |
 
 ## 11. Changes after the reviews
 

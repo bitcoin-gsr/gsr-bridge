@@ -14,8 +14,8 @@ can use it ([docs/INTERFACE.md](docs/INTERFACE.md)).
 **No key path needed.** The head, deposits and requests carry their state as a node of the script tree, and their
 internal key is the NUMS point with nothing committed in it. So the covenant outputs carry over to an output type
 that commits to a Merkle root only, such as BIP 360's, by changing the last step of the output form
-([docs/DECISIONS.md](docs/DECISIONS.md), D-41). Refunds need no signature: after their delay, deposits and request bonds go back to a script their record names
-(D-43). One Schnorr signature is left, the operator's on `settle_op`. Forging it gives the operator's priority, not
+([docs/DECISIONS.md](docs/DECISIONS.md), D-41). Refunds need no signature: after their delay, deposits and request
+bonds go back to a script their record names (D-43). One Schnorr signature is left, the operator's on `settle_op`. Forging it gives the operator's priority, not
 funds: every settlement still needs a valid proof.
 
 Exits are proof-only. A user who wants out posts a request UTXO. The operator settles it; if it does not, anyone

@@ -437,9 +437,15 @@ delay, checks that the output at its own input index pays at least its own amoun
 
 Measured (`measurements/offline_bridge.json`, leaf sizes from `covenants.py 72`): the deposit and request `refund`
 leaves are 131 and 129 B (were 93 and 91); a refund with its sponsor input and change output weighs 1,112 WU (was
-737 WU, signed, with the fee taken from the refund). The offline cases cover a refund sent by a third party, one to another script,
-one paying 1 sat less, one with its output at another index, two refunds in one transaction, two with one refund
-output, and a request's refund sent by a third party and to another script.
+737 WU, signed, with the fee taken from the refund). The offline cases cover a refund sent by a third party, one to
+another script, one paying 1 sat less, one with its output at another index, two refunds in one transaction, two
+with one refund output, and a request's refund sent by a third party and to another script.
+
+With D-42 and this, measured in gsr-rollup (`measurements/zkproof_v.json`, `cost_model.json`,
+`zkproof_regtest.json`): an empty settlement weighs 284,843 WU (was 284,828: D-42's 15 B), a deposit adds 868 WU as
+before, and a request 1,209 WU (was 1,145: the rollup's record is 32 B longer, in the request's witness and in the
+settlement's). The settlement of two deposits with a real receipt weighs 286,799 WU (was 286,784). D-41's capacity
+figures hold: ≈ 3.72 MWU of room for the batch in a 4 MWU block, about 75,900 transfers to new accounts.
 
 The operator's signature on `settle_op` stays Schnorr (decided 2026-12-13). It is CSFS over `pi`, so it authorises a
 transition and nothing else. A forger settles in the operator's place before `T_op`, with a valid proof: funds do
