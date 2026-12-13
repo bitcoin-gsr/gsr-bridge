@@ -6,9 +6,9 @@ and it could move to its own repository as it is.
 
 | Module | What it does |
 |---|---|
-| `__init__.py` | Bitcoin Core's functional-test framework from the gsr-net tree (imported read-only); paths to `core/gsr/` and the sibling checkouts; byte helpers (`sha`, `num`, `u32`, `u64`); OP_TX selector encoding (`sel`, draft v0.2.0); DATATWEAK/TAPTWEAK script fragments and their Python twins (`datatweak`, `taproot_tweak`, `form_spk`); 0xc2 taptrees (`c2tree`, `leaf_witness`); key-path signing and transactions; node wrappers (`GSRNET`, private `Regtest` with standard policy, `fund`); consensus measurement through gsr's `test_bitcoin` vector runner (`measure_txs`) |
+| `__init__.py` | Bitcoin Core's functional-test framework from the gsr-net tree (imported read-only); paths to `core/gsr/` and the sibling checkouts; byte helpers (`sha`, `num`, `u32`, `u64`); OP_TX selector encoding (`sel`, draft v0.2.0); DATATWEAK/TAPTWEAK script fragments and their Python twins (`state_node`, `taproot_tweak`, `form_spk`); 0xc2 taptrees, with a state node as the root's other child (`c2tree`, `leaf_witness`); key-path signing and transactions; node wrappers (`GSRNET`, private `Regtest` with standard policy, `fund`); consensus measurement through gsr's `test_bitcoin` vector runner (`measure_txs`) |
 | `script_builder.py` | Symbolic-stack script builder: names instead of PICK indices, IF bodies checked to keep the stack, macros |
-| `fragments.py` | Script pieces on the builder: common OP_TX selectors (`S_*`), the DATATWEAK/TAPTWEAK/P2TR macros, substrings, sizes, input index and counts, and `own_key_check` (data committed in the input's internal key) |
+| `fragments.py` | Script pieces on the builder: common OP_TX selectors (`S_*`), the state-node, tree-root and output-form macros, substrings, sizes, input index and counts, and `own_node_check` (data committed as a node of the input's script tree) |
 
 **Finding things.** `ROOT` is the nearest ancestor that holds `core/gsr` (the repository sits in `projects/`, or
 deeper as a submodule). Environment variables override each path: `GSR_BITCOIN_ROOT`, `GSRNET_DIR`,

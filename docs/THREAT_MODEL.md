@@ -15,7 +15,7 @@ repository, which uses this one as a submodule.
 ## 1. System under analysis
 
 A Bitcoin-side covenant (Tapleaf 0xc2) holds all bridged BTC in one **head** UTXO
-whose internal key commits to the side-system state root. State changes are
+whose script tree commits to the side-system state root. State changes are
 **settlements** authorised by a STARK proof. Users enter with **deposit**
 UTXOs, leave through **withdrawals** paid directly by the settlement, can force service with **request**
 UTXOs. If the operator censors a request or stops, anyone with a prover settles the requests itself
@@ -113,7 +113,7 @@ Mitigation references point to `SPEC.md` sections (S§) and `DECISIONS.md` entri
 | T19 | Verifier-script bug or circuit/program bug lets an invalid transition through | Optional second proof system (a second verifier for the same `pi`; needs a much smaller verifier or the two-transaction design, S§9); per-settlement withdrawal cap in Script; sharding into several bridges with distinct ids (S§9, D-10) | Blast radius = TVL of the affected bridge per settlement cap × time to detect (scorecard 51) |
 | T20 | Broken proof system (soundness failure) | Same as T19 | Same as T19 |
 | T21 | Trusted setup | STARK only (P4); no pairing SNARK on the settlement path | None |
-| R-PQ | Quantum adversary computes discrete logs | STARK and SHA-256 are plausibly post-quantum | **Not PQ**: every P2TR output (head, deposits, requests) has a key path; a CRQC can compute the output key's discrete log and spend it. User keys (refunds, the rollup's L2 keys) are Schnorr. Needs a script-only output type (e.g. BIP 360) or a key-path-disabling soft fork (accepted residual, B8) |
+| R-PQ | Quantum adversary computes discrete logs | STARK and SHA-256 are plausibly post-quantum | **Not PQ**: every P2TR output (head, deposits, requests) has a key path; a CRQC can compute the output key's discrete log and spend it. User keys (refunds, the rollup's L2 keys) are Schnorr. Needs a script-only output type (e.g. BIP 360) or a key-path-disabling soft fork (accepted residual, B8). On this branch no output commits anything in its internal key, so the three output forms carry over to a script-only type (D-41); the Schnorr keys remain |
 | R-PROVE | Exits without the operator require a prover | Anyone may prove from chain data; for the account rollup a forced exit proves in ≈ 94 s and 4.9 GB on an M4 Pro CPU (`settle_forced` and `settle_any` with real receipts on regtest, measured, gsr-rollup `measurements/zkproof_exits.json`) | Exit liveness needs someone, possibly the user, with proving hardware (D-34) |
 
 ### 4.6 Griefing and economic

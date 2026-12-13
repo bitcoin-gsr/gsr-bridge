@@ -3,7 +3,8 @@
 Status: three adversarial reviews
 (`docs/reviews/round1/REVIEW_ROUND1.md`, `docs/reviews/round2/REVIEW_ROUND2.md`, `docs/reviews/round2/REVIEW_ROUND2B.md`; changes listed in §11),
 then proof-only exits (2026-10-31, D-34): the freezes and the frozen pool were removed and `settle_forced` added;
-reviewed twice since (§11: review 3 with its fixes in D-39, review 4 of those fixes). References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The verifier measured in §5 is in the gsr-stark-verifier-poc repository. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
+reviewed twice since (§11: review 3 with its fixes in D-39, review 4 of those fixes). On this branch the state is a
+node of the script tree instead of a tweak of the internal key (D-41); that change is not reviewed. References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The verifier measured in §5 is in the gsr-stark-verifier-poc repository. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
 (`bridge/covenants.py` is the reference; where this text and the code differ, the
 code is authoritative and the difference is a bug in this file). Attack IDs
 (T*, L*, D*, M*, G*) refer to `THREAT_MODEL.md`; decisions (D-n) to `DECISIONS.md`.
@@ -24,7 +25,7 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
                                                        └─► sponsor change
 ```
 
-- **head**: one UTXO holding all bridged BTC; internal key carries the state.
+- **head**: one UTXO holding all bridged BTC; a node of its script tree carries the state.
 - **S**: settlement transaction: head + deposits + requests + fee sponsor → new
   head + one output per withdrawal + change. Its settle leaf runs the STARK
   verifier on the proof of the transition (§5), so S weighs 284,715 WU for an empty batch
@@ -39,14 +40,16 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 - `u32`/`u64` = little-endian fixed width. Script numbers are BIP 441 minimal
   little-endian unsigned; conversions use `<x> <0^8> CAT 8 LEFT` (to `u64`) and
   arithmetic opcodes (from fixed width; trailing zeros are accepted as input).
-- `DATATWEAK(N, d) = N + H(N ‖ d)·G` (x-only), `TAPTWEAK(P, r)` per BIP 341
-  with tagged hash; both computed in Script with OP_TWEAKADD
-  (`gsr-projects/extended-primitives/common.py:43-44`).
-- `form(N, d, ROOT) = 0x5120 ‖ TAPTWEAK(DATATWEAK(N, d), ROOT)`: a P2TR
-  scriptPubKey whose internal key carries the 32-byte data `d` under base key `N`.
-- Base keys: `N_X = DATATWEAK(NUMS, "gsr-bridge/v1/" ‖ X)` for
-  X ∈ {head, deposit, request}; NUMS is BIP 341's
-  `H` point. Nobody knows their discrete logs (but see R-PQ).
+- `NODE(tag, d) = H(tag ‖ d)` with its top bit cleared (the first byte ANDed with `0x7f`): the state node of the
+  32-byte data `d`. `TapBranch` and `TAPTWEAK(P, r)` per BIP 341; the tweak is computed in Script with OP_TWEAKADD.
+- `form(tag, d, ROOT) = 0x5120 ‖ TAPTWEAK(NUMS, TapBranch(NODE(tag, d) ‖ ROOT))`: a P2TR scriptPubKey whose
+  script tree is the leaves under `ROOT` with the node of `d` as the Merkle root's other child (D-41). `ROOT` has
+  its top bit set (§3), so `NODE < ROOT` and the pair is in TapBranch's sorted order for every `d`; no script
+  compares them. No script hashes to a node: a node's preimage is 64 bytes, a TapLeaf's or a TapBranch's is longer.
+- NUMS is BIP 341's `H` point, the internal key of every output. Nobody knows its discrete log (but see R-PQ), and
+  nothing is committed in it: in an output type that commits to a Merkle root only (BIP 360), the form is
+  `0x5220 ‖ TapBranch(NODE(tag, d) ‖ ROOT)` and the leaves change in that one place.
+- Tags: `TAG_X = H("gsr-bridge/v1/" ‖ X)` for X ∈ {head, deposit, request}.
 - **Sponsor pattern**: every covenant spend that needs a fee takes exactly one
   fee input at the *last* index and returns change at the *last* output. Its
   value never enters the covenant accounting. A deposit or request spent through `collect` or `with_head` cannot
@@ -58,13 +61,15 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
 
 ## 3. Constants embedded in leaves
 
-- Per code version: `N_*` and the limits of §10 (`MIN_DEP`, `REQ_MIN`, `DMAX`, `RMAX`, `PMAX`, `MAX_CHANGE_SPK`).
+- Per code version: `TAG_*` and the limits of §10 (`MIN_DEP`, `REQ_MIN`, `DMAX`, `RMAX`, `PMAX`, `MAX_CHANGE_SPK`).
 - Per side system: in the settle leaves, its verifier with its constants (for RISC Zero, the image ID and the
   control roots; §5); its request length `REQ_LEN` (INTERFACE.md).
 - Per bridge instance (D-38): the genesis outpoint (the lineage base case, §4.3), `operator_pk` (`settle_op`),
   `T_op` (`settle_any`, and `2·T_op` as the shortest deposit refund delay) and `K` (`settle_forced` and the
   request `refund`). The leaves, and with them
   `HEAD_ROOT`, are built once the genesis coin is chosen.
+- Per bridge instance, a nonce in one leaf of each tree (`settle_any` and the two `refund` leaves end in
+  `<nonce> DROP`): the smallest one for which the tree's root has its top bit set (§2, D-41).
 
 `DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the head reads them from its **config** instead of embedding them
 (breaks the cycle; D-4). So `bridge_id` commits to every leaf: one bridge instance runs one program, with one
@@ -98,7 +103,7 @@ settled, so it collects nothing and loses only the creator's genesis value.
 
 ```
 state (68 B) = bridge_id(32) ‖ root(32) ‖ seq u32
-head spk     = form(N_head, H(state), HEAD_ROOT)
+head spk     = form(TAG_head, H(state), HEAD_ROOT)
 value        = UTXO amount = what the side system's state holds (program invariant)
 ```
 
@@ -127,13 +132,13 @@ authenticates the spent head back to genesis:
    `gstate` must be empty (review 2b L-1: otherwise anyone could pad it and change the wtxid). Genesis thus
    passes at the first settlement the parse the second applies to it (D-39).
 5. Otherwise `X` is the grandparent `G`: the prevout index must be 0, `H256d(G) = P.in[0].prevout.txid`, and
-   `Q = TAPTWEAK(DATATWEAK(N_head, H(gstate)), HEAD_ROOT)` with `gstate` from the witness and
+   `22 5120 ‖ Q = 22 ‖ form(TAG_head, H(gstate), HEAD_ROOT)` with `gstate` from the witness and
    `gstate[0:32] = bridge_id`.
 
 Induction: a head-form output with root `HEAD_ROOT` can only be spent through
-HEAD_ROOT leaves (the internal key has no known discrete log). The leaves compare
-`gstate`'s output against `CURRENT_TAPTREE_ROOT`, not a constant (a leaf cannot
-embed its own root), so the induction covers outputs of the *current* root; an
+HEAD_ROOT leaves (the internal key has no known discrete log, and the state node is no script). The leaves build
+`gstate`'s output from the `HEAD_ROOT` they checked against `CURRENT_TAPTREE_ROOT` (§4.6 step 1), not from a
+constant (a leaf cannot embed its own root), so the induction covers outputs of the *current* root; an
 attacker's output with a different root proves nothing about HEAD_ROOT. This is
 sufficient because every consumer of foreign value — deposit `collect` and request
 `with_head` — pins input 0 to the constant `HEAD_ROOT` form (review I-3). Every head leaf runs this check. So a
@@ -153,12 +158,12 @@ third party can choose, the sponsor's change (§4.6 step 6).
 
 ```
 dep (100 B) = bridge_id(32) ‖ recipient(32) ‖ refund_pk(32) ‖ R u32
-deposit spk = form(N_deposit, H(dep), DEP_ROOT)
+deposit spk = form(TAG_deposit, H(dep), DEP_ROOT)
 leaves:
-  collect: [dep, head_state] -> own internal key = DATATWEAK(N_deposit, H(dep));
-           input 0 prevout spk = form(N_head, H(head_state), HEAD_ROOT);
+  collect: [dep, head_state] -> node check: NODE(TAG_deposit, H(dep)) = the last 32 bytes of the control block;
+           input 0 prevout spk = form(TAG_head, H(head_state), HEAD_ROOT);
            head_state[0:32] = dep[0:32]; 1 ≤ my index ≤ n_in − 2
-  refund:  [sig, dep] -> key check; <R> CSV; refund_pk CHECKSIG
+  refund:  [sig, dep] -> node check; <R> CSV; refund_pk CHECKSIG
 ```
 
 `recipient` is the side system's (the account rollup's account key). Deposits commit to the bridge
@@ -175,10 +180,10 @@ depositor cannot refund it while the settlement is in flight (L8).
 
 ```
 req (REQ_LEN B) = bridge_id(32) ‖ refund_pk(32) ‖ body(REQ_LEN − 64)      body: the side system's
-request spk     = form(N_request, H(req), REQ_ROOT)
-leaf with_head: [req, head_state] -> key check; |req| = REQ_LEN; input 0 head-form for req's bridge_id;
+request spk     = form(TAG_request, H(req), REQ_ROOT)
+leaf with_head: [req, head_state] -> node check; |req| = REQ_LEN; input 0 head-form for req's bridge_id;
                 1 ≤ my index ≤ n_in − 2
-leaf refund:    [sig, req] -> key check; <2·K> CSV; CHECKSIG(sig, refund_pk)      (review M-1)
+leaf refund:    [sig, req] -> node check; <2·K> CSV; CHECKSIG(sig, refund_pk)      (review M-1)
 ```
 
 A request asks the side system for something it must do even if the operator would rather not, typically a
@@ -219,8 +224,9 @@ Leaves `settle_op` (the operator), `settle_any` (anyone, after `T_op`) and `sett
 request). The head's taptree is `[settle_op, [settle_any, settle_forced]]`, so the operator's path has the
 shortest control block.
 
-1. State: `DATATWEAK(N_head, H(state)) = CURRENT_INTERNAL_KEY`; config from
-   witness with `H(config) = state[0:32]`.
+1. State: `TapBranch(NODE(TAG_head, H(state)) ‖ hroot) = CURRENT_TAPTREE_ROOT`, with `hroot` (32 B) the top
+   witness item. This checks the state and shows that `hroot` is `HEAD_ROOT`, which steps 2 and 6 use. Config
+   from witness with `H(config) = state[0:32]`.
 2. Lineage (§4.3).
 3. Authorisation: `settle_op`: CSFS(op_sig, pi, operator_pk).
    `settle_any`: `<T_op> CHECKSEQUENCEVERIFY` on the head input (T_op blocks
@@ -235,7 +241,7 @@ shortest control block.
    a macro, so unused slots cost ~8 bytes each. The sponsor (input `n_in − 1`) has an empty scriptSig (D-35).
 5. Values: `in0 = old_value`, `out0 = new_value`, and `wd_total = OUT_TOTAL − out0 − amount(out n_out − 1)`, the
    sum of the payouts (D-36); `new_value + wd_total = old_value + Σ dep + Σ req`.
-6. Outputs: `out0.spk = form(N_head, H(bridge_id ‖ new_root ‖ seq+1), HEAD_ROOT)`
+6. Outputs: `out0.spk = form(TAG_head, H(bridge_id ‖ new_root ‖ seq+1), HEAD_ROOT)`
    (`|new_root| = 32`);
    if `n_out > 2`: `n_out ≤ PMAX + 2 = 252` (D-35) and `H(OP_TX(outputs 1 .. n_out − 2, COLLATE, amount+spk)) =
    wd_hash`; else `n_out = 2` and `wd_hash = 0^32` (OP_TX refuses an empty range). The sponsor's change

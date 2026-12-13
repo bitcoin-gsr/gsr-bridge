@@ -11,6 +11,11 @@ verifier gsr-rollup uses). The bridge checks the proof and the value arithmetic,
 side system's state and knows no proof system, so any side system that brings a Script verifier for its program
 can use it ([docs/INTERFACE.md](docs/INTERFACE.md)).
 
+**This branch (`state-in-merkle-root`).** The head, deposits and requests carry their state as a node of the script
+tree instead of in the internal key, so the bridge does not need a key path or an internal key: its outputs carry
+over to an output type that commits to a Merkle root only, such as BIP 360's. `main` keeps the state in the
+internal key, which is cheaper in P2TR ([docs/DECISIONS.md](docs/DECISIONS.md), D-41).
+
 Exits are proof-only. A user who wants out posts a request UTXO. The operator settles it; if it does not, anyone
 with a prover settles it once it is `K` blocks old (`settle_forced`), and anyone may settle at all after `T_op`
 blocks without a settlement (`settle_any`). Deposits nobody collects, and requests nobody settles, go back to
