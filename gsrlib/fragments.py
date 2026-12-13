@@ -1,5 +1,5 @@
-"""Script pieces for Tapleaf 0xc2 covenants, on top of script_builder: OP_TX selectors, the DATATWEAK/TAPTWEAK
-macros, and small checks (substrings, sizes, input index and counts, own internal key).
+"""Script pieces for Tapleaf 0xc2 covenants, on top of script_builder: OP_TX selectors, the state-node and TAPTWEAK
+macros, and small checks (substrings, sizes, input index and counts, own state node).
 
 They know nothing about any particular covenant. A leaf makes one `Ctx` (its macro set) and passes it to the
 pieces that use macros.
@@ -9,7 +9,7 @@ from gsrlib import sel, CURRENT, SINGLE, RANGE
 from gsrlib.script_builder import macro
 
 # OP_TX selectors
-S_IKEY = sel(cur=CUR_IKEY)
+S_CB = sel(cur=CUR_CB)
 S_ROOT = sel(cur=CUR_ROOT)
 S_IDX = sel(cur=CUR_INDEX)
 S_NIN = sel(tx=IN_COUNT)
@@ -42,24 +42,26 @@ class Ctx:
         return self.cache[name]
 
 
-def M_DT(cx):
-    # [N d] -> [K]
-    return cx.m("DT", 2, ["K"], lambda b: b.op(bytes(CScript(DATATWEAK)), 2, ["K"]))
+def M_NODE(cx):
+    # [tag d] -> [node]
+    return cx.m("NODE", 2, ["n"], lambda b: b.op(bytes(CScript(STATE_NODE)), 2, ["n"]))
 
 
-def M_TT(cx):
-    # [P r] -> [Q]
-    return cx.m("TT", 2, ["Q"], lambda b: b.op(bytes(CScript(TAPTWEAK)), 2, ["Q"]))
+def M_ROOT(cx):
+    # [node R] -> [root]: the Merkle root of the leaves' root R with the state node
+    return cx.m("ROOT", 2, ["r"], lambda b: b.op(bytes(CScript(STATE_ROOT)), 2, ["r"]))
 
 
 def M_FORM(cx):
-    # [N d R] -> [spk]
-    dt, tt = M_DT(cx), M_TT(cx)
+    # [tag d R] -> [spk]. The last two lines are P2TR's; an output type without an internal key takes the root itself
+    node, root = M_NODE(cx), M_ROOT(cx)
 
     def build(b):
-        b.rename("in0", "N").rename("in1", "d").rename("in2", "R")
-        b.call(dt, ["N", "d"], ["K"])
-        b.call(tt, ["K", "R"], ["Q"])
+        b.rename("in0", "tag").rename("in1", "d").rename("in2", "R")
+        b.call(node, ["tag", "d"], ["n"])
+        b.top("n", "R")
+        b.call(root, ["n", "R"], ["r"])
+        b.push(NUMS, "P").top("r").op(bytes(CScript(TAPTWEAK)), 2, ["Q"])
         b.push(P2TR_PREFIX, "pfx").top("Q").op(OP_CAT, 2, ["spk"])
     return cx.m("FORM", 3, ["spk"], build)
 
@@ -137,11 +139,12 @@ def check_count(b, selector, n_name_or_int):
     return b
 
 
-def own_key_check(b, cx, N, data_name):
-    """DATATWEAK(N, H(data)) == current internal key (data kept)."""
+def own_node_check(b, cx, tag, data_name):
+    """The node of H(data) == the last 32 bytes of the control block, the Merkle root's other child (data kept)."""
     b.pick(data_name, as_="_d").op(OP_SHA256, 1, ["_h"])
-    b.push(N, "_N").top("_h")
-    b.call(M_DT(cx), ["_N", "_h"], ["_K"])
-    optx(b, S_IKEY, "_ik")
-    eqv(b, "_K", "_ik")
+    b.push(tag, "_T").top("_h")
+    b.call(M_NODE(cx), ["_T", "_h"], ["_n"])
+    optx(b, S_CB, "_cb")
+    b.op(OP_SIZE, 1, ["_cb", "_sz"]).push(32, "_32").op(OP_SUB, 2, ["_off"]).push(32, "_l").op(OP_SUBSTR, 3, ["_tail"])
+    eqv(b, "_n", "_tail")
     return b

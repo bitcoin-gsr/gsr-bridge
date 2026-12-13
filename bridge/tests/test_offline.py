@@ -94,6 +94,16 @@ def main():
     st = S1q.wit.vtxinwit[0].scriptWitness.stack
     st[st.index(transactions.nowit(head0.P)) + 5] += b"\x00"
     add("NEG genesis-case settlement whose genesis pieces are not genesis", S1q, S1qs, "EQUALVERIFY")
+    # the head's state is a node of its script tree: the leaf checks it, and the root of its leaves, against the
+    # input's Merkle root
+    S1h, S1hs, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110)
+    st = S1h.wit.vtxinwit[0].scriptWitness.stack
+    st[st.index(bridge.inst.head_root)] = bridge.inst.dep_root
+    add("NEG settlement with another root for the head's leaves", S1h, S1hs, "EQUALVERIFY")
+    S1t, S1ts, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110)
+    st = S1t.wit.vtxinwit[0].scriptWitness.stack
+    st[st.index(head0.state)] = covenants.head_state(bridge.bid, sha(b"another root"), 0)
+    add("NEG settlement that claims another state for the head", S1t, S1ts, "EQUALVERIFY")
     S1c, S1cs, _ = bridge.settle_tx(tr1, [du1, du2], [], ws["sponsor"], height=110)
     S1c.vout[-1].scriptPubKey = CScript(bytes([0x6a, 33]) + bytes(33))
     ws["sponsor"].sign_input(S1c, S1cs, len(S1cs) - 1)
@@ -242,6 +252,14 @@ def main():
     add("deposit refund after R", RD, RDs)
     RDe, RDes = bridge.refund_tx(du4, dep4, ws["carol"], R=R - 1)
     add("NEG deposit refund before R", RDe, RDes, "UNSATISFIED_LOCKTIME")
+    # a record is a node of its output's script tree: the control block must end in it
+    dep4m = transactions.make_dep(bridge.bid, C, ws["mallory"].pk, R)
+    RDm, RDms = bridge.refund_tx(du4, dep4m, ws["mallory"], R=R)
+    add("NEG deposit refund to another key: another record with its node in the control block", RDm, RDms,
+        "WITNESS_PROGRAM_MISMATCH")
+    RDn, RDns = bridge.refund_tx(du4, dep4m, ws["mallory"], R=R)
+    RDn.wit.vtxinwit[0].scriptWitness.stack[-1] = leaf_witness(bridge.inst.dep_info(dep4), "refund")[-1]
+    add("NEG deposit refund to another key: another record under the deposit's control block", RDn, RDns, "EQUALVERIFY")
     sk_c = covenants.key("example carol")[0]
     rqc = side.make_request(bridge.bid, C, 5_000)
     rc, _ = bridge.request_tx(ws["carol"], rqc, bond=covenants.REQ_MIN)

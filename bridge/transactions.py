@@ -284,7 +284,7 @@ class Bridge:
 
         def wit(t):
             items = [tr.da, tr.req_blob, tr.dep_blob, tr.beneficiary, tr.wd_hash, tr.new_root,
-                     *self.lineage_items(), self.inst.config, hstate]
+                     *self.lineage_items(), self.inst.config, hstate, self.inst.head_root]
             if mode == "op":
                 items = [sign_schnorr(self.op_sk, pi, aux=bytes(32))] + items
             t.wit.vtxinwit[0].scriptWitness.stack = leaf_witness(info, "settle_" + mode, *proof, *items)

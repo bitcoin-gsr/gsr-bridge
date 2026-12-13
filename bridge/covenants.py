@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the repository r
 from gsrlib import *  # noqa: E402,F401,F403
 from gsrlib.fragments import (  # noqa: E402
     S_CUR_AMT, S_CUR_PREVIDX, S_CUR_PREVTXID, S_IN_AMT, S_IN_OUTPOINT, S_IN_SCRIPTSIG, S_IN_SEQ, S_IN_SPK, S_NIN, S_NOUT, S_OUT_AMT,
-    S_OUT_SPK, S_OUT_TOTAL, S_OUTS_RANGE, S_ROOT, S_VER, Ctx, M_DT, M_FORM, M_LE, M_TT, check_count,
-    check_index, eqv, ge_verify, numeq, optx, own_key_check, size_eq, substr)
+    S_OUT_SPK, S_OUT_TOTAL, S_OUTS_RANGE, S_ROOT, S_VER, Ctx, M_FORM, M_LE, M_NODE, M_ROOT, check_count,
+    check_index, eqv, ge_verify, numeq, optx, own_node_check, size_eq, substr)
 from gsrlib.script_builder import Macro, ScriptBuilder, split_decls  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -20,8 +20,9 @@ from gsrlib.script_builder import Macro, ScriptBuilder, split_decls  # noqa: E40
 TAG_PREFIX = b"gsr-bridge/v1/"
 
 
-def base_key(name):
-    return datatweak(NUMS, TAG_PREFIX + name.encode())
+def tag(name):
+    """The domain tag of one kind of state node."""
+    return sha(TAG_PREFIX + name.encode())
 
 
 def key(label):
@@ -30,7 +31,7 @@ def key(label):
     return s, compute_xonly_pubkey(s)[0]
 
 
-N_HEAD, N_DEP, N_REQ = (base_key(n) for n in ("head", "deposit", "request"))
+TAG_HEAD, TAG_DEP, TAG_REQ = (tag(n) for n in ("head", "deposit", "request"))
 ORACLE_SK, ORACLE_PK = key("proof-oracle (stand-in for the STARK verifier)")
 MIN_DEP = 10_000
 REQ_MIN = 5_000          # minimum bond of a request that can force a settlement (review M-2)
@@ -53,9 +54,9 @@ C_REQROOT = (32, 32)
 
 
 def head_input0_check(b, cx, hstate_name, head_root):
-    """Input 0's prevout spk == form(N_head, H(hstate), head_root) (hstate kept)."""
+    """Input 0's prevout spk == form(TAG_HEAD, H(hstate), head_root) (hstate kept)."""
     b.pick(hstate_name, as_="_hs").op(OP_SHA256, 1, ["_h"])
-    b.push(N_HEAD, "_N").top("_h").push(head_root, "_R")
+    b.push(TAG_HEAD, "_N").top("_h").push(head_root, "_R")
     b.call(M_FORM(cx), ["_N", "_h", "_R"], ["_spk"])
     optx(b, S_IN_SPK, "_in0spk", operands=(0,))
     eqv(b, "_spk", "_in0spk")
@@ -65,11 +66,11 @@ def head_input0_check(b, cx, hstate_name, head_root):
 # ---------------------------------------------------------------------------
 # Head
 def lineage(b, cx, names):
-    """SPEC §4.3. names: P, g5, gi, gn, go, gr, gstate, gen (36 B), bid. Consumes the lineage items.
+    """SPEC §4.3. names: P, g5, gi, gn, go, gr, gstate, gen (36 B), bid, hroot. Consumes the lineage items.
     The pieces g5 ‖ gi ‖ gn ‖ go ‖ gr are the grandparent G or, when P is the genesis transaction, P itself. Both
     must parse as a grandparent, so a genesis that the second settlement could not parse fails at the first one,
     before it collects anything."""
-    P, g5, gi, gn, go, gr, gstate, gen, bid = names
+    P, g5, gi, gn, go, gr, gstate, gen, bid, hroot = names
     b.pick(P, as_="_p").op(OP_HASH256, 1, ["_ptxid"])
     optx(b, S_CUR_PREVTXID, "_curtx")
     eqv(b, "_ptxid", "_curtx")
@@ -109,17 +110,15 @@ def lineage(b, cx, names):
         substr(bb, "pprev", 32, 4, "_v")
         bb.push(bytes(4), "_z")
         eqv(bb, "_v", "_z")
-        substr(bb, go, 11, 32, "gQ")
+        substr(bb, go, 9, 34, "gspk")
         bb.pick(gstate, as_="_gs")
         bb.op(OP_SIZE, 1, ["_gs", "_gsz"]).push(STATE_LEN, "_72").op(OP_EQUALVERIFY, 2)
         substr(bb, gstate, 0, 32, "_gb")
         bb.pick(bid, as_="_b")
         eqv(bb, "_gb", "_b")
-        bb.top("_gs").op(OP_SHA256, 1, ["_h"]).push(N_HEAD, "_N").top("_h")
-        bb.call(M_DT(cx), ["_N", "_h"], ["_K"])
-        optx(bb, S_ROOT, "_R")
-        bb.call(M_TT(cx), ["_K", "_R"], ["gQwant"])
-        eqv(bb, "gQ", "gQwant")
+        bb.top("_gs").op(OP_SHA256, 1, ["_h"]).push(TAG_HEAD, "_N").top("_h").pick(hroot, as_="_R")
+        bb.call(M_FORM(cx), ["_N", "_h", "_R"], ["gwant"])
+        eqv(bb, "gspk", "gwant")
         bb.pick("X", as_="_x").op(OP_HASH256, 1, ["gtxid"])
         substr(bb, "pprev", 0, 32, "_gt")
         eqv(bb, "gtxid", "_gt")
@@ -137,10 +136,17 @@ def lineage(b, cx, names):
 
 
 def head_prologue(b, cx):
-    """state/config checks; leaves bid on stack."""
+    """state/config checks; leaves bid on stack. hroot, the root of the head's leaves, comes from the witness: the
+    Merkle root of this input is that of state's node and hroot."""
     size_eq(b, "state", STATE_LEN)
     size_eq(b, "config", CONFIG_LEN)
-    own_key_check(b, cx, N_HEAD, "state")
+    size_eq(b, "hroot", 32)
+    b.pick("state", as_="_st").op(OP_SHA256, 1, ["_h"]).push(TAG_HEAD, "_T").top("_h")
+    b.call(M_NODE(cx), ["_T", "_h"], ["_n"])
+    b.pick("hroot", as_="_R")
+    b.call(M_ROOT(cx), ["_n", "_R"], ["_r"])
+    optx(b, S_ROOT, "_mr")
+    eqv(b, "_r", "_mr")
     b.pick("config", as_="_c").op(OP_SHA256, 1, ["_ch"])
     substr(b, "state", 0, 32, "bid")
     b.pick("bid", as_="bid'")
@@ -166,7 +172,7 @@ def old_request_check(b, idx, K):
     return b
 
 
-SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_hash", "new_root", *LINEAGE_ITEMS, "config", "state"]
+SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_hash", "new_root", *LINEAGE_ITEMS, "config", "state", "hroot"]
 
 
 def build_settle(mode, inst, vscript=None):
@@ -188,7 +194,7 @@ def build_settle(mode, inst, vscript=None):
     b = ScriptBuilder(start, cx.macros)
     head_prologue(b, cx)
     b.push(inst.gen, "gen")
-    lineage(b, cx, [*LINEAGE_ITEMS, "gen", "bid"])
+    lineage(b, cx, [*LINEAGE_ITEMS, "gen", "bid", "hroot"])
     b.drop("gen")
     check_index(b, 0, exact=0)
     # counts
@@ -273,8 +279,8 @@ def build_settle(mode, inst, vscript=None):
             b.call(lm, [blob, n, recs, total, "j", "_bid", "_root", *extra], [blob, n, recs, total, "j"])
         b.drop("j")
 
-    items_loop("dep_blob", "nd", "deproot", N_DEP, DEP_LEN, "drecs", "dsum", DMAX, "dep")
-    items_loop("req_blob", "nr", "reqroot", N_REQ, REQ_LEN, "rrecs", "rsum", RMAX, "req")
+    items_loop("dep_blob", "nd", "deproot", TAG_DEP, DEP_LEN, "drecs", "dsum", DMAX, "dep")
+    items_loop("req_blob", "nr", "reqroot", TAG_REQ, REQ_LEN, "rrecs", "rsum", RMAX, "req")
     for n in ("dep_blob", "req_blob", "deproot", "reqroot", "nd", "nr"):
         b.drop(n)
     b.top("drecs").op(OP_SHA256, 1, ["dep_hash"])
@@ -300,8 +306,8 @@ def build_settle(mode, inst, vscript=None):
     b.pick("seq4", as_="_s").op(OP_1ADD, 1, ["_s1"])
     b.call(u32m, ["_s1"], ["seq4n"])
     b.pick("bid", as_="_b").pick("new_root", as_="_r").op(OP_CAT, 2, ["_x"])
-    b.top("seq4n").op(OP_CAT, 2, ["st2"]).op(OP_SHA256, 1, ["_h"]).push(N_HEAD, "_N").top("_h")
-    optx(b, S_ROOT, "_R")
+    b.top("seq4n").op(OP_CAT, 2, ["st2"]).op(OP_SHA256, 1, ["_h"]).push(TAG_HEAD, "_N").top("_h")
+    b.pick("hroot", as_="_R")
     b.call(M_FORM(cx), ["_N", "_h", "_R"], ["_spk"])
     optx(b, S_OUT_SPK, "_o0", operands=(0,))
     eqv(b, "_spk", "_o0")
@@ -373,7 +379,7 @@ def build_with_head(N, item_len, head_root):
     b = ScriptBuilder(["hstate", "item"], cx.macros)
     size_eq(b, "item", item_len)
     size_eq(b, "hstate", STATE_LEN)
-    own_key_check(b, cx, N, "item")
+    own_node_check(b, cx, N, "item")
     substr(b, "item", 0, 32, "_ib")
     substr(b, "hstate", 0, 32, "_hb")
     eqv(b, "_ib", "_hb")
@@ -387,7 +393,7 @@ def build_dep_refund():
     cx = Ctx()
     b = ScriptBuilder(["sig", "dep"], cx.macros)
     size_eq(b, "dep", DEP_LEN)
-    own_key_check(b, cx, N_DEP, "dep")
+    own_node_check(b, cx, TAG_DEP, "dep")
     substr(b, "dep", 96, 4, "R")
     b.op(OP_CHECKSEQUENCEVERIFY, 1, ["R"]).drop("R")
     substr(b, "dep", 64, 32, "rpk")
@@ -398,13 +404,23 @@ def build_dep_refund():
 
 DEP_REFUND = build_dep_refund()
 
+
+def sorted_above_nodes(leaves_with):
+    """A tree's leaves and their root with the root's top bit set, so that it sorts above every state node.
+    leaves_with(pad) returns the leaves with pad appended to one of them; pad pushes a nonce and drops it."""
+    for nonce in range(1 << 16):
+        leaves = leaves_with(bytes(CScript([nonce, OP_DROP])))
+        root = c2tree(leaves).merkle_root
+        if root[0] & 0x80:
+            return leaves, root
+
 def build_req_refund(K):
     """Witness: sig, req. After 2K blocks the requester (refund_pk = req[32:64]) takes the bond back, so a bond is
     never locked (review M-1). By then the request was settled, or anyone could have settled it."""
     cx = Ctx()
     b = ScriptBuilder(["sig", "req"], cx.macros)
     size_eq(b, "req", REQ_LEN)
-    own_key_check(b, cx, N_REQ, "req")
+    own_node_check(b, cx, TAG_REQ, "req")
     b.push(2 * K, "_d").op(OP_CHECKSEQUENCEVERIFY, 1, ["_d"]).drop("_d")
     substr(b, "req", 32, 32, "_pk")
     b.drop("req")
@@ -438,39 +454,40 @@ class Instance:
                 and 2 * K < 1 << 16):
             raise ValueError("bridge instance parameters out of range")
         self.gen, self.operator_pk, self.T_op, self.K = gen, operator_pk, T_op, K
-        self.settle_op, self.settle_any, self.settle_forced = (build_settle(m, self, VSCRIPT)
-                                                               for m in ("op", "any", "forced"))
-        self.head_leaves = [("settle_op", self.settle_op),
-                            [("settle_any", self.settle_any), ("settle_forced", self.settle_forced)]]
-        self.head_root = c2tree(N_HEAD, self.head_leaves).merkle_root
-        self.dep_collect = build_with_head(N_DEP, DEP_LEN, self.head_root)
-        self.dep_leaves = [("collect", self.dep_collect), ("refund", DEP_REFUND)]
-        self.dep_root = c2tree(N_DEP, self.dep_leaves).merkle_root
-        self.req_with_head, self.req_refund = build_with_head(N_REQ, REQ_LEN, self.head_root), build_req_refund(K)
-        self.req_leaves = [("with_head", self.req_with_head), ("refund", self.req_refund)]
-        self.req_root = c2tree(N_REQ, self.req_leaves).merkle_root
+        op, any_, forced = (bytes(build_settle(m, self, VSCRIPT)) for m in ("op", "any", "forced"))
+        self.head_leaves, self.head_root = sorted_above_nodes(lambda pad: [
+            ("settle_op", op), [("settle_any", any_ + pad), ("settle_forced", forced)]])
+        self.dep_leaves, self.dep_root = sorted_above_nodes(lambda pad: [
+            ("collect", bytes(build_with_head(TAG_DEP, DEP_LEN, self.head_root))), ("refund", bytes(DEP_REFUND) + pad)])
+        self.req_leaves, self.req_root = sorted_above_nodes(lambda pad: [
+            ("with_head", bytes(build_with_head(TAG_REQ, REQ_LEN, self.head_root))),
+            ("refund", bytes(build_req_refund(K)) + pad)])
+        self.settle_op, (self.settle_any, self.settle_forced) = (
+            self.head_leaves[0][1], (lf[1] for lf in self.head_leaves[1]))
+        (self.dep_collect, self.dep_refund), (self.req_with_head, self.req_refund) = (
+            (lf[1] for lf in leaves) for leaves in (self.dep_leaves, self.req_leaves))
         self.config = self.dep_root + self.req_root
         self.bid = sha(self.config)
 
     def head_info(self, state):
-        return c2tree(datatweak(N_HEAD, sha(state)), self.head_leaves)
+        return c2tree(self.head_leaves, state_node(TAG_HEAD, sha(state)))
 
     def dep_spk(self, dep):
-        return form_spk(N_DEP, sha(dep), self.dep_root)
+        return form_spk(TAG_DEP, sha(dep), self.dep_root)
 
     def dep_info(self, dep):
-        return c2tree(datatweak(N_DEP, sha(dep)), self.dep_leaves)
+        return c2tree(self.dep_leaves, state_node(TAG_DEP, sha(dep)))
 
     def req_spk(self, req):
-        return form_spk(N_REQ, sha(req), self.req_root)
+        return form_spk(TAG_REQ, sha(req), self.req_root)
 
     def req_info(self, req):
-        return c2tree(datatweak(N_REQ, sha(req)), self.req_leaves)
+        return c2tree(self.req_leaves, state_node(TAG_REQ, sha(req)))
 
     def leaf_sizes(self):
         return {"settle_op": len(self.settle_op), "settle_any": len(self.settle_any),
                 "settle_forced": len(self.settle_forced), "dep_collect": len(self.dep_collect),
-                "dep_refund": len(DEP_REFUND), "req_with_head": len(self.req_with_head),
+                "dep_refund": len(self.dep_refund), "req_with_head": len(self.req_with_head),
                 "req_refund": len(self.req_refund)}
 
 

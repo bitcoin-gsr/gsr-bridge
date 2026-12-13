@@ -65,8 +65,9 @@ def u64(n):
     return n.to_bytes(8, "little")
 
 
-def form_spk(N, data, root):
-    return P2TR_PREFIX + taproot_tweak(datatweak(N, data), root)
+def form_spk(tag, data, root):
+    """A state-carrying output: the script tree `root` with the node of `data` as the root's other child."""
+    return P2TR_PREFIX + taproot_tweak(NUMS, TaggedHash("TapBranch", state_node(tag, data) + root))
 
 
 def taproot_tweak(P, root):
@@ -101,19 +102,31 @@ def TAG(name):
 
 
 TAPTWEAK = [OP_OVER, OP_SWAP, OP_CAT, *TAG("TapTweak"), OP_SWAP, OP_CAT, OP_SHA256, OP_SWAP, OP_TWEAKADD]  # [P r] -> [Q]
-DATATWEAK = [OP_OVER, OP_SWAP, OP_CAT, OP_SHA256, OP_SWAP, OP_TWEAKADD]                                 # [N d] -> [K]
 P2TR_PREFIX = bytes([0x51, 0x20])
 
+# State in the script tree. An output's Merkle root is TapBranch(node ‖ root of its leaves): the node is a tagged
+# hash of the data with its top bit cleared, and the leaves' root must have its top bit set, so the pair is in
+# TapBranch's sorted order whatever the data is. No script hashes to a node: a node's preimage is 64 bytes, a
+# TapLeaf's or a TapBranch's is longer.
+STATE_NODE = [OP_CAT, OP_SHA256, OP_DUP, 1, OP_LEFT, b"\x7f", OP_AND, OP_SWAP, 1, 31, OP_SUBSTR, OP_CAT]  # [tag d] -> [node]
+STATE_ROOT = [OP_CAT, *TAG("TapBranch"), OP_SWAP, OP_CAT, OP_SHA256]                   # [node R] -> [root]
 
-def datatweak(key, data):
-    return tweak_add_pubkey(key, sha(key + data))[0]
+
+def state_node(tag, data):
+    h = sha(tag + data)
+    return bytes([h[0] & 0x7f]) + h[1:]
 
 
-def c2tree(internal, leaves):
-    """Taproot output with 0xc2 leaves; leaves are (name, script) or nested lists."""
+def c2tree(leaves, node=None):
+    """Taproot output with 0xc2 leaves under the NUMS internal key; leaves are (name, script) or nested lists.
+    With a node, the output carries state: the node is the other child of the Merkle root."""
     def conv(item):
         return [conv(i) for i in item] if isinstance(item, list) else (item[0], item[1], LEAF_VERSION_0XC2)
-    return taproot_construct(internal, conv(leaves))
+    if node is None:
+        return taproot_construct(NUMS, conv(leaves))
+    info = taproot_construct(NUMS, [conv(leaves), lambda logic: node])
+    assert all(lf.merklebranch[-32:] == node for lf in info.leaves.values()), "the leaves' root must sort above the node"
+    return info
 
 
 def leaf_witness(info, name, *args):

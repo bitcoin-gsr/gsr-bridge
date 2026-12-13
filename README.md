@@ -47,7 +47,7 @@ the notes are at tag `research-record` (git a460d2c).
 Requirements, used read-only: the gsr and gsr-net builds under `core/gsr/`.
 
 ```sh
-python3 bridge/tests/test_offline.py       # the bridge on the example side system: 34 consensus cases, no node
+python3 bridge/tests/test_offline.py       # the bridge on the example side system: 38 consensus cases, no node
 python3 bridge/covenants.py 72             # leaf sizes for REQ_LEN = 72
 ```
 
