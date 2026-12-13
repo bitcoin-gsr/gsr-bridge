@@ -25,5 +25,5 @@ sets one, and `covenants.Instance` builds one bridge's leaves around the side sy
 `transactions.prove()` and the settle leaves built without a verifier are a stand-in: an
 oracle signature over `pi`, checked inside the settlement (SPEC §5, D-14). Its keys are derived from public strings,
 so it trusts anyone with this code. `tests/test_offline.py` uses it. With a real `vscript` the leaves carry a real
-verifier: gsr-stark-verifier-poc's RISC Zero verifier, generated for gsr-rollup's guest (`rollup/zkproof/verifier.py`), with which its `regtest_one_batch.py`
+verifier: gsr-stark-verifier's RISC Zero verifier, generated for gsr-rollup's guest (`rollup/zkproof/verifier.py`), with which its `regtest_one_batch.py`
 settles through all three settle leaves on real receipts.

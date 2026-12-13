@@ -4,7 +4,7 @@ Status: three adversarial reviews
 (`docs/reviews/round1/REVIEW_ROUND1.md`, `docs/reviews/round2/REVIEW_ROUND2.md`, `docs/reviews/round2/REVIEW_ROUND2B.md`; changes listed in §11),
 then proof-only exits (2026-10-31, D-34): the freezes and the frozen pool were removed and `settle_forced` added;
 reviewed twice since (§11: review 3 with its fixes in D-39, review 4 of those fixes). Since D-41 the state is a
-node of the script tree instead of a tweak of the internal key; one review of that change (§11, review 5). References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The verifier measured in §5 is in the gsr-stark-verifier-poc repository. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
+node of the script tree instead of a tweak of the internal key; one review of that change (§11, review 5). References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The verifier measured in §5 is in the gsr-stark-verifier repository. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
 (`bridge/covenants.py` is the reference; where this text and the code differ, the
 code is authoritative and the difference is a bug in this file). Attack IDs
 (T*, L*, D*, M*, G*) refer to `THREAT_MODEL.md`; decisions (D-n) to `DECISIONS.md`.
@@ -291,7 +291,7 @@ bridge instance (§3): a new program means new head leaves, and so a new bridge.
 Stand-in (`tests/test_offline.py`, and the rollup's stand-in runs): `CSFS(osig, pi, ORACLE_PK)`, with `osig` as the bottom
 witness item instead of the proof.
 
-The verifier built and measured is the RISC Zero v3.0.6 succinct-receipt verifier of the gsr-stark-verifier-poc
+The verifier built and measured is the RISC Zero v3.0.6 succinct-receipt verifier of the gsr-stark-verifier
 repository (padded SHA-256 suite, compressed with `gsr compress`), generated for gsr-rollup's guest image. That
 repository generates, tests and measures the script on its own; gsr-rollup uses it as a submodule
 (`rollup/zkproof/verifier.py`). The guest commits journal = `pi`, so `jd` is the journal digest in RISC Zero's

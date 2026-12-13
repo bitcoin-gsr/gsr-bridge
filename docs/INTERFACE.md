@@ -35,7 +35,7 @@ ends with `main` (SPEC §5). The verifier's weight and varops add to every settl
 
 - **RISC Zero v3.0.6 (built and measured).** The guest commits journal = `pi`, so `jd` is the journal digest in
   RISC Zero's ReceiptClaim; the verifier computes the claim from `jd` and the image ID and checks a succinct receipt
-  under the stock control root `a54dc85a…1f56`. The gsr-stark-verifier-poc repository generates it for any guest
+  under the stock control root `a54dc85a…1f56`. The gsr-stark-verifier repository generates it for any guest
   image (`generate_script(receipt, image_id=...)`; gsr-rollup's `rollup/zkproof/verifier.py` calls it for its
   guest); it adds 281,341 WU to a settlement.
 - **SP1 (not built here).** With public values = `pi`, SP1's committed-values digest is `jd` with its top 3 bits

@@ -36,7 +36,7 @@ their owners.
 
 **Side systems.** The account rollup, with its RISC Zero guest, live runs, real-proof run and a web wallet, is the
 gsr-rollup repository, which uses this one as a submodule. The verifier it puts in the settle leaves is the
-gsr-stark-verifier-poc repository's. The bridge's own tests run on `bridge/tests/example_side_system.py`.
+gsr-stark-verifier repository's. The bridge's own tests run on `bridge/tests/example_side_system.py`.
 
 **History.** Until 2026-10-31 this repository held the bridge and the rollup together, and a stopped bridge froze
 so that users left with Script-only Merkle exits. That design, its research report, the adversarial reviews and

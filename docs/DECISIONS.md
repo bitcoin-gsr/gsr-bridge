@@ -308,9 +308,9 @@ wrong, and the first settlement already holds genesis as `P`.
 Review 4 (2026-12-09) of these fixes found no theft or lock path. Its three small findings and their changes are in
 SPEC §11: a size bound for genesis under relay policy, `use_side_system` raising `ValueError`, and two doc fixes.
 
-## D-40 The verifier in the slot is gsr-stark-verifier-poc's (2026-12-09)
+## D-40 The verifier in the slot is gsr-stark-verifier's (2026-12-09)
 The verifier measured in the settle leaves is now the RISC Zero v3.0.6 succinct-receipt verifier of the
-gsr-stark-verifier-poc repository, generated for the guest's image ID with `jd` as its top stack item (INTERFACE.md).
+gsr-stark-verifier repository, generated for the guest's image ID with `jd` as its top stack item (INTERFACE.md).
 gsr-rollup uses that repository as a submodule and no longer builds a verifier of its own. The receipts are the
 same as before, and so are the leaves around the slot.
 Why: one component per repository, each readable and testable alone: the bridge (this one), the verifier, the side
