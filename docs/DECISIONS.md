@@ -332,57 +332,62 @@ git up to 0dfee16; the verifier's size is the verifier repository's subject.
 is the NUMS point everywhere. Replaces D-2's `TAPTWEAK(DATATWEAK(N, d), ROOT)`.
 - A deposit or request leaf reads its node from the last 32 bytes of its control block (OP_TX's control-block
   selector) and compares it with the node of the record in its witness.
-- A settle leaf takes `HEAD_ROOT` from the witness (32 B) and checks `TapBranch(NODE ‖ HEAD_ROOT)` against the
-  input's Merkle root (OP_TX's taptree-root selector), which checks its state in the same hash. The lineage check
-  and the next head use that root; before, the taptree-root selector gave it directly.
-- Each tree's root has its top bit set, by a nonce in one leaf (`<nonce> DROP` appended to `settle_any` and to the
-  two `refund` leaves; two tries expected when an instance is built). So `NODE < ROOT` for every state and Script
-  never sorts the pair. An unsorted pair would be an output nothing can spend.
+- A settle leaf takes the root of its leaves from the witness (32 B) and compares its own scriptPubKey with the
+  head form of its state under that root. One comparison checks the state, the root and the internal key. The
+  lineage check and the next head use that root; before, OP_TX's taptree-root selector gave it directly.
+- Each tree's root has its top bit set, by a nonce in one leaf (`settle_any` and the two `refund` leaves start with
+  `<nonce> DROP`; two tries expected when an instance is built). So `NODE < ROOT` for every state and Script
+  never sorts the pair. An unsorted pair would be an output nothing can spend. No leaf checks the bit: an instance
+  not built by `covenants.Instance` can lock its head or a deposit (review 5 showed both), and users who check an
+  instance build it with this code (SPEC §3, §4.1).
 - A node is no script: its preimage is 64 bytes, a TapLeaf's or TapBranch's is longer, so one equals the other only
   by a SHA-256 collision on 255 bits.
 
 Why: an output type without an internal key (BIP 360's P2MR: `0x5220 ‖ Merkle root`, control block
 `1 + 32·m` bytes, same leaf versions) leaves D-2 no place for the state. With the state in the tree the same three
 outputs exist there as `0x5220 ‖ TapBranch(NODE ‖ ROOT)`: the form's last step is the only thing that changes, and
-OP_TWEAKADD is no longer used. It needs 0xc2 leaves and OP_TX's two current-input selectors defined for that
-output type. If instead P2TR stays and only key-path spends are disabled, D-2 works as it is: both of its
-commitments are bound by a hash, not by a discrete log.
+OP_TWEAKADD is no longer used. It needs 0xc2 leaves and OP_TX's control-block selector defined for that output
+type. If instead P2TR stays and only key-path spends are disabled, D-2 works as it is: both of its commitments are
+bound by a hash, not by a discrete log.
 
-Cost in today's P2TR (measured, `measurements/offline_bridge.json` against main's): every covenant input carries a
-control block 32 B longer, because the internal key stays next to the new node.
+Cost in today's P2TR: every covenant input carries a control block 32 B longer, because the internal key stays next
+to the new node. Leaf sizes from `covenants.py 72`, the rest measured (`measurements/offline_bridge.json` against
+main's):
 
 | | main | this branch |
 |---|---|---|
-| `settle_op` / `collect` / deposit `refund` leaf | 1,743 / 222 / 76 B | 1,800 / 288 / 93 B |
-| settlement, per head / per deposit or request | | +122 WU / +100 WU |
-| settlement of 2 deposits (S1) | 4,910 WU, 12.3 M varops | 5,232 WU, 8.9 M varops |
+| `settle_op` / `collect` / deposit `refund` leaf | 1,743 / 222 / 76 B | 1,795 / 284 / 93 B |
+| settlement, per head / per deposit or request | | +117 WU (`settle_any` +119) / +96 WU |
+| settlement of 2 deposits (S1) | 4,910 WU, 12.3 M varops | 5,219 WU, 9.4 M varops |
 | deposit refund | 688 WU, 1.06 M varops | 737 WU, 0.57 M varops |
 
-A full batch (32 deposits, 32 requests) weighs 6,522 WU more (derived), 2.3% of a settlement with the RISC Zero
-verifier. The 34 offline cases of main give the same results; 4 new ones cover the node (another `HEAD_ROOT`,
-another state, another record with and without its node in the control block). The weights quoted elsewhere in
-these documents are main's.
+A full batch (32 deposits, 32 requests) weighs 6,261 WU more (derived), 1.8% of that settlement with the RISC Zero
+verifier (≈ 343 kWU, derived). The 34 offline cases of main give the same results; 5 new ones cover the node
+(another root for the head's leaves, another state, a genesis head under another internal key, another record
+with and without its node in the control block). The weights quoted elsewhere in these documents are main's.
 
-With the RISC Zero verifier and real receipts (measured on regtest, gsr-rollup f5f6916 run on this branch through its
-`regtest_one_batch.py`; the results are not committed there), all three settle leaves pass:
+With the RISC Zero verifier and real receipts (measured on regtest, gsr-rollup f5f6916 run on this branch through
+its `regtest_one_batch.py`; the results are not committed there), all three settle leaves pass:
 
 | | main | this branch |
 |---|---|---|
-| `settle_op`, 2 deposits, 1 payout | 286,479 WU | 286,801 WU, 1.564 of 2.864 G varops |
-| `settle_forced`, 1 request | 286,005 WU | 286,227 WU, 1.563 of 2.859 G varops |
-| `settle_any`, 1 request | 286,020 WU | 286,244 WU, 1.563 of 2.859 G varops |
+| `settle_op`, 2 deposits, 1 payout | 286,479 WU | 286,784 WU, 1.565 of 2.864 G varops |
+| `settle_forced`, 1 request | 286,005 WU | 286,214 WU, 1.564 of 2.859 G varops |
+| `settle_any`, 1 request | 286,020 WU | 286,231 WU, 1.563 of 2.859 G varops |
 
 Cost in an output type without an internal key (derived from the leaves built with that form; no node runs it):
-`settle_op` 1,746 B and `collect` 234 B, the control blocks as long as main's, so +36 WU per settlement (the
-`HEAD_ROOT` item and 3 B of script), +12 WU per deposit or request and +17 WU per refund against main: 804 WU for a
+`settle_op` 1,741 B and `collect` 230 B, the control blocks as long as main's, so +31 WU per settlement (the root
+in the witness, less 2 B of script), +8 WU per deposit or request and +17 WU per refund against main: 543 WU for a
 full batch.
 
 Rejected:
-- a caboose, an extra output that carries the state: +172 WU per settlement for a 32-byte OP_RETURN (derived), and
-  a deposit or request would need its creating transaction in its witness to read its record. D-2 rejected it
-  before;
+- a caboose, an extra output that carries the state: 43 B more in the settlement and in the witnesses of the next
+  two, which carry it as parent and grandparent, so ≈ 258 WU per settlement (derived); and a deposit or request
+  would need its creating transaction in its witness to read its record. D-2 rejected it before;
 - sorting the pair in Script: Script numbers are little-endian, TapBranch sorts big-endian;
 - the state as a leaf (`OP_RETURN ‖ state`) instead of a bare node: one more hash for the same binding;
-- reading the head's state from the control block too: the leaf needs `HEAD_ROOT` anyway, and one hash against the
-  Merkle root checks both.
-Open: not reviewed.
+- the settle leaves comparing only the Merkle root (OP_TX's taptree-root selector), as this branch first did: it
+  leaves the internal key of a genesis head unchecked until the second settlement (review 5);
+- a top-bit check of the three roots in the settle leaves: it would stop a wrongly built instance at its first
+  settlement, but not a deposit sent to one, for about 30 B in every settle leaf (estimated).
+Reviewed once (SPEC §11, review 5).

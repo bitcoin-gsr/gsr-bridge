@@ -4,7 +4,7 @@ Status: three adversarial reviews
 (`docs/reviews/round1/REVIEW_ROUND1.md`, `docs/reviews/round2/REVIEW_ROUND2.md`, `docs/reviews/round2/REVIEW_ROUND2B.md`; changes listed in §11),
 then proof-only exits (2026-10-31, D-34): the freezes and the frozen pool were removed and `settle_forced` added;
 reviewed twice since (§11: review 3 with its fixes in D-39, review 4 of those fixes). On this branch the state is a
-node of the script tree instead of a tweak of the internal key (D-41); that change is not reviewed. References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The verifier measured in §5 is in the gsr-stark-verifier-poc repository. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
+node of the script tree instead of a tweak of the internal key (D-41); one review of that change (§11, review 5). References to `REPORT`, `docs/reviews/` and `docs/notes/` point to the research record at tag `research-record` (git a460d2c). The account rollup (`ledger.py`, `zkproof/`, its runs and measurements) is in the gsr-rollup repository, which uses this one as a submodule. The verifier measured in §5 is in the gsr-stark-verifier-poc repository. The side-system interface is in [INTERFACE.md](INTERFACE.md). Byte-exact for everything the prototype implements
 (`bridge/covenants.py` is the reference; where this text and the code differ, the
 code is authoritative and the difference is a bug in this file). Attack IDs
 (T*, L*, D*, M*, G*) refer to `THREAT_MODEL.md`; decisions (D-n) to `DECISIONS.md`.
@@ -68,8 +68,10 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
   `T_op` (`settle_any`, and `2·T_op` as the shortest deposit refund delay) and `K` (`settle_forced` and the
   request `refund`). The leaves, and with them
   `HEAD_ROOT`, are built once the genesis coin is chosen.
-- Per bridge instance, a nonce in one leaf of each tree (`settle_any` and the two `refund` leaves end in
-  `<nonce> DROP`): the smallest one for which the tree's root has its top bit set (§2, D-41).
+- Per bridge instance, a nonce in one leaf of each tree (`settle_any` and the two `refund` leaves start with
+  `<nonce> DROP`): the smallest one for which the tree's root has its top bit set (§2, D-41). No leaf checks that
+  bit: it is a property of the instance, which users check by building the leaves themselves (§4.1). An instance
+  built otherwise can reach a head or a deposit that nothing can spend.
 
 `DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the head reads them from its **config** instead of embedding them
 (breaks the cycle; D-4). So `bridge_id` commits to every leaf: one bridge instance runs one program, with one
@@ -137,7 +139,7 @@ authenticates the spent head back to genesis:
 
 Induction: a head-form output with root `HEAD_ROOT` can only be spent through
 HEAD_ROOT leaves (the internal key has no known discrete log, and the state node is no script). The leaves build
-`gstate`'s output from the `HEAD_ROOT` they checked against `CURRENT_TAPTREE_ROOT` (§4.6 step 1), not from a
+`gstate`'s output from the root they checked against their own scriptPubKey (§4.6 step 1), not from a
 constant (a leaf cannot embed its own root), so the induction covers outputs of the *current* root; an
 attacker's output with a different root proves nothing about HEAD_ROOT. This is
 sufficient because every consumer of foreign value — deposit `collect` and request
@@ -160,7 +162,7 @@ third party can choose, the sponsor's change (§4.6 step 6).
 dep (100 B) = bridge_id(32) ‖ recipient(32) ‖ refund_pk(32) ‖ R u32
 deposit spk = form(TAG_deposit, H(dep), DEP_ROOT)
 leaves:
-  collect: [dep, head_state] -> node check: NODE(TAG_deposit, H(dep)) = the last 32 bytes of the control block;
+  collect: [head_state, dep] -> node check: NODE(TAG_deposit, H(dep)) = the last 32 bytes of the control block;
            input 0 prevout spk = form(TAG_head, H(head_state), HEAD_ROOT);
            head_state[0:32] = dep[0:32]; 1 ≤ my index ≤ n_in − 2
   refund:  [sig, dep] -> node check; <R> CSV; refund_pk CHECKSIG
@@ -181,7 +183,7 @@ depositor cannot refund it while the settlement is in flight (L8).
 ```
 req (REQ_LEN B) = bridge_id(32) ‖ refund_pk(32) ‖ body(REQ_LEN − 64)      body: the side system's
 request spk     = form(TAG_request, H(req), REQ_ROOT)
-leaf with_head: [req, head_state] -> node check; |req| = REQ_LEN; input 0 head-form for req's bridge_id;
+leaf with_head: [head_state, req] -> node check; |req| = REQ_LEN; input 0 head-form for req's bridge_id;
                 1 ≤ my index ≤ n_in − 2
 leaf refund:    [sig, req] -> node check; <2·K> CSV; CHECKSIG(sig, refund_pk)      (review M-1)
 ```
@@ -224,9 +226,11 @@ Leaves `settle_op` (the operator), `settle_any` (anyone, after `T_op`) and `sett
 request). The head's taptree is `[settle_op, [settle_any, settle_forced]]`, so the operator's path has the
 shortest control block.
 
-1. State: `TapBranch(NODE(TAG_head, H(state)) ‖ hroot) = CURRENT_TAPTREE_ROOT`, with `hroot` (32 B) the top
-   witness item. This checks the state and shows that `hroot` is `HEAD_ROOT`, which steps 2 and 6 use. Config
-   from witness with `H(config) = state[0:32]`.
+1. State: `form(TAG_head, H(state), hroot)` = this input's scriptPubKey, with `hroot` (32 B) the top witness
+   item. This checks the state and the internal key, and shows that `hroot` is the root of the leaves this input
+   runs under, which steps 2 and 6 use as `HEAD_ROOT` (for an output of this bridge it is; §4.3 covers copies).
+   So a genesis head under another internal key fails at the first settlement (review 5). Config from witness
+   with `H(config) = state[0:32]`.
 2. Lineage (§4.3).
 3. Authorisation: `settle_op`: CSFS(op_sig, pi, operator_pk).
    `settle_any`: `<T_op> CHECKSEQUENCEVERIFY` on the head input (T_op blocks
@@ -397,3 +401,15 @@ theft or lock path found):
 | The first settlement carries genesis twice, which halved the largest genesis it relays with under gsr-net's 400 kWU limit | the bound is part of the users' genesis check (§4.1) |
 | `use_side_system` guarded the request length with a Python `assert`: under `python -O` a record shorter than 64 B gave the request `refund` leaf a truncated key, which any 64-byte item satisfies | raises `ValueError` |
 | THREAT_MODEL G1 placed the deposit checks in the deposit leaf; §2 said no deposit or request can be a sponsor | G1 and §2 corrected |
+
+Review 5 (2026-12-13; the state node of D-41, one independent reviewer running its attacks through gsr's vector
+runner; no theft path, and no lock path for an instance built by `covenants.Instance`):
+
+| Finding | Change |
+|---|---|
+| The settle leaves checked only the Merkle root: a genesis head with the right tree under the creator's key passed the first settlement and failed at the second | the settle leaves compare their own scriptPubKey with the head form (§4.6 step 1) |
+| No leaf checks the top bit of `HEAD_ROOT`, `DEP_ROOT` or `REQ_ROOT`: an instance built otherwise can settle into a head, or take a deposit, that nothing can spend | not changed; stated as a property of the instance (§3) |
+| `c2tree`'s assertion on the sorted order could not fail | it compares the node with the leaves' root |
+| The nonce was appended after the verifier's main, against INTERFACE.md's "ends with `main`" | pushed and dropped at the start of the leaf (§3) |
+| D-41's figures: leaf sizes cited from the wrong file, `settle_any` 2 WU heavier than stated, the batch percentage, the caboose's cost in the next two settlements | D-41 corrected |
+| §4.4 and §4.5 listed the `collect` and `with_head` witnesses in the wrong order (also on main) | corrected |
