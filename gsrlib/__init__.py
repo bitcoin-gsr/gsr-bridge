@@ -124,9 +124,8 @@ def c2tree(leaves, node=None):
         return [conv(i) for i in item] if isinstance(item, list) else (item[0], item[1], LEAF_VERSION_0XC2)
     if node is None:
         return taproot_construct(NUMS, conv(leaves))
-    info = taproot_construct(NUMS, [conv(leaves), lambda logic: node])
-    assert all(lf.merklebranch[-32:] == node for lf in info.leaves.values()), "the leaves' root must sort above the node"
-    return info
+    assert node < taproot_construct(NUMS, conv(leaves)).merkle_root, "the leaves' root must sort above the node"
+    return taproot_construct(NUMS, [conv(leaves), lambda logic: node])
 
 
 def leaf_witness(info, name, *args):

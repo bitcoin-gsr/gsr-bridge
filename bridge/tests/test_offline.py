@@ -16,7 +16,7 @@ import example_side_system as side  # noqa: E402
 
 covenants.use_side_system(side.REQ_LEN)
 import transactions  # noqa: E402
-from gsrlib import CScript, CTxOut, OP_1, OP_DROP, leaf_witness, sha, sign_schnorr, measure_txs  # noqa: E402
+from gsrlib import CScript, CTxOut, OP_1, OP_DROP, leaf_witness, sha, sign_schnorr, measure_txs, state_node, taproot_construct, LEAF_VERSION_0XC2  # noqa: E402
 from transactions import Utxo, script_sighash, utxo_of  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -141,6 +141,25 @@ def main():
     _, tr, _ = side.run(gb.bid, bal0, 0, recs((du, dep)), [], OPB)
     S, Ss, _ = gb.settle_tx(tr, [du], [], ws["sponsor"], height=110)
     add("NEG first settlement of a genesis with a scriptSig (P2SH-wrapped segwit coin)", S, Ss, "EQUALVERIFY")
+    # a genesis head with the right script tree under another internal key (its creator could spend it by key path)
+    # fails at the first settlement, not at the second (review 5)
+    kb = transactions.Bridge(T_op=3, K=4)
+    kcoin = ws["creator"].take()
+    kb.inst = covenants.Instance(kcoin.outpoint36, kb.op_pk, 3, 4)
+    kb.bid = kb.inst.bid
+    kst = covenants.head_state(kb.bid, side.root(bal0), 0)
+    honest = kb.inst.head_info(kst)
+
+    def c2(item):
+        return [c2(i) for i in item] if isinstance(item, list) else (*item, LEAF_VERSION_0XC2)
+    keyed = taproot_construct(ws["creator"].pk, [c2(kb.inst.head_leaves), lambda _: state_node(covenants.TAG_HEAD, sha(kst))])
+    assert keyed.merkle_root == honest.merkle_root and keyed.scriptPubKey != honest.scriptPubKey
+    ktx = transactions.mk([(kcoin, 0xffffffff)], [(10_000, keyed.scriptPubKey), (0, ws["creator"].spk)])
+    kb.head = transactions.Head(kst, utxo_of(ktx, 0), ktx, None, b"", 0, 0, bal0)
+    kb.head_info = lambda: keyed
+    _, tr, _ = side.run(kb.bid, bal0, 0, [], [], OPB)
+    S, Ss, _ = kb.settle_tx(tr, [], [], ws["sponsor"], height=110)
+    add("NEG first settlement of a genesis whose head has another internal key", S, Ss, "EQUALVERIFY")
     bridge.advance(S1, *adv1)
 
     # S2: after T_op without a settlement anyone settles; alice's request is honoured, mallory's rejected

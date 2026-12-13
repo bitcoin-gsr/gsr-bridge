@@ -10,12 +10,12 @@ from gsrlib.script_builder import macro
 
 # OP_TX selectors
 S_CB = sel(cur=CUR_CB)
-S_ROOT = sel(cur=CUR_ROOT)
 S_IDX = sel(cur=CUR_INDEX)
 S_NIN = sel(tx=IN_COUNT)
 S_NOUT = sel(tx=OUT_COUNT)
 S_VER = sel(tx=TX_VERSION)
 S_CUR_AMT = sel(in_scope=CURRENT, inp=I_AMOUNT)
+S_CUR_SPK = sel(in_scope=CURRENT, inp=I_SPK)
 S_CUR_PREVTXID = sel(in_scope=CURRENT, inp=I_TXID)
 S_CUR_PREVIDX = sel(in_scope=CURRENT, inp=I_VOUT)
 S_IN_SPK = sel(in_scope=SINGLE, inp=I_SPK)            # <i>
@@ -47,20 +47,14 @@ def M_NODE(cx):
     return cx.m("NODE", 2, ["n"], lambda b: b.op(bytes(CScript(STATE_NODE)), 2, ["n"]))
 
 
-def M_ROOT(cx):
-    # [node R] -> [root]: the Merkle root of the leaves' root R with the state node
-    return cx.m("ROOT", 2, ["r"], lambda b: b.op(bytes(CScript(STATE_ROOT)), 2, ["r"]))
-
-
 def M_FORM(cx):
     # [tag d R] -> [spk]. The last two lines are P2TR's; an output type without an internal key takes the root itself
-    node, root = M_NODE(cx), M_ROOT(cx)
+    node = M_NODE(cx)
 
     def build(b):
         b.rename("in0", "tag").rename("in1", "d").rename("in2", "R")
         b.call(node, ["tag", "d"], ["n"])
-        b.top("n", "R")
-        b.call(root, ["n", "R"], ["r"])
+        b.top("n", "R").op(bytes(CScript(STATE_ROOT)), 2, ["r"])
         b.push(NUMS, "P").top("r").op(bytes(CScript(TAPTWEAK)), 2, ["Q"])
         b.push(P2TR_PREFIX, "pfx").top("Q").op(OP_CAT, 2, ["spk"])
     return cx.m("FORM", 3, ["spk"], build)

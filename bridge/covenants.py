@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the repository r
 from gsrlib import *  # noqa: E402,F401,F403
 from gsrlib.fragments import (  # noqa: E402
     S_CUR_AMT, S_CUR_PREVIDX, S_CUR_PREVTXID, S_IN_AMT, S_IN_OUTPOINT, S_IN_SCRIPTSIG, S_IN_SEQ, S_IN_SPK, S_NIN, S_NOUT, S_OUT_AMT,
-    S_OUT_SPK, S_OUT_TOTAL, S_OUTS_RANGE, S_ROOT, S_VER, Ctx, M_FORM, M_LE, M_NODE, M_ROOT, check_count,
+    S_OUT_SPK, S_OUT_TOTAL, S_OUTS_RANGE, S_CUR_SPK, S_VER, Ctx, M_FORM, M_LE, check_count,
     check_index, eqv, ge_verify, numeq, optx, own_node_check, size_eq, substr)
 from gsrlib.script_builder import Macro, ScriptBuilder, split_decls  # noqa: E402
 
@@ -136,17 +136,16 @@ def lineage(b, cx, names):
 
 
 def head_prologue(b, cx):
-    """state/config checks; leaves bid on stack. hroot, the root of the head's leaves, comes from the witness: the
-    Merkle root of this input is that of state's node and hroot."""
+    """state/config checks; leaves bid on stack. hroot, the root of the leaves this input runs under, comes from the
+    witness: this input's scriptPubKey is the head form of state under hroot. That also fixes the internal key, so
+    a genesis head with another key fails at the first settlement."""
     size_eq(b, "state", STATE_LEN)
     size_eq(b, "config", CONFIG_LEN)
     size_eq(b, "hroot", 32)
-    b.pick("state", as_="_st").op(OP_SHA256, 1, ["_h"]).push(TAG_HEAD, "_T").top("_h")
-    b.call(M_NODE(cx), ["_T", "_h"], ["_n"])
-    b.pick("hroot", as_="_R")
-    b.call(M_ROOT(cx), ["_n", "_R"], ["_r"])
-    optx(b, S_ROOT, "_mr")
-    eqv(b, "_r", "_mr")
+    b.pick("state", as_="_st").op(OP_SHA256, 1, ["_h"]).push(TAG_HEAD, "_T").top("_h").pick("hroot", as_="_R")
+    b.call(M_FORM(cx), ["_T", "_h", "_R"], ["_spk"])
+    optx(b, S_CUR_SPK, "_own")
+    eqv(b, "_spk", "_own")
     b.pick("config", as_="_c").op(OP_SHA256, 1, ["_ch"])
     substr(b, "state", 0, 32, "bid")
     b.pick("bid", as_="bid'")
@@ -175,13 +174,14 @@ def old_request_check(b, idx, K):
 SETTLE_ITEMS = ["da", "req_blob", "dep_blob", "benef", "wd_hash", "new_root", *LINEAGE_ITEMS, "config", "state", "hroot"]
 
 
-def build_settle(mode, inst, vscript=None):
+def build_settle(mode, inst, vscript=None, nonce=None):
     """mode 'op': CSFS over pi with inst.operator_pk; 'any': anyone, after inst.T_op blocks without settlement;
     'forced': anyone, if the first request input is at least inst.K blocks old with a bond of at least REQ_MIN
     (proof-only exits, SPEC §4.6). The lineage starts at inst.gen.
     vscript: the side system's verifier (INTERFACE.md, the verifier slot). Its proof items sit below the settlement items, and it ends the leaf with pi's SHA-256 as its one extra item on
     top.
-    None: stand-in, CSFS(osig, pi, ORACLE_PK) with osig as the bottom witness item."""
+    None: stand-in, CSFS(osig, pi, ORACLE_PK) with osig as the bottom witness item.
+    nonce: pushed and dropped first (sorted_above_nodes)."""
     cx = Ctx()
     if vscript is not None:
         bodies, vmain = split_decls(vscript)
@@ -192,6 +192,7 @@ def build_settle(mode, inst, vscript=None):
     u64m, u32m = M_LE(cx, 8), M_LE(cx, 4)
     start = (["osig"] if vscript is None else []) + (["opsig"] if mode == "op" else []) + SETTLE_ITEMS
     b = ScriptBuilder(start, cx.macros)
+    use_nonce(b, nonce)
     head_prologue(b, cx)
     b.push(inst.gen, "gen")
     lineage(b, cx, [*LINEAGE_ITEMS, "gen", "bid", "hroot"])
@@ -373,6 +374,23 @@ def head_state(bid, root, seq):
 
 
 # ---------------------------------------------------------------------------
+# The nonce that puts a tree's root above every state node
+def use_nonce(b, nonce):
+    if nonce is not None:
+        b.push(nonce, "_nonce").drop("_nonce")
+
+
+def sorted_above_nodes(leaves_with):
+    """A tree's leaves and their root with the root's top bit set, so that it sorts above every state node (SPEC
+    §2). leaves_with(nonce) returns the leaves, one of which starts by pushing and dropping the nonce."""
+    for nonce in range(1 << 16):
+        leaves = leaves_with(nonce)
+        root = c2tree(leaves).merkle_root
+        if root[0] & 0x80:
+            return leaves, root
+
+
+# ---------------------------------------------------------------------------
 # Deposits and requests (embed HEAD_ROOT)
 def build_with_head(N, item_len, head_root):
     cx = Ctx()
@@ -389,9 +407,10 @@ def build_with_head(N, item_len, head_root):
     return b.script()
 
 
-def build_dep_refund():
+def build_dep_refund(nonce):
     cx = Ctx()
     b = ScriptBuilder(["sig", "dep"], cx.macros)
+    use_nonce(b, nonce)
     size_eq(b, "dep", DEP_LEN)
     own_node_check(b, cx, TAG_DEP, "dep")
     substr(b, "dep", 96, 4, "R")
@@ -402,23 +421,12 @@ def build_dep_refund():
     return b.script()
 
 
-DEP_REFUND = build_dep_refund()
-
-
-def sorted_above_nodes(leaves_with):
-    """A tree's leaves and their root with the root's top bit set, so that it sorts above every state node.
-    leaves_with(pad) returns the leaves with pad appended to one of them; pad pushes a nonce and drops it."""
-    for nonce in range(1 << 16):
-        leaves = leaves_with(bytes(CScript([nonce, OP_DROP])))
-        root = c2tree(leaves).merkle_root
-        if root[0] & 0x80:
-            return leaves, root
-
-def build_req_refund(K):
+def build_req_refund(K, nonce):
     """Witness: sig, req. After 2K blocks the requester (refund_pk = req[32:64]) takes the bond back, so a bond is
     never locked (review M-1). By then the request was settled, or anyone could have settled it."""
     cx = Ctx()
     b = ScriptBuilder(["sig", "req"], cx.macros)
+    use_nonce(b, nonce)
     size_eq(b, "req", REQ_LEN)
     own_node_check(b, cx, TAG_REQ, "req")
     b.push(2 * K, "_d").op(OP_CHECKSEQUENCEVERIFY, 1, ["_d"]).drop("_d")
@@ -454,14 +462,14 @@ class Instance:
                 and 2 * K < 1 << 16):
             raise ValueError("bridge instance parameters out of range")
         self.gen, self.operator_pk, self.T_op, self.K = gen, operator_pk, T_op, K
-        op, any_, forced = (bytes(build_settle(m, self, VSCRIPT)) for m in ("op", "any", "forced"))
-        self.head_leaves, self.head_root = sorted_above_nodes(lambda pad: [
-            ("settle_op", op), [("settle_any", any_ + pad), ("settle_forced", forced)]])
-        self.dep_leaves, self.dep_root = sorted_above_nodes(lambda pad: [
-            ("collect", bytes(build_with_head(TAG_DEP, DEP_LEN, self.head_root))), ("refund", bytes(DEP_REFUND) + pad)])
-        self.req_leaves, self.req_root = sorted_above_nodes(lambda pad: [
-            ("with_head", bytes(build_with_head(TAG_REQ, REQ_LEN, self.head_root))),
-            ("refund", bytes(build_req_refund(K)) + pad)])
+        op, forced = (build_settle(m, self, VSCRIPT) for m in ("op", "forced"))
+        self.head_leaves, self.head_root = sorted_above_nodes(lambda nonce: [
+            ("settle_op", op), [("settle_any", build_settle("any", self, VSCRIPT, nonce)), ("settle_forced", forced)]])
+        collect, with_head = (build_with_head(t, n, self.head_root) for t, n in ((TAG_DEP, DEP_LEN), (TAG_REQ, REQ_LEN)))
+        self.dep_leaves, self.dep_root = sorted_above_nodes(lambda nonce: [
+            ("collect", collect), ("refund", build_dep_refund(nonce))])
+        self.req_leaves, self.req_root = sorted_above_nodes(lambda nonce: [
+            ("with_head", with_head), ("refund", build_req_refund(K, nonce))])
         self.settle_op, (self.settle_any, self.settle_forced) = (
             self.head_leaves[0][1], (lf[1] for lf in self.head_leaves[1]))
         (self.dep_collect, self.dep_refund), (self.req_with_head, self.req_refund) = (
