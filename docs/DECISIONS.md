@@ -337,9 +337,9 @@ is the NUMS point everywhere. Replaces D-2's `TAPTWEAK(DATATWEAK(N, d), ROOT)`.
   lineage check and the next head use that root; before, OP_TX's taptree-root selector gave it directly.
 - Each tree's root has its top bit set, by a nonce in one leaf (`settle_any` and the two `refund` leaves start with
   `<nonce> DROP`; two tries expected when an instance is built). So `NODE < ROOT` for every state and Script
-  never sorts the pair. An unsorted pair would be an output nothing can spend. No leaf checks the bit: an instance
-  not built by `covenants.Instance` can lock its head or a deposit (review 5 showed both), and users who check an
-  instance build it with this code (SPEC §3, §4.1).
+  never sorts the pair. An unsorted pair would be an output nothing can spend. At first no leaf checked the bit, so
+  an instance not built by `covenants.Instance` could lock its head or a deposit (review 5 showed both); D-42 adds
+  the check to the settle leaves.
 - A node is no script: its preimage is 64 bytes, a TapLeaf's or TapBranch's is longer, so one equals the other only
   by a SHA-256 collision on 255 bits.
 
@@ -400,3 +400,19 @@ Rejected:
 - keeping D-2 and this as a branch: D-2 is cheaper in P2TR, but depends on an internal key that a script-only
   output type does not have.
 Reviewed once (SPEC §11, review 5).
+
+## D-42 The settle leaves check the top bit of the three roots (2026-12-13; review 5)
+
+D-41 relies on every tree's root having its top bit set, so that a state node always sorts below it. Until now that
+was a property of the instance only. Every settle leaf now checks it: the first byte of
+`hroot AND DEP_ROOT AND REQ_ROOT` has bit 7 set, one check for all three roots, 15 B per settle leaf (`settle_op`
+1,810 B), so 15 WU per settlement.
+
+An instance whose head, deposit or request tree has a root with the bit clear now fails at its first settlement.
+Before, it settled until a head state's node sorted above `HEAD_ROOT`, and that head could not be spent again.
+Three offline cases cover the three trees; without the check each of them passes.
+
+What it does not cover: a deposit or request paid to such an instance is unspendable from the start whenever its
+node sorts above its tree's root, since neither `collect` nor `refund` can then be reached. No script runs before
+that payment, so users still check an instance by building it (SPEC §4.1).
+

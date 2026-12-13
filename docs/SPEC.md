@@ -69,9 +69,11 @@ No field-arithmetic or pairing opcode. All leaves are Tapleaf version 0xc2.
   request `refund`). The leaves, and with them
   `HEAD_ROOT`, are built once the genesis coin is chosen.
 - Per bridge instance, a nonce in one leaf of each tree (`settle_any` and the two `refund` leaves start with
-  `<nonce> DROP`): the smallest one for which the tree's root has its top bit set (§2, D-41). No leaf checks that
-  bit: it is a property of the instance, which users check by building the leaves themselves (§4.1). An instance
-  built otherwise can reach a head or a deposit that nothing can spend.
+  `<nonce> DROP`): the smallest one for which the tree's root has its top bit set (§2, D-41). Every settle
+  leaf checks that bit on `HEAD_ROOT`, `DEP_ROOT` and `REQ_ROOT` (§4.2 step 1, D-42), so an instance built otherwise
+  fails at its first settlement instead of reaching a head that nothing can spend. A deposit or request paid to
+  such an instance can still be unspendable from the start, so users check the instance by building the leaves
+  themselves (§4.1).
 
 `DEP_ROOT` and `REQ_ROOT` embed `HEAD_ROOT`, so the head reads them from its **config** instead of embedding them
 (breaks the cycle; D-4). So `bridge_id` commits to every leaf: one bridge instance runs one program, with one
@@ -230,7 +232,8 @@ shortest control block.
    item. This checks the state and the internal key, and shows that `hroot` is the root of the leaves this input
    runs under, which steps 2 and 6 use as `HEAD_ROOT` (for an output of this bridge it is; §4.3 covers copies).
    So a genesis head under another internal key fails at the first settlement (review 5). Config from witness
-   with `H(config) = state[0:32]`.
+   with `H(config) = state[0:32]`. The top bit of `hroot AND DEP_ROOT AND REQ_ROOT` is set, so each of the three
+   roots sorts above every state node (§2, D-42).
 2. Lineage (§4.3).
 3. Authorisation: `settle_op`: CSFS(op_sig, pi, operator_pk).
    `settle_any`: `<T_op> CHECKSEQUENCEVERIFY` on the head input (T_op blocks
@@ -408,7 +411,7 @@ runner; no theft path, and no lock path for an instance built by `covenants.Inst
 | Finding | Change |
 |---|---|
 | The settle leaves checked only the Merkle root: a genesis head with the right tree under the creator's key passed the first settlement and failed at the second | the settle leaves compare their own scriptPubKey with the head form (§4.6 step 1) |
-| No leaf checks the top bit of `HEAD_ROOT`, `DEP_ROOT` or `REQ_ROOT`: an instance built otherwise can settle into a head, or take a deposit, that nothing can spend | not changed; stated as a property of the instance (§3) |
+| No leaf checks the top bit of `HEAD_ROOT`, `DEP_ROOT` or `REQ_ROOT`: an instance built otherwise can settle into a head, or take a deposit, that nothing can spend | at first stated as a property of the instance; since D-42 every settle leaf checks the three bits (§3) |
 | `c2tree`'s assertion on the sorted order could not fail | it compares the node with the leaves' root |
 | The nonce was appended after the verifier's main, against INTERFACE.md's "ends with `main`" | pushed and dropped at the start of the leaf (§3) |
 | D-41's figures: leaf sizes cited from the wrong file, `settle_any` 2 WU heavier than stated, the batch percentage, the caboose's cost in the next two settlements | D-41 corrected |

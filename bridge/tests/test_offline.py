@@ -49,6 +49,30 @@ def recs(*utxos_items):
     return [(u.outpoint36, u.value, item) for u, item in utxos_items]
 
 
+def low_root_instance(which, gen, operator_pk, root0):
+    """An Instance in which the root of tree `which` (0 head, 1 deposit, 2 request) has its top bit clear, and whose
+    genesis head for side root root0 can still be built (its state node sorts below the head tree's root)."""
+    honest = covenants.sorted_above_nodes
+    for skip in range(64):
+        calls = []
+
+        def pick(leaves_with):
+            calls.append(0)
+            if len(calls) - 1 != which:
+                return honest(leaves_with)
+            low = [(lv, covenants.c2tree(lv).merkle_root) for lv in map(leaves_with, range(64))]
+            return [(lv, r) for lv, r in low if not r[0] & 0x80][skip]
+        covenants.sorted_above_nodes = pick
+        try:
+            inst = covenants.Instance(gen, operator_pk, 3, 4)
+        finally:
+            covenants.sorted_above_nodes = honest
+        roots = (inst.head_root, inst.dep_root, inst.req_root)
+        assert [bool(r[0] & 0x80) for r in roots] == [k != which for k in range(3)]
+        if state_node(covenants.TAG_HEAD, sha(covenants.head_state(inst.bid, root0, 0))) < inst.head_root:
+            return inst
+
+
 def main():
     ws = wallets()
     A, B, C, OPB = acct("alice"), acct("bob"), acct("carol"), acct("beneficiary")
@@ -160,6 +184,19 @@ def main():
     _, tr, _ = side.run(kb.bid, bal0, 0, [], [], OPB)
     S, Ss, _ = kb.settle_tx(tr, [], [], ws["sponsor"], height=110)
     add("NEG first settlement of a genesis whose head has another internal key", S, Ss, "EQUALVERIFY")
+    # an instance in which the root of one tree has its top bit clear fails at the first settlement, whichever tree it
+    # is, before a state node can sort above that root and lock the output it is in
+    for k, tree in enumerate(("head", "deposit", "request")):
+        lb = transactions.Bridge(T_op=3, K=4)
+        lcoin = ws["creator"].take()
+        lb.inst = low_root_instance(k, lcoin.outpoint36, lb.op_pk, side.root(bal0))
+        lb.bid = lb.inst.bid
+        lst = covenants.head_state(lb.bid, side.root(bal0), 0)
+        ltx = transactions.mk([(lcoin, 0xffffffff)], [(10_000, lb.inst.head_info(lst).scriptPubKey), (0, ws["creator"].spk)])
+        lb.head = transactions.Head(lst, utxo_of(ltx, 0), ltx, None, b"", 0, 0, bal0)
+        _, tr, _ = side.run(lb.bid, bal0, 0, [], [], OPB)
+        S, Ss, _ = lb.settle_tx(tr, [], [], ws["sponsor"], height=110)
+        add(f"NEG first settlement of an instance whose {tree} tree's root has its top bit clear", S, Ss, "EQUALVERIFY")
     bridge.advance(S1, *adv1)
 
     # S2: after T_op without a settlement anyone settles; alice's request is honoured, mallory's rejected

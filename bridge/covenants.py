@@ -222,6 +222,12 @@ def build_settle(mode, inst, vscript=None, nonce=None):
         old_request_check(b, "ri", inst.K)
     substr(b, "config", C_DEPROOT[0], 32, "deproot")
     substr(b, "config", C_REQROOT[0], 32, "reqroot")
+    # the roots of the three trees sort above every state node (SPEC §2): each has its top bit set. Without this an
+    # instance whose roots do not would settle until a state node sorts above its root, and lock there
+    b.pick("hroot", as_="_a").pick("deproot", as_="_b").op(OP_AND, 2, ["_a"])
+    b.pick("reqroot", as_="_b").op(OP_AND, 2, ["_a"]).push(1, "_1").op(OP_LEFT, 2, ["_a"])
+    b.push(b"\x80", "_m").op(OP_AND, 2, ["_a"]).push(b"\x80", "_m")
+    eqv(b, "_a", "_m")
 
     def items_loop(blob, n, root, N, L, recs, total, jmax, tag):
         """Loop over the deposit or request records. One iteration is a macro (identical stack each time), so
