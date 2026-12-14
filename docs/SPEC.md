@@ -203,8 +203,9 @@ spends a request must process it (its record is in T): honour it, or reject it d
 A request whose bond is at least `REQ_MIN` and that is still unspent `K` blocks after it confirmed lets anyone
 settle (`settle_forced`, §4.6, review M-2); smaller ones can still be settled. After `2K` blocks anyone
 can send the bond back to the request's refund script (`refund`), which ends the request: the requester posts it
-again if it still wants it settled. **Settler policy**: a forced settlement includes a request only if it will
-confirm before the request is `2K` blocks old.
+again if it still wants it settled. **Settler policy**: a settlement, by any of the three leaves, includes a request
+only if it will confirm before the request is `2K` blocks old; a refund of an included request makes the settlement
+stale.
 
 Examples: the example side system's request (`bridge/tests/example_side_system.py`, `REQ_LEN = 104`) is `body = account ‖ amount u64`; the account rollup's
 (gsr-rollup, `REQ_LEN = 207`) carries the account key, an amount, a nonce, a destination and that key's signature. Every
@@ -435,3 +436,8 @@ Review 6 (2026-12-13; D-42 and D-43, one independent reviewer running its attack
 | The head tree's case for D-42 built its settlement only when the next head's node happened to sort below the low root | the test's instance is chosen so that it does; without the check all three cases pass |
 | The case for a deposit with BIP 68's disable flag in `R` failed in its refund leaf as well | it collects the deposit through `collect`, so only the settle leaf's check on `R` rejects it |
 | `bridge/README.md` gave the example's old `REQ_LEN`; D-20 named `refund_pk` | corrected |
+
+The change of review 6 was reviewed once more (2026-12-14, an independent reviewer with the vector runner): no path
+found in which a refunded coin misses its refund script, is counted twice, or shares a transaction with another
+bridge input. Its finding: the settler policy for requests covered forced settlements only (§4.5, THREAT_MODEL L8
+and G2 now cover all three leaves).

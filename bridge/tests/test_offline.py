@@ -302,7 +302,7 @@ def main():
     add("NEG covenant copy collects a real deposit (lineage)", S4, S4s, "EQUALVERIFY")
 
     # refunds: a deposit after R, a request bond after 2K (review M-1). No signature: anyone sends the refund, with
-    # a sponsor for the fee, and the leaf pins the output at its own index to the record's refund script (D-43)
+    # a sponsor for the fee; the leaf runs as input 0 and pins output 0 to the record's refund script (D-43)
     carol, mallory = bytes(ws["carol"].spk), bytes(ws["mallory"].spk)
     RD, RDs = bridge.refund_tx(du4, dep4, carol, ws["mallory"], R=R)
     add("deposit refund after R, sent by a third party", RD, RDs)

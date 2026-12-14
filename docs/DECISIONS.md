@@ -437,8 +437,8 @@ delay, checks that it is input 0 and that output 0 pays at least its own amount 
 - A request `2K` blocks old can be ended by anyone, where only its requester could: the bond goes back and the
   request has to be posted again. An operator that wants to delay an exit (L2) has to win the settlement races of
   blocks `K` to `2K` of each request, no longer of every block after `K`; each round costs it the refund's fee and
-  the user a new request. A forced settlement has to confirm before its request is `2K` old (settler policy, SPEC
-  §4.5).
+  the user a new request. A settlement has to confirm before a request it includes is `2K` old, or anyone can
+  make it stale by refunding that request (settler policy, SPEC §4.5).
 - A deposit past `R` that no settlement has collected can be sent back by anyone, not only by its depositor. `R` is
   at least `2·T_op`, so by then anyone could have settled it.
 - The bridge's 32 bytes in a request are no longer a key the side system can reuse: gsr-rollup's request carries
@@ -462,7 +462,7 @@ transition and nothing else. A forger settles in the operator's place before `T_
 not move, and it can delay an exit only as the operator can (L2). Anyone holding a request `K` blocks old is in the
 same position (L6).
 
-Reviewed once (SPEC §11, review 6). The change that review led to, a refund as input 0, has not been reviewed.
+Reviewed twice (SPEC §11, review 6): the first review found the theft path above, the second reviewed the fix.
 
 Rejected:
 - a one-time hash-based signature for refunds, verified in Script (WOTS+C: 250 B of script and a 514 B signature,
